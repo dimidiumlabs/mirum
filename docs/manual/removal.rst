@@ -23,8 +23,8 @@ Ansible
          vars:
            hrc_remove_data: false
 
-``hrc_remove_data`` defaults to ``false``: remove the service, binaries and private
-WinSW, retaining configuration, secrets, state, logs and the Unix account. Set
+``hrc_remove_data`` defaults to ``false``: remove the service and binaries,
+retaining configuration, secrets, state, logs and the Unix account. Set
 it to ``true`` to delete configuration, secrets, state and logs at the default
 locations as well. Custom data paths supplied in ``hrc_config`` are not removed.
 The Unix account is retained in either case.
@@ -45,8 +45,8 @@ Configuration, secrets, accounts and build data can be retained.
 
    .. code-block:: powershell
 
-      & "$env:ProgramFiles\hrc\hrc-service.exe" stopwait
-      & "$env:ProgramFiles\hrc\hrc-service.exe" uninstall
+      Stop-Service hrc
+      sc.exe delete hrc
 
    macOS
    ~~~~~

@@ -35,4 +35,3 @@ _hrc_paths:
     logs: C:\ProgramData\hrc\logs
     bin: C:\Program Files\hrc
     runtime: C:\Program Files\hrc\lib\hrc
-    service: C:\Program Files\hrc\hrc-service.xml

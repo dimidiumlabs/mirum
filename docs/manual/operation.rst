@@ -35,7 +35,7 @@ jobs and cleans up their workspaces; it does not wait for jobs to finish.
       Get-Service hrc
 
    Stop: ``Stop-Service hrc``. Restart: ``Restart-Service hrc``.
-   The manually installed WinSW service starts manually; use
+   The manually installed native service starts manually; use
    ``Set-Service hrc -StartupType Automatic`` if it should start at boot.
    The Ansible role enables automatic startup itself.
 
@@ -106,7 +106,12 @@ Daemon output:
    Windows
    ~~~~~~~
 
-   WinSW logs are stored in ``C:\ProgramData\hrc\logs``.
+   The native service writes structured text logs through ``slog`` to
+   ``<directories.logs>/hrc.log`` (by default
+   ``C:\ProgramData\hrc\logs\hrc.log``). Rotation retains five backups of
+   approximately 10 MiB each; individual records are never split between files.
+   Child-process output is recorded with ``stream=stdout`` or ``stream=stderr``.
+   Console launches keep their existing standard output and error streams.
 
    macOS
    ~~~~~

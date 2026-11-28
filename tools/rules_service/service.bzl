@@ -10,7 +10,7 @@ outputs of deps are included, never their transitive build inputs or runfiles.
 
 Unix archives contain OS-specific standalone package hooks. Configurations and
 hooks remain available on the private <name>_files target through
-systemd/openrc/launchd/winsw/scripts output groups.
+systemd/openrc/launchd/scripts output groups. Windows runs the binary natively.
 """
 
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
@@ -25,18 +25,6 @@ def _shell(value):
 
 def _systemd(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
-
-def _windows(value):
-    # Quote argv using Windows CommandLineToArgvW backslash/quote rules.
-    result = '"'
-    backslashes = 0
-    for char in value.elems():
-        if char == "\\":
-            backslashes += 1
-        else:
-            result += "\\" * (backslashes * 2 + 1) + char if char == '"' else "\\" * backslashes + char
-            backslashes = 0
-    return result + "\\" * (backslashes * 2) + '"'
 
 def _identifier(value, field):
     if not value or value[0] not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
@@ -61,7 +49,7 @@ def _service_files_impl(ctx):
     prefix = ctx.attr.prefix.rstrip("/")
     binary = prefix + "/bin/" + executable
     outputs = {}
-    for kind, filename in [("systemd", name + ".systemd"), ("openrc", name + ".alpine"), ("launchd", "io.dimidiumlabs." + name + ".plist"), ("winsw", name + ".winsw.xml")]:
+    for kind, filename in [("systemd", name + ".systemd"), ("openrc", name + ".alpine"), ("launchd", "io.dimidiumlabs." + name + ".plist")]:
         macos = kind == "launchd"
         config = (prefix + "/etc/" if macos else "/etc/") + name + "/" + name + ".json"
 
@@ -69,9 +57,6 @@ def _service_files_impl(ctx):
         # directories, and with them the state, must not contain spaces.
         state = (prefix + "/var/" if macos else "/var/lib/") + name
         log = ("/Library/Logs/" if macos else "/var/log/") + name
-        if kind == "winsw":
-            # Resolve this placeholder when placing the Windows service definition.
-            config = "%SERVICE_CONFIG%"
         args = [arg.replace("{config}", config) for arg in ctx.attr.args]
         if kind == "systemd":
             substitutions = {
@@ -93,7 +78,7 @@ def _service_files_impl(ctx):
                 "@STDERR@": _shell(log + "/stderr.log"),
                 "@STDOUT@": _shell(log + "/stdout.log"),
             }
-        elif kind == "launchd":
+        else:  # launchd
             substitutions = {
                 "@ARGUMENTS@": "\n".join(["    <string>" + _xml(arg) + "</string>" for arg in [binary] + args]),
                 "@GROUP@": _xml("wheel" if ctx.attr.privileged else group),
@@ -101,13 +86,6 @@ def _service_files_impl(ctx):
                 "@LOG@": _xml(log),
                 "@STATE@": _xml(state),
                 "@USER@": _xml(service_user),
-            }
-        else:
-            substitutions = {
-                "@ARGUMENTS@": _xml(" ".join([_windows(arg) for arg in args])),
-                "@DESCRIPTION@": _xml(ctx.attr.description),
-                "@EXECUTABLE@": _xml(executable + ".exe"),
-                "@NAME@": _xml(name),
             }
         output = ctx.actions.declare_file(ctx.label.name + "/" + filename)
         ctx.actions.expand_template(
@@ -156,13 +134,12 @@ _service_files = rule(
         "prefix": attr.string(default = "/usr/local", doc = "Unix installation prefix for the binary and macOS configuration."),
         "privileged": attr.bool(doc = "Run the Unix daemon as root; user/group still provision the unprivileged child account."),
         "service": attr.string(doc = "Service ID and base filename; defaults to the target name."),
-        "user": attr.string(doc = "Unix service user; defaults to service. WinSW uses the NT SERVICE virtual account matching the service ID."),
+        "user": attr.string(doc = "Unix service user; defaults to service."),
         "_darwin_scripts": attr.label(default = Label("//tools/rules_service:darwin_script_templates"), allow_files = True),
         "_launchd": attr.label(default = Label("//tools/rules_service:templates/launchd.tpl"), allow_single_file = True),
         "_linux_scripts": attr.label(default = Label("//tools/rules_service:linux_script_templates"), allow_files = True),
         "_openrc": attr.label(default = Label("//tools/rules_service:templates/openrc.tpl"), allow_single_file = True),
         "_systemd": attr.label(default = Label("//tools/rules_service:templates/systemd.tpl"), allow_single_file = True),
-        "_winsw": attr.label(default = Label("//tools/rules_service:templates/winsw.tpl"), allow_single_file = True),
     },
     doc = "Describe the service archive contents and generate its platform integration files.",
 )

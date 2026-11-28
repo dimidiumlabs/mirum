@@ -10,7 +10,6 @@ import sys
 import tarfile
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
@@ -94,16 +93,7 @@ class CollectionTest(unittest.TestCase):
             for file in (SOURCE / directory).rglob("*")
             if file.is_file()
         }
-        files.update(
-            {
-                path: str(stub)
-                for path in (
-                    "LICENSE",
-                    "roles/install/files/winsw.exe",
-                    "roles/install/files/WinSW-LICENSE.txt",
-                )
-            }
-        )
+        files["LICENSE"] = str(stub)
         archive = build_collection(
             {
                 "files": files,
@@ -123,13 +113,32 @@ class CollectionTest(unittest.TestCase):
             self.root / "collection.tar.gz",
         )
         with tarfile.open(archive) as collection:
-            service = ET.fromstring(
-                collection.extractfile(
-                    "roles/install/templates/hrc-service.xml.j2"
-                ).read()
+            self.assertFalse(
+                any("winsw" in name.lower() for name in collection.getnames())
             )
-            self.assertEqual(service.findtext("serviceaccount/domain"), "NT SERVICE")
-            self.assertEqual(service.findtext("serviceaccount/user"), "hrc")
+            self.assertNotIn(
+                "roles/install/templates/hrc-service.xml.j2", collection.getnames()
+            )
+            tasks = yaml.safe_load(
+                collection.extractfile("roles/install/tasks/windows.yml").read()
+            )
+            install = next(
+                task["block"]
+                for task in tasks
+                if task["name"] == "Install pinned release"
+            )
+            service = next(
+                task["ansible.windows.win_service"]
+                for task in install
+                if task["name"] == "Register native service and configure recovery"
+            )
+            self.assertEqual(service["username"], r"NT SERVICE\hrc")
+            self.assertEqual(service["path"], "{{ _hrc_service_command }}")
+            self.assertTrue(service["failure_actions_on_non_crash_failure"])
+            self.assertEqual(service["pre_shutdown_timeout_ms"], 60000)
+            self.assertEqual(
+                service["failure_actions"], [{"type": "restart", "delay_ms": 10000}]
+            )
             metadata = json.load(collection.extractfile("MANIFEST.json"))[
                 "collection_info"
             ]

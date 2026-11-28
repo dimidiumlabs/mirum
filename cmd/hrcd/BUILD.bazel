@@ -23,6 +23,7 @@ go_library(
         "//internal/config",
         "//internal/provider",
         "//internal/runtime",
+        "//internal/service",
         "//internal/slot-pgroup",
         "//internal/space",
         "//internal/space-host",
