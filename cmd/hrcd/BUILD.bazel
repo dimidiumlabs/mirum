@@ -22,6 +22,7 @@ go_library(
     deps = [
         "//internal/config",
         "//internal/provider",
+        "//internal/resource",
         "//internal/runtime",
         "//internal/service",
         "//internal/slot-pgroup",
@@ -50,6 +51,7 @@ go_test(
     deps = [
         "//internal/config",
         "//internal/provider",
+        "//internal/resource",
         "//internal/runtime",
         "//internal/space",
     ] + select({

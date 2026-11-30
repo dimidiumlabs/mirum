@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
 	"path/filepath"
 	goruntime "runtime"
 
@@ -192,15 +193,41 @@ func runDaemon(ctx context.Context, cfg *Config) (err error) {
 	if err != nil {
 		return err
 	}
-	pool := &runtime.Pool{}
-	defer func() { err = errors.Join(err, pool.Close()) }()
-	controller, err := NewController(cfg, demands, providers, pool)
+	controller, err := NewController(cfg, demands, providers)
 	if err != nil {
 		return fmt.Errorf("create controller: %w", err)
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	stopDrain := notifyDrain(controller.Drain)
+	defer stopDrain()
 
 	return controller.Run(ctx)
+}
+
+func notifyDrain(drain func()) func() {
+	drainSignal := runtime.UserSignal1()
+	if drainSignal == nil {
+		return func() {}
+	}
+	signals := make(chan os.Signal, 1)
+	done, stopped := make(chan struct{}), make(chan struct{})
+	signal.Notify(signals, drainSignal)
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-signals:
+				drain()
+			case <-done:
+				return
+			}
+		}
+	}()
+	return func() {
+		signal.Stop(signals)
+		close(done)
+		<-stopped
+	}
 }

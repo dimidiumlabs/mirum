@@ -6,9 +6,9 @@ package service
 
 import (
 	"context"
-	"os"
 	"os/signal"
-	"syscall"
+
+	"dimidiumlabs.io/hrc/internal/runtime"
 )
 
 // Run starts the application and waits for its shutdown, including cleanup.
@@ -20,7 +20,7 @@ func Run(ctx context.Context, name, logDir string, run func(context.Context) err
 }
 
 func runConsole(parent context.Context, run func(context.Context) error) error {
-	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(parent, runtime.TerminationSignals()...)
 	defer stop()
 	return run(ctx)
 }

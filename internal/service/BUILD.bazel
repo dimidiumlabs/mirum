@@ -14,7 +14,7 @@ go_library(
     ),
     importpath = "dimidiumlabs.io/hrc/internal/service",
     visibility = ["//cmd/hrcd:__pkg__"],
-    deps = select({
+    deps = ["//internal/runtime"] + select({
         "@rules_go//go/platform:windows": [
             "@org_golang_x_sys//windows",
             "@org_golang_x_sys//windows/svc",
