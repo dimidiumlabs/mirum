@@ -6,5 +6,5 @@ package runtime
 import "os"
 
 // UserSignal1 returns nil: Windows has no SIGUSR1 equivalent. SCM user-defined
-// control codes are not OS signals and WinSW does not forward them to its child.
+// control codes require a separate service handler; they are not OS signals.
 func UserSignal1() os.Signal { return nil }

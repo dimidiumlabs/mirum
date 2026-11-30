@@ -109,21 +109,6 @@ ESBUILD_PLATFORMS = {
     for platform, checksum in ESBUILD_PLATFORMS.items()
 ]
 
-# Private Windows service wrapper, embedded in the Ansible collection.
-http_file(
-    name = "ansible_winsw",
-    urls = ["https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe"],
-    sha256 = "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
-    downloaded_file_path = "winsw.exe",
-)
-
-http_file(
-    name = "ansible_winsw_license",
-    urls = ["https://raw.githubusercontent.com/winsw/winsw/v2.12.0/LICENSE.txt"],
-    sha256 = "1cdf703c10a70e5973bf3acf2a5eeabe7746237155b92db2034aeae26fdf7802",
-    downloaded_file_path = "WinSW-LICENSE.txt",
-)
-
 http_file(
     name = "ansible_windows_test",
     urls = ["https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/ansible-windows-3.3.0.tar.gz"],

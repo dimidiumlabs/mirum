@@ -49,12 +49,42 @@ then run the commands below from its extracted directory.
 
       $installRoot = "$env:ProgramFiles\hrc"
       $dataRoot = "$env:ProgramData\hrc"
-      & "$installRoot\hrc-service.exe" stopwait
+      Stop-Service hrc
       Remove-Item "$installRoot\lib\hrc" -Recurse -Force
 
-   Repeat the `program file and WinSW XML copy commands
-   <./installation.rst#installation-1>`__, then ``Start-Service hrc``.
-   Do not recreate directories or configuration, or register WinSW again.
+   Repeat the `program file copy commands
+   <./installation.rst#installation-1>`__. Do not recreate directories or
+   configuration.
+
+   Migrate the stopped service from WinSW to the native daemon in place.
+   These commands also work for an already native service:
+
+   .. code-block:: powershell
+
+      $serviceCommand = '"{0}\hrcd.exe" -config "{1}\hrc.json"' -f $installRoot, $dataRoot
+      $service = Get-CimInstance Win32_Service -Filter "Name='hrc'"
+      $result = Invoke-CimMethod -InputObject $service -MethodName Change -Arguments @{PathName = $serviceCommand; StartName = 'NT SERVICE\hrc'}
+      if ($result.ReturnValue -ne 0) { throw "Service update failed: $($result.ReturnValue)" }
+      sc.exe failure hrc reset= 86400 actions= restart/10000
+      sc.exe failureflag hrc 1
+      sc.exe preshutdown hrc 60000
+      Remove-Item "$installRoot\hrc-service.exe", "$installRoot\hrc-service.xml" -ErrorAction SilentlyContinue
+
+   No wrapper or XML definition is needed. Use absolute configuration paths;
+   the native service inherits SCM's working directory.
+
+   When upgrading from ``LocalService``, remove the previous account's grants:
+
+   .. code-block:: powershell
+
+      icacls $installRoot /remove:g '*S-1-5-19'
+      icacls $dataRoot /remove:g '*S-1-5-19'
+      icacls "$dataRoot\state" /remove:g '*S-1-5-19'
+      icacls "$dataRoot\logs" /remove:g '*S-1-5-19'
+
+   Apply the directory ACL commands from the installation instructions for
+   ``NT SERVICE\hrc``, then run ``Start-Service hrc``. The Ansible install
+   role performs the native-service migration automatically.
 
    macOS
    ~~~~~

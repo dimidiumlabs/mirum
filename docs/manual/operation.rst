@@ -36,7 +36,7 @@ jobs and cleans up their workspaces; it does not wait for jobs to finish.
       Get-Service hrc
 
    Stop: ``Stop-Service hrc``. Restart: ``Restart-Service hrc``.
-   The manually installed WinSW service starts manually; use
+   The manually installed native service starts manually; use
    ``Set-Service hrc -StartupType Automatic`` if it should start at boot.
    The Ansible role enables automatic startup itself.
 
@@ -106,9 +106,9 @@ The daemon exits after draining. Check the service manager's restart policy befo
 using this for maintenance: supervision that restarts successful exits, such as
 OpenRC's configured supervisor, may immediately start acquisition again.
 
-Windows currently supports cancellation through the existing stop mechanism, but
-not a separate drain request. WinSW does not automatically forward an SCM custom
-control code to ``hrcd``; Ctrl+Break is not a distinct drain signal in Go.
+Windows currently supports cancellation through native SCM stop and shutdown
+requests, but not a separate drain request. Ctrl+Break is not a distinct drain
+signal in Go.
 
 Workspaces and cleanup
 ----------------------
@@ -141,7 +141,12 @@ Daemon output:
    Windows
    ~~~~~~~
 
-   WinSW logs are stored in ``C:\ProgramData\hrc\logs``.
+   The native service writes structured text logs through ``slog`` to
+   ``<directories.logs>/hrc.log`` (by default
+   ``C:\ProgramData\hrc\logs\hrc.log``). Rotation retains five backups of
+   approximately 10 MiB each; individual records are never split between files.
+   Child-process output is recorded with ``stream=stdout`` or ``stream=stderr``.
+   Console launches keep their existing standard output and error streams.
 
    macOS
    ~~~~~

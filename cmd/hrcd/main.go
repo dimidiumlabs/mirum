@@ -14,10 +14,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	goruntime "runtime"
 
 	hrcconfig "dimidiumlabs.io/hrc/internal/config"
 	"dimidiumlabs.io/hrc/internal/provider"
 	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/hrc/internal/service"
 	slotpgroup "dimidiumlabs.io/hrc/internal/slot-pgroup"
 	"dimidiumlabs.io/hrc/internal/space"
 	spacehost "dimidiumlabs.io/hrc/internal/space-host"
@@ -60,7 +62,16 @@ func (c ForgeConfig) NewQueue(id, version string, pool *runtime.Pool, onError fu
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
+	var user *runtime.User
+	if goruntime.GOOS != "windows" {
+		var err error
+		user, err = runtime.LookupUser("hrc")
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &provider.ProcessQueue{
+		User: user,
 		Pool: pool, OnError: onError,
 		Command: []string{"hrcp-github-queue"}, Config: bytes.Clone(c.raw),
 		Instance: id, Version: version, Name: string(c.placement.ID),
@@ -88,17 +99,14 @@ type SpaceConfig struct {
 	}]
 }
 
-func (c SpaceConfig) NewSpace(dirs Directories, pool SlotConfig, capacity int, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
+func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
 	switch spec := c.Value().(type) {
 	case *spacehost.Config:
-		root := spec.Dir
-		if root == "" {
-			root = filepath.Join(dirs.Spaces, string(spec.ID))
-		}
-		root, err := filepath.Abs(root)
+		user, err := runtime.LookupUser(spec.User)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("space %q: %w", spec.ID, err)
 		}
+		command := runtime.Command{Path: "hrcm", Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
 		slotConfig, err := pool.executionConfig()
 		if err != nil {
 			return nil, err
@@ -110,7 +118,7 @@ func (c SpaceConfig) NewSpace(dirs Directories, pool SlotConfig, capacity int, p
 			SlotConfig: slotConfig,
 			Providers:  providers,
 		}
-		return spacehost.New(string(spec.ID), root, []string{"hrcm"}, config, processes)
+		return spacehost.New(string(spec.ID), command, config, processes)
 	default:
 		return nil, space.ErrInvalidConfig
 	}
@@ -163,13 +171,18 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := runDaemon(cfg); err != nil {
+	if err := service.Run(context.Background(), "hrc", cfg.Directories.Logs, func(ctx context.Context) error {
+		return runDaemon(ctx, cfg)
+	}); err != nil {
 		slog.Error("Daemon stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func runDaemon(cfg *Config) (err error) {
+func runDaemon(ctx context.Context, cfg *Config) (err error) {
+	if goruntime.GOOS != "windows" && os.Geteuid() != 0 {
+		return errors.New("hrcd must run as root on Unix")
+	}
 	demands := make(Demands, len(cfg.Spaces))
 	if err := demands.Init(cfg); err != nil {
 		return fmt.Errorf("calculate space capacities: %w", err)
@@ -185,8 +198,8 @@ func runDaemon(cfg *Config) (err error) {
 		return fmt.Errorf("create controller: %w", err)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), runtime.TerminationSignals()...)
-	defer stop()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	stopDrain := notifyDrain(controller.Drain)
 	defer stopDrain()
 

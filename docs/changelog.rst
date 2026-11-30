@@ -20,6 +20,12 @@ Added
 Changed
 ~~~~~~~
 
+- Replace WinSW with native Windows SCM integration in ``hrcd.exe``. Handle
+  stop and pre-shutdown requests with graceful cleanup; write rotating service
+  logs through ``slog``. The Ansible install role migrates existing services.
+- Run the Windows service as the dedicated virtual account ``NT SERVICE\hrc``
+  instead of ``LocalService``. Update service configuration and directory ACLs;
+  the Ansible install role migrates existing installations.
 - Reread GitHub credentials on authentication renewal; require exactly one of
   ``app``, ``pat`` or ``jwt``.
 - Re-license the GitHub provider, including its runner integration, tests, build

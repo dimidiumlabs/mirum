@@ -29,6 +29,7 @@ filegroup(
 # The binary is a placeholder input; it is never executed or packaged by tests.
 service(
     name = "fixture_linux_amd64",
+    privileged = True,
     service = "fixture",
     description = "Fixture's runner \"service\"",
     prefix = "/opt/fixture's prefix",
@@ -51,6 +52,7 @@ service(
 
 service(
     name = "fixture_darwin_amd64",
+    privileged = True,
     service = "fixture",
     description = "Fixture's runner \"service\"",
     prefix = "/opt/fixture's prefix",
@@ -67,6 +69,17 @@ service(
     prefix = "/",
     os = "darwin",
     arch = "arm64",
+    bin = "templates/systemd.tpl",
+    tags = ["manual"],
+)
+
+# Package a native Windows service without wrapper definitions or Unix hooks.
+service(
+    name = "fixture_windows_amd64",
+    service = "fixture",
+    description = "Native Windows service",
+    os = "windows",
+    arch = "amd64",
     bin = "templates/systemd.tpl",
     tags = ["manual"],
 )
@@ -100,6 +113,7 @@ py_test(
     size = "small",
     srcs = ["scripts_test.py"],
     args = [
+        "$(rootpath :fixture_windows_amd64)",
         "linux-amd64=$(rootpaths :fixture_linux_amd64_scripts)",
         "linux-arm64=$(rootpaths :fixture_linux_arm64_scripts)",
         "darwin-amd64=$(rootpaths :fixture_darwin_amd64_scripts)",
@@ -110,6 +124,7 @@ py_test(
         ":fixture_darwin_arm64_scripts",
         ":fixture_linux_amd64_scripts",
         ":fixture_linux_arm64_scripts",
+        ":fixture_windows_amd64",
     ],
     visibility = ["//visibility:public"],
 )

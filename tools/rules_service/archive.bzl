@@ -35,7 +35,7 @@ def service_contents(ctx, outputs, executable):
     _add(files, ctx.file.bin, executable + (".exe" if windows else ""), "0755")
     if ctx.file.config:
         _add(files, ctx.file.config, ctx.file.config.basename, "0644")
-    kinds = {"darwin": ["launchd"], "linux": ["systemd", "openrc"], "windows": ["winsw"]}[ctx.attr.os]
+    kinds = {"darwin": ["launchd"], "linux": ["systemd", "openrc"], "windows": []}[ctx.attr.os]
     for kind in kinds:
         for file in outputs[kind].to_list():
             _add(files, file, "services/" + file.basename, "0755" if kind == "openrc" else "0644")

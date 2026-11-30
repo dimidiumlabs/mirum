@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
+- name: Set native service command
+  ansible.builtin.set_fact:
+    _hrc_service_command: '"{{ _hrc_path.bin }}\hrcd.exe" -config "{{ _hrc_path.config }}\hrc.json"'
+
 - name: Read installed version
   ansible.windows.win_command: '"C:\Program Files\hrc\hrcd.exe" -version'
   register: _hrc_installed
@@ -20,7 +24,13 @@
 
 - name: Decide whether installation is required
   ansible.builtin.set_fact:
-    _hrc_install_needed: "{{ _hrc_installed.rc | default(1) != 0 or _hrc_installed.stdout | default('') | trim != _hrc_release_version or not _hrc_service.exists or not _hrc_runtime.stat.exists }}"
+    _hrc_install_needed: >-
+      {{ _hrc_installed.rc | default(1) != 0
+         or _hrc_installed.stdout | default('') | trim != _hrc_release_version
+         or not _hrc_service.exists
+         or _hrc_service.services[0].path | lower != _hrc_service_command | lower
+         or not _hrc_runtime.stat.exists
+         or _hrc_service.services[0].username | lower != 'nt service\\hrc' }}
 
 - name: Report installation in check mode
   ansible.builtin.debug:
@@ -100,7 +110,6 @@
         _hrc_windows_acl:
           - {user: S-1-5-18, rights: FullControl}
           - {user: S-1-5-32-544, rights: FullControl}
-          - {user: S-1-5-19, rights: ReadAndExecute}
 
     - name: Remove inherited installation and data permissions
       ansible.windows.win_acl_inheritance:
@@ -110,18 +119,6 @@
       loop:
         - "{{ _hrc_path.bin }}"
         - "{{ _hrc_path.config }}"
-
-    - name: Allow LocalService to write state and logs
-      ansible.windows.win_acl:
-        path: "{{ item }}"
-        user: S-1-5-19
-        rights: Modify
-        type: allow
-        state: present
-        inherit: ContainerInherit, ObjectInherit
-      loop:
-        - "{{ _hrc_path.state }}"
-        - "{{ _hrc_path.logs }}"
 
     - name: Remove previous runtime
       ansible.windows.win_file:
@@ -148,25 +145,67 @@
         remote_src: true
       notify: hrc install restart
 
-    - name: Install private service wrapper
-      ansible.windows.win_copy:
-        src: winsw.exe
-        dest: '{{ _hrc_path.bin }}\hrc-service.exe'
+    # Reconfigure the stopped service in place to retain its virtual account SID.
+    - name: Register native service and configure recovery
+      ansible.windows.win_service:
+        name: hrc
+        display_name: hrc
+        description: Hosted Runner Controller
+        path: "{{ _hrc_service_command }}"
+        username: 'NT SERVICE\hrc'
+        start_mode: manual
+        failure_actions:
+          - type: restart
+            delay_ms: 10000
+        failure_reset_period_sec: 86400
+        failure_actions_on_non_crash_failure: true
+        pre_shutdown_timeout_ms: 60000
       notify: hrc install restart
 
-    - name: Write service definition
-      ansible.windows.win_template:
-        src: hrc-service.xml.j2
-        dest: "{{ _hrc_path.service }}"
-      notify: hrc install restart
+    - name: Remove obsolete service wrapper and definition
+      ansible.windows.win_file:
+        path: '{{ _hrc_path.bin }}\{{ item }}'
+        state: absent
+      loop: [hrc-service.exe, hrc-service.xml]
 
-    - name: Register service on first installation
-      ansible.windows.win_command:
-        argv:
-          - '{{ _hrc_path.bin }}\hrc-service.exe'
-          - install
-      when: not _hrc_service.exists
-      notify: hrc install restart
+    # The virtual account can be resolved after the service is registered.
+    - name: Allow hrc to read installation and configuration
+      ansible.windows.win_acl:
+        path: "{{ item }}"
+        user: 'NT SERVICE\hrc'
+        rights: ReadAndExecute
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop:
+        - "{{ _hrc_path.bin }}"
+        - "{{ _hrc_path.config }}"
+
+    - name: Allow hrc to write state and logs
+      ansible.windows.win_acl:
+        path: "{{ item }}"
+        user: 'NT SERVICE\hrc'
+        rights: Modify
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop:
+        - "{{ _hrc_path.state }}"
+        - "{{ _hrc_path.logs }}"
+
+    - name: Remove previous LocalService permissions
+      ansible.windows.win_acl:
+        path: "{{ item.path }}"
+        user: S-1-5-19
+        rights: "{{ item.rights }}"
+        type: allow
+        state: absent
+        inherit: ContainerInherit, ObjectInherit
+      loop:
+        - {path: "{{ _hrc_path.bin }}", rights: ReadAndExecute}
+        - {path: "{{ _hrc_path.config }}", rights: ReadAndExecute}
+        - {path: "{{ _hrc_path.state }}", rights: Modify}
+        - {path: "{{ _hrc_path.logs }}", rights: Modify}
 
     - name: Mark completed runtime installation
       ansible.windows.win_copy:

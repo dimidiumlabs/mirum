@@ -109,7 +109,7 @@ func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_
 			continue
 		}
 		processes := &runtime.Pool{}
-		environment, err := spec.NewSpace(cfg.Directories, *slots, demands.Capacity(string(spec.Base().ID)), providers, processes)
+		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), providers, processes)
 		if err != nil {
 			return nil, err
 		}

@@ -79,6 +79,7 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
              spaces:
                - id: build
                  type: host
+                 user: hrc-build
              slots:
                - id: workers
                  space: build
@@ -113,15 +114,15 @@ For GitHub App authentication, substitute the ``app`` mapping and private key
 described in `GitHub access <./github-auth.rst#github-app>`__.
 Choose a distinct host ID and quotas appropriate for each machine.
 
-The role supplies the resource and working directory paths, writes configuration and
+The role supplies the runtime and log paths, writes configuration and
 secrets without logging their values, and enables and starts the service.
 Installation or configuration changes restart it, cancelling active jobs and
 cleaning up workspaces. ``--check`` does not install or stop anything;
 configuration tasks are skipped if installation is needed.
 
 See `Ansible variables <../configuration.rst#ansible-variables>`__ for overrides
-and vendored binaries. WinSW is bundled privately on Windows; the role does not
-use or change a global WinSW installation.
+and vendored binaries. On Windows, ``hrcd.exe`` runs directly as a native
+Windows service; no service wrapper is required.
 
 Default target paths:
 
@@ -284,16 +285,8 @@ Installation
    Windows
    ~~~~~~~
 
-   Run PowerShell as Administrator. Download WinSW 2.x (x64 example) and verify
-   the executable before using it:
-
-   .. code-block:: powershell
-
-      New-Item -ItemType Directory -Force C:\Downloads | Out-Null
-      Invoke-WebRequest 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe' -OutFile C:\Downloads\WinSW-x64.exe
-
-   Use an appropriate WinSW build for your host. The commands below assume the
-   x64 filename above.
+   Run PowerShell as Administrator. The daemon integrates directly with the
+   Windows Service Control Manager; no additional executable is needed.
 
    .. code-block:: powershell
 
@@ -306,36 +299,39 @@ Installation
 
       New-Item -ItemType Directory -Path $installRoot, "$installRoot\lib", $dataRoot, "$dataRoot\secrets", "$dataRoot\state", "$dataRoot\logs" | Out-Null
 
-   The service uses ``LocalService``: read/execute access, with write access only to
-   state and logs. SYSTEM and Administrators retain full access.
-
-   .. code-block:: powershell
-
-      icacls $installRoot /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX'
-      icacls $dataRoot /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX'
-      icacls "$dataRoot\state" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M'
-      icacls "$dataRoot\logs" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M'
-
-   Copy the program files and fill the WinSW paths:
+   Copy the program files:
 
    .. code-block:: powershell
 
       Copy-Item .\hrcd.exe, .\hrcm.exe, .\hrcp-github-queue.exe, .\hrcp-github-worker.exe -Destination $installRoot -Force
       Copy-Item .\runner -Destination "$installRoot\lib\hrc" -Recurse
 
-      [xml] $xml = Get-Content .\services\hrc.winsw.xml -Raw
-      $xml.service.executable = [string]"$installRoot\hrcd.exe"
-      $xml.service.arguments = $xml.service.arguments.Replace('%SERVICE_CONFIG%', "$dataRoot\hrc.json")
-      $xml.service.workingdirectory = [string]"$dataRoot\state"
-      $xml.service.logpath = [string]"$dataRoot\logs"
-      $xml.Save("$installRoot\hrc-service.xml")
-
-   Register WinSW on the first installation only:
+   Register the native service on the first installation only:
 
    .. code-block:: powershell
 
-      Copy-Item C:\Downloads\WinSW-x64.exe -Destination "$installRoot\hrc-service.exe"
-      & "$installRoot\hrc-service.exe" install
+      $serviceCommand = '"{0}\hrcd.exe" -config "{1}\hrc.json"' -f $installRoot, $dataRoot
+      New-Service -Name hrc -BinaryPathName $serviceCommand -DisplayName hrc -Description 'Hosted Runner Controller' -StartupType Manual
+      sc.exe config hrc obj= 'NT SERVICE\hrc'
+      sc.exe failure hrc reset= 86400 actions= restart/10000
+      sc.exe failureflag hrc 1
+      sc.exe preshutdown hrc 60000
+
+   Use absolute paths in the service configuration: unlike a console launch,
+   the service inherits SCM's working directory. Stop and system pre-shutdown
+   requests cancel active jobs and allow up to 60 seconds for cleanup.
+
+   The service and queues use the virtual account ``NT SERVICE\hrc``;
+   spaces use the existing accounts named by ``spaces[].user``, which need
+   read/execute access to the installation. SYSTEM and Administrators retain
+   full access.
+
+   .. code-block:: powershell
+
+      icacls $installRoot /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\hrc:(OI)(CI)RX'
+      icacls $dataRoot /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\hrc:(OI)(CI)RX'
+      icacls "$dataRoot\state" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\hrc:(OI)(CI)M'
+      icacls "$dataRoot\logs" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\hrc:(OI)(CI)M'
 
    macOS
    ~~~~~
@@ -400,11 +396,10 @@ substitute the ``app`` mapping and private key from
       $dataRoot = "$env:ProgramData\hrc"
       $config = @{
           instanceId = 'build-01'
-          spaces = @(@{ id = 'build'; type = 'host' })
+          spaces = @(@{ id = 'build'; type = 'host'; user = 'hrc-build' })
           slots = @(@{ id = 'workers'; space = 'build'; type = 'pgroup'; ephemeral = $true; quota = @{ cpu = 1; memory = '1GiB' } })
           directories = @{
               runtime = "$installRoot\lib\hrc"
-              spaces = 'jobs'
               logs = "$dataRoot\logs"
           }
           forges = @(
@@ -434,11 +429,10 @@ substitute the ``app`` mapping and private key from
       sudo tee "$config_dir/hrc.json" > /dev/null <<EOF
       {
         "instanceId": "build-01",
-        "spaces": [{"id": "build", "type": "host"}],
+        "spaces": [{"id": "build", "type": "host", "user": "hrc-build"}],
         "slots": [{"id": "workers", "space": "build", "type": "pgroup", "ephemeral": true, "quota": {"cpu": 1, "memory": "1GiB"}}],
         "directories": {
           "runtime": "/usr/local/lib/hrc",
-          "spaces": "jobs",
           "logs": "$log_dir"
         },
         "forges": [{

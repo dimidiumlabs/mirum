@@ -8,15 +8,30 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
 
+WINDOWS_ARCHIVE = Path(sys.argv.pop(1))
 FIXTURES = {}
 HOOKS = {"preinstall.sh", "postinstall.sh", "preremove.sh", "postremove.sh"}
 
 
 class ScriptsTest(unittest.TestCase):
+    def test_native_windows_archive(self):
+        with tarfile.open(WINDOWS_ARCHIVE) as archive:
+            files = {
+                member.name.removeprefix("./") for member in archive if member.isfile()
+            }
+            self.assertEqual(files, {"fixture.exe", "TARGET"})
+            target = next(
+                member
+                for member in archive
+                if member.name.removeprefix("./") == "TARGET"
+            )
+            self.assertEqual(archive.extractfile(target).read(), b"amd64-windows\n")
+
     def test_platform_selection_and_substitutions(self):
         self.assertEqual(
             set(FIXTURES),
@@ -28,6 +43,7 @@ class ScriptsTest(unittest.TestCase):
             config_dir = (
                 prefix + "/etc/fixture" if system == "darwin" else "/etc/fixture"
             )
+            privileged = arch == "amd64"
             paths = {
                 "config_dir": config_dir,
                 "config": config_dir + "/fixture.json",
@@ -38,6 +54,11 @@ class ScriptsTest(unittest.TestCase):
                 if system == "darwin"
                 else "/var/log/fixture",
             }
+            paths["home"] = (
+                ("/Users/fixture" if system == "darwin" else "/home/fixture")
+                if privileged
+                else paths["state_dir"]
+            )
             self.assertEqual(
                 set(scripts), HOOKS if system == "linux" else HOOKS - {"postremove.sh"}
             )
@@ -68,10 +89,28 @@ class ScriptsTest(unittest.TestCase):
                             {
                                 paths["config_dir"],
                                 paths["config_dir"] + "/secrets",
+                                paths["home"],
                                 paths["state_dir"],
                                 paths["log_dir"],
                             },
                         )
+                        commands = {
+                            shlex.split(line)[-1]: shlex.split(line)
+                            for line in text.splitlines()
+                            if line.startswith("install -d ")
+                        }
+                        for directory in ("state_dir", "log_dir", "home"):
+                            command = commands[paths[directory]]
+                            owner = (
+                                "root"
+                                if privileged and directory != "home"
+                                else "fixture"
+                            )
+                            group = (
+                                "0" if privileged and directory != "home" else "fixture"
+                            )
+                            self.assertEqual(command[command.index("-o") + 1], owner)
+                            self.assertEqual(command[command.index("-g") + 1], group)
                     elif name == "postinstall.sh":
                         condition = re.search(
                             r"^if \[ -f (.*) \]; then$", text, re.MULTILINE
