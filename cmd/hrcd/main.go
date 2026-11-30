@@ -12,14 +12,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/signal"
 	"path/filepath"
 	goruntime "runtime"
-	"syscall"
 
 	hrcconfig "dimidiumlabs.io/hrc/internal/config"
 	"dimidiumlabs.io/hrc/internal/provider"
 	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/hrc/internal/service"
 	slotpgroup "dimidiumlabs.io/hrc/internal/slot-pgroup"
 	"dimidiumlabs.io/hrc/internal/space"
 	spacehost "dimidiumlabs.io/hrc/internal/space-host"
@@ -171,13 +170,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := runDaemon(cfg); err != nil {
+	if err := service.Run(context.Background(), "hrc", cfg.Directories.Logs, func(ctx context.Context) error {
+		return runDaemon(ctx, cfg)
+	}); err != nil {
 		slog.Error("Daemon stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func runDaemon(cfg *Config) (err error) {
+func runDaemon(ctx context.Context, cfg *Config) (err error) {
 	if goruntime.GOOS != "windows" && os.Geteuid() != 0 {
 		return errors.New("hrcd must run as root on Unix")
 	}
@@ -198,10 +199,6 @@ func runDaemon(cfg *Config) (err error) {
 		return fmt.Errorf("create controller: %w", err)
 	}
 
-	// Service managers stop with SIGTERM; Windows delivers console close and
-	// shutdown events as SIGTERM as well.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 

@@ -18,7 +18,7 @@
     state: absent
   when: _hrc_service.exists
 
-- name: Remove installation and private service wrapper
+- name: Remove installation
   ansible.windows.win_file:
     path: "{{ _hrc_path.bin }}"
     state: absent

@@ -8,15 +8,30 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
 
+WINDOWS_ARCHIVE = Path(sys.argv.pop(1))
 FIXTURES = {}
 HOOKS = {"preinstall.sh", "postinstall.sh", "preremove.sh", "postremove.sh"}
 
 
 class ScriptsTest(unittest.TestCase):
+    def test_native_windows_archive(self):
+        with tarfile.open(WINDOWS_ARCHIVE) as archive:
+            files = {
+                member.name.removeprefix("./") for member in archive if member.isfile()
+            }
+            self.assertEqual(files, {"fixture.exe", "TARGET"})
+            target = next(
+                member
+                for member in archive
+                if member.name.removeprefix("./") == "TARGET"
+            )
+            self.assertEqual(archive.extractfile(target).read(), b"amd64-windows\n")
+
     def test_platform_selection_and_substitutions(self):
         self.assertEqual(
             set(FIXTURES),

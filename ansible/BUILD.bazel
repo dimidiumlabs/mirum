@@ -57,7 +57,6 @@ filegroup(
     ] + glob([
         "meta/*.yml",
         "roles/**/*.yml",
-        "roles/**/*.j2",
         "vars/*.yml",
     ]),
 )
@@ -76,8 +75,6 @@ collection(
     srcs = [":sources"],
     files = {
         "//:LICENSE": "LICENSE",
-        "@ansible_winsw//file": "roles/install/files/winsw.exe",
-        "@ansible_winsw_license//file": "roles/install/files/WinSW-LICENSE.txt",
     },
     templates = {
         ":release_vars": "roles/install/vars/release.yml",

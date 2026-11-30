@@ -73,6 +73,17 @@ service(
     tags = ["manual"],
 )
 
+# Package a native Windows service without wrapper definitions or Unix hooks.
+service(
+    name = "fixture_windows_amd64",
+    service = "fixture",
+    description = "Native Windows service",
+    os = "windows",
+    arch = "amd64",
+    bin = "templates/systemd.tpl",
+    tags = ["manual"],
+)
+
 filegroup(
     name = "fixture_linux_amd64_scripts",
     srcs = [":fixture_linux_amd64_files"],
@@ -102,6 +113,7 @@ py_test(
     size = "small",
     srcs = ["scripts_test.py"],
     args = [
+        "$(rootpath :fixture_windows_amd64)",
         "linux-amd64=$(rootpaths :fixture_linux_amd64_scripts)",
         "linux-arm64=$(rootpaths :fixture_linux_arm64_scripts)",
         "darwin-amd64=$(rootpaths :fixture_darwin_amd64_scripts)",
@@ -112,6 +124,7 @@ py_test(
         ":fixture_darwin_arm64_scripts",
         ":fixture_linux_amd64_scripts",
         ":fixture_linux_arm64_scripts",
+        ":fixture_windows_amd64",
     ],
     visibility = ["//visibility:public"],
 )
