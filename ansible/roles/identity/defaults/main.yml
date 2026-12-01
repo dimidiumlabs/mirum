@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+hrc_identity_state: present
+hrc_identity_home: ''
+hrc_identity_groups: []
+hrc_identity_remove_home: false

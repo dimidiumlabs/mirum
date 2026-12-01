@@ -53,9 +53,12 @@ Use an ``app`` mapping in place of ``pat`` in the installation examples:
      "privateKey": {"type": "file", "value": "/etc/hrc/secrets/github-app.pem"}
    }
 
-Adjust the key path for your operating system. With Ansible, add an entry named
-``github-app.pem`` to ``hrc_secrets`` with the PEM content from a secret variable,
-so the role creates that file. Do not commit the key to a playbook or repository.
+Adjust the key path for your operating system when installing manually. With
+Ansible, explicitly call ``dimidiumlabs.hrc.secret`` with
+``hrc_secret_name: github-app.pem`` and ``hrc_secret_value`` from a secret variable.
+Then use ``privateKey: {secret: github-app.pem}`` in ``hrc_config``. The service
+role uses the published result to resolve the path; it does not provision secrets.
+Do not commit the key to a playbook or repository.
 
 Personal access token
 ---------------------

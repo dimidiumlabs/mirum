@@ -52,6 +52,11 @@ func lookupUser(name string) (*User, error) {
 	return &User{Name: account.Username, HomeDir: account.HomeDir, sid: account.Uid}, nil
 }
 
+func validateSpaceUser(u *User) error {
+	_, err := spaceHome(u)
+	return err
+}
+
 // Let seclogon construct the target's environment after loading its profile.
 // In particular, never replace profile variables with the service's values.
 func userEnvironment(*User) []string { return nil }

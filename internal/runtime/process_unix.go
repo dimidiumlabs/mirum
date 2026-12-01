@@ -57,6 +57,62 @@ func lookupUser(name string) (*User, error) {
 	return result, nil
 }
 
+func validateSpaceUser(u *User) error {
+	if u.uid == 0 {
+		return fmt.Errorf("space user %q must not be root", u.Name)
+	}
+	if u.Name == "hrc" {
+		return fmt.Errorf("space user must not be the hrc account")
+	}
+	account, err := user.Lookup("hrc")
+	if err == nil {
+		if account.Uid == strconv.FormatUint(uint64(u.uid), 10) {
+			return fmt.Errorf("space user %q must not share the hrc account UID", u.Name)
+		}
+	} else {
+		var missing user.UnknownUserError
+		if !errors.As(err, &missing) {
+			return fmt.Errorf("lookup hrc account: %w", err)
+		}
+	}
+	group, err := user.LookupGroup("hrc")
+	if err == nil {
+		gid, err := strconv.ParseUint(group.Gid, 10, 32)
+		if err != nil {
+			return fmt.Errorf("hrc group ID: %w", err)
+		}
+		if u.gid == uint32(gid) {
+			return fmt.Errorf("space user %q must not belong to the hrc group", u.Name)
+		}
+		for _, id := range u.groups {
+			if id == uint32(gid) {
+				return fmt.Errorf("space user %q must not belong to the hrc group", u.Name)
+			}
+		}
+	} else {
+		var missing user.UnknownGroupError
+		if !errors.As(err, &missing) {
+			return fmt.Errorf("lookup hrc group: %w", err)
+		}
+	}
+	return validateSpaceHome(u)
+}
+
+func validateSpaceHome(u *User) error {
+	info, err := spaceHome(u)
+	if err != nil {
+		return err
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != u.uid {
+		return fmt.Errorf("home %q must be owned by space user %q", u.HomeDir, u.Name)
+	}
+	if info.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("space user %q home %q must not be writable by group or others", u.Name, u.HomeDir)
+	}
+	return nil
+}
+
 func prepareControl(command Command) (*inheritedControl, error) {
 	if command.Transport != InheritedTransport {
 		return nil, fmt.Errorf("%w: unsupported control transport %d", os.ErrInvalid, command.Transport)

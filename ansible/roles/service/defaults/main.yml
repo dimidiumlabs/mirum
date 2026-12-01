@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+hrc_state: started
+hrc_autostart: true
+hrc_config: {}
+hrc_artifact_source: "{{ _hrc_service_release_source }}"
+hrc_remove_data: false

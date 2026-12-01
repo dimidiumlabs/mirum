@@ -79,6 +79,7 @@ class ScriptsTest(unittest.TestCase):
                         text, r"\$(?:\{)?(?:config|config_dir|state_dir|log_dir)\b"
                     )
                     if name == "preinstall.sh":
+                        self.assertNotIn("usermod", text)
                         directories = {
                             shlex.split(line)[-1]
                             for line in text.splitlines()

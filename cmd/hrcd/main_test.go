@@ -4,8 +4,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/v2"
+	"flag"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	goruntime "runtime"
@@ -14,6 +17,75 @@ import (
 
 	"dimidiumlabs.io/hrc/internal/runtime"
 )
+
+// Run the real entry point in a subprocess so exit codes and the absence of
+// service/process startup are covered, not just the config loader.
+func TestCheckConfigProcess(t *testing.T) {
+	if os.Getenv("HRC_TEST_CHECK_CONFIG") != "1" {
+		return
+	}
+	os.Args = append([]string{"hrcd"}, flag.Args()...)
+	main()
+	os.Exit(0)
+}
+
+func TestCheckConfig(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, ext, data, format, want string
+	}{
+		{"json", ".json", `{"instanceId":"host"}`, "", ""},
+		{"temporary json", "", `{"instanceId":"host"}`, "json", ""},
+		{"missing account", ".json", strings.Replace(poolConfigJSON, `"user":"builder"`, `"user":"hrc_missing_7f4e3d"`, 1), "", "hrc_missing_7f4e3d"},
+		{"invalid reference", ".json", strings.Replace(poolConfigJSON, `"slot":"workers"`, `"slot":"missing"`, 1), "", "unknown slot pool"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "candidate"+tt.ext)
+			if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"-test.run=^TestCheckConfigProcess$", "--", "-config-check", "-config", path}
+			if tt.format != "" {
+				args = append(args, "-config-format", tt.format)
+			}
+			cmd := exec.Command(self, args...)
+			cmd.Env = append(os.Environ(), "HRC_TEST_CHECK_CONFIG=1")
+			cmd.Dir = dir
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			stdout, err := cmd.Output()
+			output := append(stdout, stderr.Bytes()...)
+			if tt.name == "missing account" {
+				var diagnostic struct {
+					Kind    string `json:"kind"`
+					Message string `json:"message"`
+				}
+				if err := json.Unmarshal(stdout, &diagnostic); err != nil {
+					t.Fatalf("identity diagnostic: %v; stdout=%s", err, stdout)
+				}
+				if diagnostic.Kind != "space_identity" || !strings.Contains(diagnostic.Message, "hrc_missing_7f4e3d") {
+					t.Fatalf("identity diagnostic: %+v", diagnostic)
+				}
+			} else if len(stdout) != 0 {
+				t.Fatalf("unexpected config-check stdout: %s", stdout)
+			}
+			if tt.want == "" {
+				if err != nil || len(output) != 0 {
+					t.Fatalf("config-check: %v, output=%s", err, output)
+				}
+			} else if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || !strings.Contains(string(output), tt.want) {
+				t.Fatalf("config-check: %v, output=%s, want exit 1 and %q", err, output, tt.want)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "hrc")); !os.IsNotExist(err) {
+				t.Fatalf("config-check created daemon state: %v", err)
+			}
+		})
+	}
+}
 
 func TestSpaceUsesConfiguredAccount(t *testing.T) {
 	account, err := user.Current()

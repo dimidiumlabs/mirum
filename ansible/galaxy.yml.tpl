@@ -10,7 +10,7 @@ license: [BSD-3-Clause, MIT]
 repository: https://github.com/dimidiumlabs/hrc
 
 readme: README.md
-description: Install and remove Hosted Runner Controller
+description: Manage Hosted Runner Controller services, space identities and secrets
 documentation: https://dimidiumlabs.io/hrc/doc/@VERSION@/manual/installation.html
 
 dependencies:

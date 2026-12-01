@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 import hashlib
+import importlib.util
 import io
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
-from pathlib import Path
 
 import yaml
 from build_collection import build_collection
@@ -18,8 +19,29 @@ from release_manifest import PLATFORMS, release_manifest, write_manifest
 
 SOURCE = Path(sys.argv.pop(1)).resolve().parent
 WINDOWS = Path(sys.argv.pop(1)).resolve()
+HRCD = Path(sys.argv.pop(1)).resolve()
 VERSION = "0.4.0-dev.12+abc01"
 ARTIFACT_SOURCE = "https://artifacts.example.test/release"
+CONFIG = yaml.safe_load("""
+instanceId: check
+spaces: [{id: build, type: host, user: hrc_missing_7f4e3d}]
+slots: [{id: workers, space: build, type: pgroup}]
+forges:
+  - id: github
+    slot: workers
+    type: github
+    url: https://github.com/org/repo
+    pat: {type: inline, value: must-not-leak}
+""")
+
+
+def filter_plugin(name):
+    spec = importlib.util.spec_from_file_location(
+        name, SOURCE / f"plugins/filter/{name}.py"
+    )
+    plugin = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plugin)
+    return plugin
 
 
 class CollectionTest(unittest.TestCase):
@@ -48,6 +70,10 @@ class CollectionTest(unittest.TestCase):
             ANSIBLE_COLLECTIONS_PATH=str(self.root / "collections"),
             ANSIBLE_NOCOLOR="1",
         )
+        tasks = yaml.safe_load(
+            (SOURCE / "roles/service/tasks/present_unix.yml").read_text()
+        )
+        self.configure = next(t["block"] for t in tasks if t["name"] == "Configure hrc")
 
     def cli(self, module, *args, expected=0):
         result = subprocess.run(
@@ -57,8 +83,75 @@ class CollectionTest(unittest.TestCase):
             capture_output=True,
             timeout=60,
         )
-        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-        return result.stdout + result.stderr
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, expected, output)
+        return output
+
+    def play(self, body, variables=None, *args, expected=0):
+        path = self.root / "play.yml"
+        path.write_text(
+            yaml.safe_dump([{"hosts": "localhost", "gather_facts": False, **body}])
+        )
+        variables = {"ansible_python_interpreter": sys.executable, **(variables or {})}
+        return self.cli(
+            "ansible.cli.playbook",
+            "-i",
+            "localhost,",
+            "-c",
+            "local",
+            "-e",
+            json.dumps(variables),
+            *args,
+            path,
+            expected=expected,
+        )
+
+    def source_collection(self):
+        path = self.root / "collections/ansible_collections/dimidiumlabs/hrc"
+        path.parent.mkdir(parents=True)
+        path.symlink_to(SOURCE, target_is_directory=True)
+
+    def install_collection(self):
+        release = self.root / "release.yml"
+        write_manifest(self.artifacts, release)
+        stub = self.root / "LICENSE"
+        stub.write_text("test fixture")
+        files = {
+            p.relative_to(SOURCE).as_posix(): str(p)
+            for directory in ("roles", "meta", "plugins", "vars")
+            for p in (SOURCE / directory).rglob("*")
+            if p.is_file()
+        }
+        archive = build_collection(
+            {
+                "files": {**files, "LICENSE": str(stub)},
+                "templates": {
+                    "README.md": str(SOURCE / "README.md"),
+                    "galaxy.yml": str(SOURCE / "galaxy.yml.tpl"),
+                    "roles/service/vars/release.yml": str(release),
+                },
+                "substitutions": {
+                    "@VERSION@": VERSION,
+                    "@ARTIFACT_SOURCE@": ARTIFACT_SOURCE,
+                },
+                "substitution_files": {},
+                "stamp_substitutions": {},
+                "validation": {},
+            },
+            self.root / "collection.tar.gz",
+        )
+        for item in (archive, WINDOWS):
+            self.cli(
+                "ansible.cli.galaxy",
+                "collection",
+                "install",
+                item,
+                "--no-deps",
+                "--offline",
+                "-p",
+                self.root / "collections",
+            )
+        return archive
 
     def test_manifest(self):
         version, manifest = release_manifest(self.artifacts)
@@ -82,55 +175,70 @@ class CollectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "semantic version"):
             release_manifest(self.artifacts)
 
-    def test_collection(self):
-        release = self.root / "release.yml"
-        write_manifest(self.artifacts, release)
-        stub = self.root / "stub"
-        stub.write_text("test fixture")
-        files = {
-            file.relative_to(SOURCE).as_posix(): str(file)
-            for directory in ("roles", "meta", "vars")
-            for file in (SOURCE / directory).rglob("*")
-            if file.is_file()
+    def test_filters(self):
+        plugin = filter_plugin("secret")
+        source = {"type": "file", "value": "/etc/hrc/secrets/token"}
+        results = {
+            "token": {"state": "present", "source": source, "changed": True},
+            "unused": {"state": "present", "changed": True},
         }
-        files["LICENSE"] = str(stub)
-        archive = build_collection(
+        explicit = {"type": "file", "value": "/external/token"}
+        config = {"forges": [{"pat": {"secret": "token"}}, {"pat": explicit}]}
+        plan = plugin.secret_plan(config, results)
+        self.assertEqual(
+            plan,
             {
-                "files": files,
-                "templates": {
-                    "README.md": str(SOURCE / "README.md"),
-                    "galaxy.yml": str(SOURCE / "galaxy.yml.tpl"),
-                    "roles/install/vars/release.yml": str(release),
-                },
-                "substitutions": {
-                    "@VERSION@": VERSION,
-                    "@ARTIFACT_SOURCE@": ARTIFACT_SOURCE,
-                },
-                "substitution_files": {},
-                "stamp_substitutions": {},
-                "validation": {},
+                "config": {"forges": [{"pat": source}, {"pat": explicit}]},
+                "changed": True,
             },
-            self.root / "collection.tar.gz",
         )
-        with tarfile.open(archive) as collection:
-            self.assertFalse(
-                any("winsw" in name.lower() for name in collection.getnames())
+        self.assertEqual(config["forges"][0]["pat"], {"secret": "token"})
+        results["token"]["changed"] = False
+        self.assertFalse(plugin.secret_plan(config, results)["changed"])
+        for results in ({}, {"token": {"state": "absent"}}):
+            with self.assertRaises(plugin.AnsibleFilterError):
+                plugin.secret_plan(config, results)
+        diagnostic = filter_plugin("config_check")
+        for stdout in (
+            None,
+            "must-not-leak",
+            '{"kind":"parse","message":"must-not-leak"}',
+            '{"kind":"space_identity","message":["must-not-leak"]}',
+        ):
+            self.assertNotIn("must-not-leak", diagnostic.config_check_message(stdout))
+
+    def test_collection(self):
+        with tarfile.open(self.install_collection()) as collection:
+            metadata = json.load(collection.extractfile("MANIFEST.json"))[
+                "collection_info"
+            ]
+            self.assertEqual(metadata["version"], VERSION)
+            url = f"https://dimidiumlabs.io/hrc/doc/{VERSION}/manual/installation.html"
+            self.assertEqual(metadata["documentation"], url)
+            self.assertIn(
+                url + "#ansible-collection",
+                collection.extractfile("README.md").read().decode(),
             )
-            self.assertNotIn(
-                "roles/install/templates/hrc-service.xml.j2", collection.getnames()
+            self.assertEqual(
+                json.load(collection.extractfile("roles/service/vars/release.yml")),
+                {
+                    "_hrc_service_release_version": VERSION,
+                    "_hrc_service_release_source": ARTIFACT_SOURCE,
+                    "_hrc_service_release_artifacts": release_manifest(self.artifacts)[
+                        1
+                    ],
+                },
             )
             tasks = yaml.safe_load(
-                collection.extractfile("roles/install/tasks/windows.yml").read()
+                collection.extractfile("roles/service/tasks/present_windows.yml").read()
             )
             install = next(
-                task["block"]
-                for task in tasks
-                if task["name"] == "Install pinned release"
+                t["block"] for t in tasks if t["name"] == "Install pinned release"
             )
             service = next(
-                task["ansible.windows.win_service"]
-                for task in install
-                if task["name"] == "Register native service and configure recovery"
+                t["ansible.windows.win_service"]
+                for t in install
+                if t["name"] == "Register native service and configure recovery"
             )
             self.assertEqual(service["username"], r"NT SERVICE\hrc")
             self.assertEqual(service["path"], "{{ _hrc_service_command }}")
@@ -139,39 +247,7 @@ class CollectionTest(unittest.TestCase):
             self.assertEqual(
                 service["failure_actions"], [{"type": "restart", "delay_ms": 10000}]
             )
-            metadata = json.load(collection.extractfile("MANIFEST.json"))[
-                "collection_info"
-            ]
-            self.assertEqual(metadata["version"], VERSION)
-            self.assertEqual(
-                metadata["documentation"],
-                f"https://dimidiumlabs.io/hrc/doc/{VERSION}/manual/installation.html",
-            )
-            self.assertIn(
-                f"https://dimidiumlabs.io/hrc/doc/{VERSION}/manual/installation.html#ansible-collection",
-                collection.extractfile("README.md").read().decode(),
-            )
-            self.assertEqual(
-                json.load(collection.extractfile("roles/install/vars/release.yml")),
-                {
-                    "_hrc_release_version": VERSION,
-                    "_hrc_release_source": ARTIFACT_SOURCE,
-                    "_hrc_release_artifacts": release_manifest(self.artifacts)[1],
-                },
-            )
-        for item in (archive, WINDOWS):
-            self.cli(
-                "ansible.cli.galaxy",
-                "collection",
-                "install",
-                item,
-                "--no-deps",
-                "--offline",
-                "-p",
-                self.root / "collections",
-            )
-
-        # Static imports check modules in every OS branch, unlike dynamic includes.
+        # Static imports resolve modules in every OS branch without executing them.
         imports = [
             {
                 "ansible.builtin.import_role": {
@@ -179,120 +255,173 @@ class CollectionTest(unittest.TestCase):
                     "tasks_from": task.name,
                 }
             }
-            for role in ("install", "remove")
+            for role in ("service", "secret", "identity")
             for task in sorted((SOURCE / "roles" / role / "tasks").glob("*.yml"))
         ]
-        play = self.root / "play.yml"
-        play.write_text(
-            yaml.safe_dump(
-                [{"hosts": "localhost", "gather_facts": False, "tasks": imports}]
+        self.play({"tasks": imports}, None, "--syntax-check")
+
+    def test_config_validation(self):
+        self.source_collection()
+        task = next(t for t in self.configure if t["name"] == "Write configuration")
+        copy = task["block"][0]
+        copy.pop("notify")
+        for key in ("owner", "group"):
+            copy["ansible.builtin.copy"].pop(key)
+        config_dir = self.root / "config"
+        config_dir.mkdir()
+        dest = config_dir / "hrc.json"
+        dest.write_text("working configuration")
+        variables = {
+            "_hrc_service_path": {"bin": str(HRCD.parent), "config": str(config_dir)},
+            "_hrc_service_config_defaults": {},
+        }
+        for config, message in (
+            (
+                {"instanceId": "host", "typo": "must-not-leak"},
+                "Detailed output is hidden",
+            ),
+            (CONFIG, "hrc_missing_7f4e3d"),
+        ):
+            with self.subTest(message=message):
+                variables["_hrc_service_secret_plan"] = {"config": config}
+                output = self.play({"tasks": [task]}, variables, "--diff", expected=2)
+                self.assertIn(message, output)
+                self.assertNotIn("must-not-leak", output)
+                self.assertEqual(dest.read_text(), "working configuration")
+        variables["_hrc_service_secret_plan"] = {"config": {"instanceId": "host"}}
+        self.play({"tasks": [task]}, variables)
+        self.assertEqual(json.loads(dest.read_text()), {"instanceId": "host"})
+        self.assertRegex(self.play({"tasks": [task]}, variables), r"\bchanged=0\b")
+
+    def test_role_results(self):
+        self.source_collection()
+        play = yaml.safe_load("""
+roles:
+  - role: dimidiumlabs.hrc.identity
+    vars: {hrc_identity_name: hrc-test-space}
+  - role: dimidiumlabs.hrc.identity
+    vars: {hrc_identity_name: hrc-test-retired, hrc_identity_state: absent}
+  - role: dimidiumlabs.hrc.secret
+    vars: {hrc_secret_name: test-key, hrc_secret_value: must-not-leak}
+  - role: dimidiumlabs.hrc.secret
+    vars: {hrc_secret_name: retired-key, hrc_secret_state: absent}
+tasks:
+  - ansible.builtin.assert:
+      that:
+        - "'value' not in hrc_secret_results['test-key']"
+        - hrc_secret_results['test-key'].state == 'present'
+        - hrc_secret_results['retired-key'].state == 'absent'
+        - not hrc_secret_results['retired-key'].changed
+  - ansible.builtin.set_fact:
+      _hrc_service_secret_plan: "{{ {'pat': {'secret': 'test-key'}} | dimidiumlabs.hrc.secret_plan(hrc_secret_results) }}"
+handlers:
+  - name: Record managed secret changes
+    listen: hrc service restart
+    ansible.builtin.debug: {msg: managed secret changed}
+""")
+        play["tasks"].append(
+            next(
+                t
+                for t in self.configure
+                if t["name"] == "Restart for changed secret bindings"
             )
         )
-        self.cli("ansible.cli.playbook", "-i", "localhost,", "--syntax-check", play)
+        output = self.play(
+            play,
+            {"ansible_facts": {"system": "Linux", "os_family": "Debian"}},
+            "--check",
+        )
+        self.assertNotIn("must-not-leak", output)
+        self.assertIn("managed secret changed", output)
 
-        check_root = self.root / "check"
-        settings = {
-            "ansible_python_interpreter": sys.executable,
+    def test_service_lifecycle(self):
+        self.install_collection()
+        root = self.root / "check"
+        variables = {
             "ansible_facts": {
                 "system": "Linux",
                 "os_family": "Debian",
                 "architecture": "x86_64",
                 "service_mgr": "systemd",
+                "pkg_mgr": "apt",
+                "distribution": "Debian",
+                "distribution_major_version": "12",
             },
-            "_hrc_paths": {
+            # Validate the real package selection without managing host packages.
+            "_hrc_service_packages": [],
+            "_hrc_service_paths": {
                 "linux": {
-                    key: str(check_root / key)
+                    key: str(root / key)
                     for key in ("config", "state", "logs", "bin", "runtime", "service")
                 }
             },
-            "hrc_config": {
-                "instanceId": "check",
-                "spaces": [{"id": "build", "user": "hrc-build"}],
-                "slots": [{"id": "workers", "space": "build"}],
-                "forges": [
-                    {
-                        "id": "check",
-                        "slot": "workers",
-                        "type": "github",
-                        "url": "https://github.com/org/repo",
-                        "pat": {"type": "env", "value": "GITHUB_TOKEN"},
-                    }
-                ],
-            },
-            "hrc_secrets": {"test-key": "must-not-appear-in-output"},
+            "hrc_config": CONFIG,
             "hrc_artifact_source": str(self.artifacts),
         }
-        play.write_text(
-            yaml.safe_dump(
-                [
-                    {
-                        "hosts": "localhost",
-                        "gather_facts": False,
-                        "roles": ["dimidiumlabs.hrc.install"],
-                    }
-                ]
-            )
-        )
-        args = ("-i", "localhost,", "-c", "local", "-e", json.dumps(settings), play)
-        output = self.cli("ansible.cli.playbook", "--check", "--diff", *args)
-        self.assertNotIn("must-not-appear-in-output", output)
-        self.assertFalse(check_root.exists())
-
-        # Reject tampering before extraction or any installation changes.
+        play = {"roles": ["dimidiumlabs.hrc.service"]}
+        output = self.play(play, variables, "--check", "--diff")
+        self.assertNotIn("must-not-leak", output)
+        self.assertFalse(root.exists())
+        # A bad archive must never be extracted or installed.
         with (self.artifacts / f"hrc-amd64-linux-{VERSION}.tar.gz").open(
             "ab"
         ) as stream:
             stream.write(b"tampered")
-        output = self.cli("ansible.cli.playbook", *args, expected=2)
+        output = self.play(play, variables, expected=2)
         self.assertIn("hrc archive SHA-256 mismatch", output)
-        self.assertNotIn("must-not-appear-in-output", output)
-        self.assertFalse(check_root.exists())
-
-        binaries = check_root / "bin"
-        binaries.mkdir(parents=True)
-        names = {
-            "hrc",
-            "hrc-worker",
-            "hrcd",
-            "hrcm",
-            "hrcs",
-            "hrcp-github-queue",
-            "hrcp-github-worker",
-            "hrcw-github",
-            "hrc-custom",
-        }
-        for name in names:
-            (binaries / name).write_text(name)
-
-        # Exercise cleanup without running installation or service operations.
-        collection = self.root / "collections/ansible_collections/dimidiumlabs/hrc"
-        play.write_text(
-            yaml.safe_dump(
-                [
-                    {
-                        "hosts": "localhost",
-                        "gather_facts": False,
-                        "vars_files": [str(collection / "vars/main.yml")],
-                        "tasks": [
-                            {
-                                "ansible.builtin.include_tasks": str(
-                                    collection / "roles/install/tasks/cleanup.yml"
-                                )
-                            }
-                        ],
-                    }
-                ]
-            )
+        self.assertNotIn("must-not-leak", output)
+        self.assertFalse(root.exists())
+        for manager, state, expected in (
+            ("sysvinit", "started", 2),
+            ("sysvinit", "stopped", 2),
+            ("sysvinit", "present", 0),
+            (None, "present", 0),
+        ):
+            with self.subTest(manager=manager, state=state):
+                variables["ansible_facts"].pop("service_mgr", None)
+                if manager:
+                    variables["ansible_facts"]["service_mgr"] = manager
+                variables["hrc_state"] = state
+                output = self.play(play, variables, "--check", expected=expected)
+                message = (
+                    "started/stopped require systemd or OpenRC"
+                    if expected
+                    else "Would install hrc"
+                )
+                self.assertIn(message, output)
+                self.assertFalse(root.exists())
+        variables.update(
+            hrc_state="absent", hrc_config=None, hrc_artifact_source="unused"
         )
-        self.cli("ansible.cli.playbook", "--check", *args)
-        self.assertEqual({path.name for path in binaries.iterdir()}, names)
-        self.cli("ansible.cli.playbook", *args)
+        names = {"hrcd", "hrcm", "hrcp-github-queue", "hrcp-github-worker"}
+        files = {f"bin/{name}": name for name in names | {"custom"}}
+        files.update(
+            {
+                "runtime/.hrc-release": VERSION,
+                "service": "unmanaged service",
+                "config/hrc.json": "{}",
+                "config/secrets/token": "retained credential",
+            }
+        )
+        for name, contents in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(contents)
+        self.play(play, variables, "--check")
+        self.assertTrue((root / "bin/hrcd").exists())
+        self.assertTrue((root / "runtime").exists())
+        self.play(play, variables)
+        self.assertEqual({p.name for p in (root / "bin").iterdir()}, {"custom"})
+        self.assertFalse((root / "runtime").exists())
+        self.assertEqual((root / "service").read_text(), "unmanaged service")
+        self.assertTrue((root / "config/hrc.json").exists())
+        self.assertRegex(self.play(play, variables), r"\bchanged=0\b")
+        variables["hrc_remove_data"] = True
+        self.play(play, variables)
+        self.assertFalse((root / "config/hrc.json").exists())
         self.assertEqual(
-            {path.name for path in binaries.iterdir()},
-            names - {"hrc", "hrc-worker", "hrcs", "hrcw-github"},
+            (root / "config/secrets/token").read_text(), "retained credential"
         )
-        output = self.cli("ansible.cli.playbook", *args)
-        self.assertRegex(output, r"\bchanged=0\b")
 
 
 if __name__ == "__main__":

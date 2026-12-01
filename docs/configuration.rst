@@ -119,7 +119,11 @@ is not started. The supported implementations are host spaces and process-group 
 ``resources`` is the space budget, and pool ``quota`` is the allocation per slot.
 An omitted budget dimension uses the full host capacity.
 Space budgets must fit together within that capacity. Values are fixed until
-restart. Each space requires ``user``, an existing host account. The monitor
+restart. Each space requires ``user``, an existing host account. Startup and
+``-config-check`` resolve the account and inspect its home/profile directory.
+On Unix it must not be root, the hrc account, or a member of the hrc group;
+HOME must be owned by the account and not writable by group or others.
+The monitor
 runs as that user in its home directory and prepares ``cache/``, ``tmp/``,
 ``log/slots/``, ``log/jobs/``, and ``slots/``. Each slot has ``cache/``,
 ``tmp/``, and ``work/`` under ``slots/NAME/``; workers start in ``work/``.
@@ -260,23 +264,40 @@ Ansible variables
    * - Variable
      - Default
      - Meaning
+   * - ``hrc_state``
+     - ``started``
+     - ``present`` installs/updates and preserves initial process state; a new installation stays stopped. ``started``/``stopped`` install/update and enforce process state. ``absent`` stops and removes the installation.
+   * - ``hrc_autostart``
+     - ``true``
+     - Start at boot, independently of current process state; ignored for ``absent`` or an unsupported service manager.
    * - ``hrc_config``
      - Required for installation
-     - Mapping written as JSON. Must contain ``instanceId``, nonempty ``spaces``, ``slots`` and ``forges``.
-   * - ``hrc_secrets``
-     - ``{}``
-     - Simple filenames mapped to secret contents, written under the target's secrets directory.
+     - Mapping written as JSON and validated by ``hrcd -config-check``. Ignored for ``absent``.
    * - ``hrc_artifact_source``
      - URL embedded by release CI
      - Base HTTP(S) URL or absolute directory on the Ansible controller containing release archives.
    * - ``hrc_remove_data``
      - ``false``
-     - Remove role only: also delete configuration, secrets, state, and logs at default locations.
+     - With ``absent``, also delete ``hrc.json``, state and logs at default locations. Secret files are retained.
 
-The install role supplies ``directories.runtime`` and ``directories.logs``; ``hrc_config`` can override them. Other fields pass through unchanged.
-Secret filenames may contain letters, digits, underscores, dots, and hyphens,
-and must start with a letter, digit, or underscore. Omitted secret files are
-retained; remove or revoke credentials explicitly.
+The service role supplies ``directories.runtime`` and ``directories.logs``;
+``hrc_config`` can override them. Logical secret references are resolved before
+writing the configuration; other fields pass through unchanged.
+Removal does not require configuration or release artifacts.
+
+Call ``dimidiumlabs.hrc.identity`` per account with ``hrc_identity_name``;
+``hrc_identity_state`` defaults to ``present``. Optional ``hrc_identity_home``
+selects a Unix home; ``hrc_identity_groups: []`` adds memberships. After stopping
+jobs, use ``absent`` to delete; home/profile stays unless ``hrc_identity_remove_home: true``.
+
+Call ``dimidiumlabs.hrc.secret`` per simple filename with ``hrc_secret_name``
+and ``hrc_secret_value``; backend defaults to ``file`` (the only backend).
+``hrc_secret_state`` defaults to ``present``; ``absent`` deletes the file.
+The role publishes ``source``, ``state`` and ``changed`` in ``hrc_secret_results``
+without contents. Service resolves ``{secret: name}`` and restarts for referenced
+changes; standalone secret calls do not. Explicit sources remain unmanaged.
+Values are plaintext on disk; writes suppress logs/diffs and are not transactional
+with config installation.
 
 Each collection pins a binary release and its checksums. To vendor binaries,
 copy the release tarballs without renaming them and set ``hrc_artifact_source``
@@ -287,5 +308,6 @@ Command line
 ------------
 
 - ``hrcd -config PATH`` starts the daemon using the specified config file.
+- ``hrcd -config-check -config PATH`` validates configuration and space identities.
 - ``hrcd -version`` prints the build version.
 - ``hrcd -help`` shows the available flags.

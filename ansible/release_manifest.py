@@ -53,9 +53,9 @@ def write_manifest(artifacts: Path, output: Path):
     with open(output, "w") as f:
         json.dump(
             {
-                "_hrc_release_version": version,
-                "_hrc_release_source": "@ARTIFACT_SOURCE@",
-                "_hrc_release_artifacts": manifest,
+                "_hrc_service_release_version": version,
+                "_hrc_service_release_source": "@ARTIFACT_SOURCE@",
+                "_hrc_service_release_artifacts": manifest,
             },
             f,
         )

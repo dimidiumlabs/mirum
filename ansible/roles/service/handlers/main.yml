@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Restart hrc systemd service
+  ansible.builtin.systemd_service:
+    name: hrc
+    state: restarted
+    daemon_reload: true
+  listen: hrc service restart
+  when: _hrc_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and _hrc_service_run and hrc_state != 'absent'
+
+- name: Restart hrc OpenRC service
+  ansible.builtin.service:
+    name: hrc
+    state: restarted
+    use: openrc
+  listen: hrc service restart
+  when: _hrc_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'openrc' and _hrc_service_run and hrc_state != 'absent'
+
+- name: Restart hrc launch daemon
+  ansible.builtin.command: launchctl kickstart -k system/io.dimidiumlabs.hrc
+  register: _hrc_service_restart
+  changed_when: _hrc_service_restart.rc == 0
+  failed_when: _hrc_service_restart.rc not in [0, 113]
+  listen: hrc service restart
+  when: _hrc_service_os == 'darwin' and _hrc_service_run and hrc_state != 'absent'
+
+- name: Restart hrc Windows service
+  ansible.windows.win_service:
+    name: hrc
+    state: restarted
+  listen: hrc service restart
+  when: _hrc_service_os == 'windows' and _hrc_service_run and hrc_state != 'absent'

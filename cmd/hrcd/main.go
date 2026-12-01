@@ -102,7 +102,7 @@ type SpaceConfig struct {
 func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
 	switch spec := c.Value().(type) {
 	case *spacehost.Config:
-		user, err := runtime.LookupUser(spec.User)
+		user, err := lookupSpaceUser(spec.User)
 		if err != nil {
 			return nil, fmt.Errorf("space %q: %w", spec.ID, err)
 		}
@@ -122,6 +122,17 @@ func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, providers map[strin
 	default:
 		return nil, space.ErrInvalidConfig
 	}
+}
+
+func lookupSpaceUser(name string) (*runtime.User, error) {
+	user, err := runtime.LookupUser(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := user.ValidateSpace(); err != nil {
+		return nil, err
+	}
+	return user, nil
 }
 
 // Built-in provider processes are an implementation detail, not user configuration.
@@ -144,9 +155,11 @@ func executionConfigs(dirs Directories) (map[string][]byte, error) {
 }
 
 var (
-	help    = flag.Bool("help", false, "Show this help")
-	version = flag.Bool("version", false, "Show hrcd version")
-	config  = flag.String("config", "", "Path to the JSON or YAML config file")
+	help         = flag.Bool("help", false, "Show this help")
+	version      = flag.Bool("version", false, "Show hrcd version")
+	config       = flag.String("config", "", "Path to the JSON or YAML config file")
+	configCheck  = flag.Bool("config-check", false, "Validate daemon configuration and exit without starting processes")
+	configFormat = flag.String("config-format", "", "Config syntax override: json or yaml (default: file extension)")
 )
 
 func main() {
@@ -165,10 +178,28 @@ func main() {
 		os.Exit(1)
 	}
 
-	cfg, err := LoadConfig(*config)
+	cfg, err := loadConfig(*config, *configFormat)
 	if err != nil {
-		slog.Error("Could't read config", "err", err)
+		slog.Error("Could not read config", "err", err)
 		os.Exit(1)
+	}
+
+	if err := cfg.validateSpaceUsers(); err != nil {
+		if *configCheck {
+			// Only identity diagnostics are safe for automation to display.
+			// Parsing/semantic errors may quote secret-bearing config values.
+			data, _ := json.Marshal(struct {
+				Kind    string `json:"kind"`
+				Message string `json:"message"`
+			}{Kind: "space_identity", Message: err.Error()})
+			fmt.Println(string(data))
+		}
+		slog.Error("Invalid space identity", "err", err)
+		os.Exit(1)
+	}
+
+	if *configCheck {
+		return
 	}
 
 	if err := service.Run(context.Background(), "hrc", cfg.Directories.Logs, func(ctx context.Context) error {

@@ -64,6 +64,21 @@ type User struct {
 // Windows rejects service identities.
 func LookupUser(name string) (*User, error) { return lookupUser(name) }
 
+// ValidateSpace checks that this identity is suitable for a host space.
+// It does not log on, start processes, or create/modify its home directory.
+func (u *User) ValidateSpace() error { return validateSpaceUser(u) }
+
+func spaceHome(u *User) (os.FileInfo, error) {
+	info, err := os.Stat(u.HomeDir)
+	if err != nil {
+		return nil, fmt.Errorf("user %q home %q: %w", u.Name, u.HomeDir, err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("user %q home %q must be a directory", u.Name, u.HomeDir)
+	}
+	return info, nil
+}
+
 // Environ returns inherited environment with Unix account variables replaced.
 // On Windows it returns nil so the profile launcher builds the environment.
 func (u *User) Environ() []string { return userEnvironment(u) }

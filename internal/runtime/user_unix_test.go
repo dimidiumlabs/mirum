@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,6 +17,61 @@ import (
 	"syscall"
 	"testing"
 )
+
+func TestSpaceHome(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		mode       os.FileMode
+		wrongOwner bool
+		want       string
+	}{
+		{"private", 0700, false, ""},
+		{"readable", 0755, false, ""},
+		{"group writable", 0770, false, "writable by group or others"},
+		{"other writable", 0702, false, "writable by group or others"},
+		{"wrong owner", 0700, true, "must be owned"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			if err := os.Chmod(home, tt.mode); err != nil {
+				t.Fatal(err)
+			}
+			u := &User{Name: "builder", HomeDir: home, uid: uint32(os.Getuid())}
+			if tt.wrongOwner {
+				u.uid++
+			}
+			err := validateSpaceHome(u)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("home check: %v, want %q", err, tt.want)
+			}
+		})
+	}
+	u := &User{Name: "builder", HomeDir: filepath.Join(t.TempDir(), "missing")}
+	if err := validateSpaceHome(u); err == nil || !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing home: %v", err)
+	}
+	if err := os.WriteFile(u.HomeDir, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateSpaceHome(u); err == nil || !strings.Contains(err.Error(), "must be a directory") {
+		t.Fatalf("non-directory home: %v", err)
+	}
+}
+
+func TestSpaceRejectsReservedIdentity(t *testing.T) {
+	for _, u := range []*User{
+		{Name: "root-alias", uid: 0},
+		{Name: "hrc", uid: 123},
+	} {
+		if err := u.ValidateSpace(); err == nil {
+			t.Fatalf("accepted reserved identity %q", u.Name)
+		}
+	}
+}
 
 func TestUserLaunch(t *testing.T) {
 	if os.Geteuid() != 0 {
