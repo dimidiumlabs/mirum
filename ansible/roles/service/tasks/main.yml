@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Validate service settings
+  ansible.builtin.assert:
+    that:
+      - _hrc_service_os in ['linux', 'darwin', 'windows']
+      - _hrc_service_arch in ['amd64', 'arm64']
+      - hrc_state in ['present', 'absent', 'started', 'stopped']
+      - hrc_autostart is boolean
+      - hrc_remove_data is boolean
+    fail_msg: Use hrc_state present, absent, started or stopped, and boolean hrc_autostart/hrc_remove_data settings on a supported OS.
+
+- name: Load shared Windows service identity
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../../vars/windows.yml"
+    name: _hrc_windows
+  when: _hrc_service_os == 'windows'
+
+- name: Require service management for explicit process states
+  ansible.builtin.assert:
+    that: _hrc_service_managed or hrc_state in ['present', 'absent']
+    fail_msg: This Linux service manager is not supported. Use hrc_state=present or absent and manage the process yourself; started/stopped require systemd or OpenRC.
+
+- name: Install and configure hrc
+  when: hrc_state != 'absent'
+  block:
+    - name: Load pinned release
+      ansible.builtin.include_vars: "{{ role_path }}/vars/release.yml"
+
+    - name: Validate installation settings
+      ansible.builtin.assert:
+        that:
+          - hrc_config is mapping
+          - hrc_artifact_source is match('^https?://') or hrc_artifact_source is match('^/')
+        fail_msg: Supply hrc_config as a mapping, and an HTTP(S) source or absolute controller directory on a supported host.
+
+    - name: Validate managed secret references
+      ansible.builtin.assert:
+        that: hrc_config | dimidiumlabs.hrc.secret_plan(hrc_secret_results | default({})) is mapping
+
+    - name: Resolve managed secret references before changing the host
+      ansible.builtin.set_fact:
+        _hrc_service_secret_plan: "{{ hrc_config | dimidiumlabs.hrc.secret_plan(hrc_secret_results | default({})) }}"
+      no_log: true
+
+    - name: Select release archive
+      ansible.builtin.set_fact:
+        _hrc_service_artifact: "{{ _hrc_service_release_artifacts[_hrc_service_os ~ '-' ~ _hrc_service_arch] }}"
+        _hrc_service_source: "{{ hrc_artifact_source | regex_replace('/+$', '') }}"
+        _hrc_service_config_defaults:
+          directories:
+            runtime: "{{ _hrc_service_path.runtime }}"
+            logs: "{{ _hrc_service_path.logs }}"
+
+    - name: Install on this OS
+      ansible.builtin.include_tasks:
+        file: "present_{{ 'windows' if _hrc_service_os == 'windows' else 'unix' }}.yml"
+
+- name: Remove hrc
+  ansible.builtin.include_tasks:
+    file: "absent_{{ 'windows' if _hrc_service_os == 'windows' else 'unix' }}.yml"
+  when: hrc_state == 'absent'

@@ -12,14 +12,7 @@ if [ "$current_uid" != 0 ]; then
   exit 1
 fi
 
-# Retire the old label before installing the renamed daemon.
-if launchctl print system/org.@NAME@ >/dev/null 2>&1; then
-  launchctl bootout system/org.@NAME@
-fi
-if [ -f /Library/LaunchDaemons/org.@NAME@.plist ]; then
-  launchctl disable system/org.@NAME@
-  rm /Library/LaunchDaemons/org.@NAME@.plist
-fi
+# Stop the daemon before replacing files.
 if launchctl print system/io.dimidiumlabs.@NAME@ >/dev/null 2>&1; then
   launchctl bootout system/io.dimidiumlabs.@NAME@
 fi
@@ -56,13 +49,6 @@ if ! dscl . -read /Users/@USER@ >/dev/null 2>&1; then
   dscl . -create /Users/@USER@ UserShell /usr/bin/false
   dscl . -create /Users/@USER@ Password '*'
   dscl . -create /Users/@USER@ IsHidden 1
-fi
-
-# Keep the child account's home separate from privileged daemon state.
-# dscl moves a value containing spaces to the next line.
-home=$(dscl . -read /Users/@USER@ NFSHomeDirectory | sed '1s/^NFSHomeDirectory://' | tr -d '\n' | sed 's/^ *//')
-if [ "$home" != @SHELL_ACCOUNT_HOME@ ]; then
-  dscl . -create /Users/@USER@ NFSHomeDirectory @SHELL_ACCOUNT_HOME@
 fi
 
 # Refuse privileged identities and a conflicting primary group.

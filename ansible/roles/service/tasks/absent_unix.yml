@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Report unsupported service manager
+  ansible.builtin.debug:
+    msg: "Service management is not supported for this Linux init system. Stop hrc yourself before removal."
+  when: not _hrc_service_managed
+
+- name: Check installed service definition
+  ansible.builtin.stat:
+    path: "{{ _hrc_service_path.service }}"
+  register: _hrc_service_info
+  when: _hrc_service_managed
+
+- name: Stop and disable Linux service
+  when: _hrc_service_os == 'linux' and _hrc_service_managed and _hrc_service_info.stat.exists
+  ansible.builtin.service:
+    name: hrc
+    state: stopped
+    enabled: false
+    use: "{{ ansible_facts.service_mgr }}"
+
+- name: Stop and disable launch daemon
+  when: _hrc_service_os == 'darwin'
+  block:
+    - name: Check whether launch daemon is loaded
+      ansible.builtin.command: launchctl print system/io.dimidiumlabs.hrc
+      register: _hrc_service_loaded
+      changed_when: false
+      failed_when: _hrc_service_loaded.rc not in [0, 113]
+      check_mode: false
+
+    - name: Unload launch daemon
+      ansible.builtin.command: launchctl bootout system/io.dimidiumlabs.hrc
+      when: _hrc_service_loaded.rc == 0
+      changed_when: true
+
+    - name: Disable launch daemon
+      ansible.builtin.command: launchctl disable system/io.dimidiumlabs.hrc
+      when: _hrc_service_info.stat.exists
+      changed_when: true
+
+- name: Remove service definition
+  ansible.builtin.file:
+    path: "{{ _hrc_service_path.service }}"
+    state: absent
+  register: _hrc_service_removed_service
+  when: _hrc_service_managed
+
+- name: Reload systemd after removal
+  when: _hrc_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and _hrc_service_removed_service.changed
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Remove binaries
+  ansible.builtin.file:
+    path: "{{ _hrc_service_path.bin }}/{{ item }}"
+    state: absent
+  loop: [hrcd, hrcm, hrcp-github-queue, hrcp-github-worker]
+  diff: false
+
+- name: Remove runtime
+  ansible.builtin.file:
+    path: "{{ _hrc_service_path.runtime }}"
+    state: absent
+  diff: false
+
+- name: Remove configuration and data but retain independently managed secrets
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ _hrc_service_path.config }}/hrc.json"
+    - "{{ _hrc_service_path.state }}"
+    - "{{ _hrc_service_path.logs }}"
+  when: hrc_remove_data
+  diff: false

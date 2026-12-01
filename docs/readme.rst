@@ -61,9 +61,7 @@ These Ansible role variables describe a Linux host with reusable build slots:
          slot: workers
          type: github
          url: https://github.com/your-org/your-repo
-         pat: { type: file, value: /etc/hrc/secrets/github-token }
-   hrc_secrets:
-     github-token: "{{ vault_github_token }}"
+         pat: { secret: github-token }
 
 After setup, a job in that repository can select these runners by name:
 
@@ -76,9 +74,9 @@ After setup, a job in that repository can select these runners by name:
          - run: echo "Running in a reusable slot on my build host"
 
 This is a configuration and workflow excerpt, not a complete installation.
-The role writes ``hrc_secrets`` to files on the host; ``pat`` points to that same
-token file. Supply your repository URL and credentials, and choose quotas for
-your host.
+Call ``identity`` for ``hrc-build`` and ``secret`` for ``github-token`` before
+``service``; see the installation example in the manual. Supply your repository
+URL and credentials, and choose quotas for your host.
 With no explicit ``labels``, the scale set name is the routing label. Set
 ``ephemeral`` in the slot pool to ``true`` to clean up slots after each runner.
 

@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Check registered service
+  ansible.windows.win_service_info:
+    name: hrc
+  register: _hrc_service_info
+
+- name: Stop service
+  ansible.windows.win_service:
+    name: hrc
+    state: stopped
+  when: _hrc_service_info.exists
+
+- name: Revoke S4U service privileges
+  ansible.windows.win_user_right:
+    name: "{{ item }}"
+    users: ["{{ _hrc_windows.service_sid }}"]
+    action: remove
+  loop: [SeTcbPrivilege, SeImpersonatePrivilege]
+
+- name: Unregister service
+  ansible.windows.win_service:
+    name: hrc
+    state: absent
+  when: _hrc_service_info.exists
+
+- name: Remove installation
+  ansible.windows.win_file:
+    path: "{{ _hrc_service_path.bin }}"
+    state: absent
+  diff: false
+
+- name: Remove configuration and data but retain independently managed secrets
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - '{{ _hrc_service_path.config }}\hrc.json'
+    - "{{ _hrc_service_path.state }}"
+    - "{{ _hrc_service_path.logs }}"
+  when: hrc_remove_data
+  diff: false

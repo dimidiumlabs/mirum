@@ -102,14 +102,33 @@ func (c *Config) Validate() error {
 }
 
 func LoadConfig(pathname string) (*Config, error) {
+	return loadConfig(pathname, "")
+}
+
+func loadConfig(pathname, format string) (*Config, error) {
 	var cfg Config
-	if err := hrcconfig.Load(pathname, &cfg); err != nil {
+	var err error
+	if format == "" {
+		err = hrcconfig.Load(pathname, &cfg)
+	} else {
+		err = hrcconfig.LoadFormat(pathname, format, &cfg)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid configuration: %w", err)
 	}
 	return &cfg, nil
+}
+
+func (c *Config) validateSpaceUsers() error {
+	for _, space := range c.Spaces {
+		if _, err := lookupSpaceUser(space.Base().User); err != nil {
+			return fmt.Errorf("space %q: %w", space.Base().ID, err)
+		}
+	}
+	return nil
 }
 
 func (c *Config) poolForSpace(id hrcconfig.ID) *SlotConfig {

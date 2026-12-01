@@ -18,9 +18,12 @@ Contents
 Service management
 ------------------
 
-Start only after configuring GitHub access and secrets. Restart after
-configuration changes. Stopping or restarting the daemon cancels active
-jobs and cleans up their workspaces; it does not wait for jobs to finish.
+Before replacing configuration, run ``hrcd -config-check -config PATH``;
+use ``-config-format json`` for extensionless JSON. This validates configuration
+and space identities without starting processes or resolving secrets. Ansible
+performs this check automatically and displays safe identity errors only.
+Start after configuring GitHub access. Restarting or stopping cancels active
+jobs and cleans up workspaces; it does not wait for jobs to finish.
 
 .. tabs::
    :group: host-platform

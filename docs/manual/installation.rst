@@ -21,7 +21,10 @@ Contents
 Ansible collection
 ------------------
 
-The ``dimidiumlabs.hrc`` collection provides two roles: ``install`` and ``remove``.
+The ``dimidiumlabs.hrc`` collection provides the ``service`` role for installation,
+configuration, removal and process state, ``identity`` for one space account
+per call, and ``secret`` for one credential per call. Identity and secret roles
+are explicit: the service role never invokes them.
 Each collection archive pins the filenames and SHA-256 hashes of one hrc
 release's binaries. On the Ansible controller (Linux or macOS), use a fresh
 working directory with ``curl`` installed to download and install the collection
@@ -53,9 +56,16 @@ before handing it to automated installation.
 
 Requires Ansible Core 2.18+, ``ansible.windows`` 3+ for Windows, gathered host
 facts, and administrative access. Check `host preparation
-<./host-preparation.rst>`__ for dependencies and management connections.
-Build tools, Docker, OS updates, and SSH configuration are not managed by
-these roles.
+<./host-preparation.rst>`__ for management connections and workload requirements.
+The service role installs Linux native Worker dependencies and configures
+Windows service privileges and space execution access. Build tools, Docker,
+OS updates, and SSH configuration remain operator policy.
+
+On Linux, automatic service management supports systemd and OpenRC. With any
+other init system, use ``hrc_state: present`` or ``absent``: the role
+manages files without a service definition or process management. Explicit
+``started`` or ``stopped`` states fail before changes. Stop hrc yourself before
+updates or removal, and arrange its startup and supervision separately.
 
 Configure and deploy
 ~~~~~~~~~~~~~~~~~~~~
@@ -72,7 +82,14 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
          prompt: GitHub PAT
          private: true
      roles:
-       - role: dimidiumlabs.hrc.install
+       - role: dimidiumlabs.hrc.identity
+         vars:
+           hrc_identity_name: hrc-build
+       - role: dimidiumlabs.hrc.secret
+         vars:
+           hrc_secret_name: github-token
+           hrc_secret_value: "{{ github_token }}"
+       - role: dimidiumlabs.hrc.service
          vars:
            hrc_config:
              instanceId: build-01
@@ -91,9 +108,7 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
                  slot: workers
                  type: github
                  url: https://github.com/YOUR-OWNER/YOUR-REPO
-                 pat: { type: file, value: /etc/hrc/secrets/github-token }
-           hrc_secrets:
-             github-token: "{{ github_token }}"
+                 pat: { secret: github-token }
 
 Run it with your host and SSH user (keep the comma after the hostname):
 
@@ -101,27 +116,25 @@ Run it with your host and SSH user (keep the comma after the hostname):
 
    ansible-playbook -i 'YOUR-HOST,' -u YOUR-SSH-USER --ask-become-pass hrc.yml
 
-The prompt reads the PAT without putting it in the playbook. ``hrc_secrets``
-writes its value to ``/etc/hrc/secrets/github-token``; ``pat`` tells hrc to read
-that same file. For unattended use, supply the secret through Ansible Vault
-or your existing secret management instead of an interactive prompt.
+The prompt reads the PAT without storing it in the playbook. Call identity and
+secret before service; externally managed accounts need no identity call.
+The service resolves ``{secret: github-token}`` from the secret role result
+and restarts for changes. For unattended use, supply values through Vault.
 
-On macOS, use ``/usr/local/etc/hrc/secrets/github-token`` in ``pat.value``.
-On Windows, use ``C:/ProgramData/hrc/secrets/github-token``, connect as an
-administrator, and omit ``become`` and ``--ask-become-pass``. Configure the
+The same logical reference works on macOS and Windows. On Windows, connect as
+an administrator and omit ``become`` and ``--ask-become-pass``. Configure the
 Ansible connection for the host's SSH/PowerShell or WinRM transport.
 For GitHub App authentication, substitute the ``app`` mapping and private key
 described in `GitHub access <./github-auth.rst#github-app>`__.
 Choose a distinct host ID and quotas appropriate for each machine.
 
-The role supplies the runtime and log paths, writes configuration and
-secrets without logging their values, and enables and starts the service.
-Installation or configuration changes restart it, cancelling active jobs and
-cleaning up workspaces. ``--check`` does not install or stop anything;
-configuration tasks are skipped if installation is needed.
+Service defaults to ``hrc_state: started`` and ``hrc_autostart: true``. Use ``present`` to preserve process state (new
+installs stay stopped), ``stopped`` to leave it stopped, or ``absent`` to remove.
+Changes restart only when the service should run, cancelling jobs and cleaning
+workspaces. ``--check`` skips configuration if installation is needed.
 
-See `Ansible variables <../configuration.rst#ansible-variables>`__ for overrides
-and vendored binaries. On Windows, ``hrcd.exe`` runs directly as a native
+See `Ansible variables <../configuration.rst#ansible-variables>`__ for overrides,
+deletion and vendored binaries. On Windows, ``hrcd.exe`` runs directly as a native
 Windows service; no service wrapper is required.
 
 Default target paths:

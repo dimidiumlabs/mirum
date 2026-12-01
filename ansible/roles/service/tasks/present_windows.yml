@@ -1,0 +1,325 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Set native service command
+  ansible.builtin.set_fact:
+    _hrc_service_command: '"{{ _hrc_service_path.bin }}\hrcd.exe" -config "{{ _hrc_service_path.config }}\hrc.json"'
+
+- name: Read installed version
+  ansible.windows.win_command:
+    argv:
+      - '{{ _hrc_service_path.bin }}\hrcd.exe'
+      - -version
+  register: _hrc_service_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check registered service
+  ansible.windows.win_service_info:
+    name: hrc
+  register: _hrc_service_info
+
+- name: Select final process state
+  ansible.builtin.set_fact:
+    _hrc_service_run: "{{ hrc_state == 'started' or (hrc_state == 'present' and _hrc_service_info.exists and _hrc_service_info.services[0].state == 'started') }}"
+
+- name: Check completed runtime installation
+  ansible.windows.win_stat:
+    path: '{{ _hrc_service_path.runtime }}\.hrc-release'
+  register: _hrc_service_runtime
+
+- name: Decide whether installation is required
+  ansible.builtin.set_fact:
+    _hrc_service_install_needed: >-
+      {{ _hrc_service_installed.rc | default(1) != 0
+         or _hrc_service_installed.stdout | default('') | trim != _hrc_service_release_version
+         or not _hrc_service_info.exists
+         or _hrc_service_info.services[0].path | lower != _hrc_service_command | lower
+         or not _hrc_service_runtime.stat.exists
+         or _hrc_service_info.services[0].username | lower != 'nt service\\hrc' }}
+
+- name: Report installation in check mode
+  ansible.builtin.debug:
+    msg: "Would install hrc {{ _hrc_service_release_version }}"
+  changed_when: true
+  when: ansible_check_mode and _hrc_service_install_needed
+
+- name: Install pinned release
+  when: _hrc_service_install_needed and not ansible_check_mode
+  block:
+    - name: Create temporary directory
+      ansible.windows.win_tempfile:
+        state: directory
+        suffix: -hrc
+      register: _hrc_service_download
+
+    - name: Download release archive
+      ansible.windows.win_get_url:
+        url: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
+        dest: '{{ _hrc_service_download.path }}\hrc.tar.gz'
+        checksum: "{{ _hrc_service_artifact.sha256 }}"
+        checksum_algorithm: sha256
+      when: hrc_artifact_source is match('^https?://')
+
+    - name: Copy vendored release archive from controller
+      ansible.windows.win_copy:
+        src: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
+        dest: '{{ _hrc_service_download.path }}\hrc.tar.gz'
+      when: hrc_artifact_source is not match('^https?://')
+
+    - name: Hash release archive
+      ansible.windows.win_stat:
+        path: '{{ _hrc_service_download.path }}\hrc.tar.gz'
+        checksum_algorithm: sha256
+      register: _hrc_service_archive
+
+    - name: Verify release archive
+      ansible.builtin.assert:
+        that: _hrc_service_archive.stat.checksum == _hrc_service_artifact.sha256
+        fail_msg: hrc archive SHA-256 mismatch.
+
+    - name: Extract release archive
+      ansible.windows.win_command: tar.exe -xzf hrc.tar.gz
+      args:
+        chdir: "{{ _hrc_service_download.path }}"
+      changed_when: true
+
+    - name: Stop existing service before replacing files
+      ansible.windows.win_service:
+        name: hrc
+        state: stopped
+      when: _hrc_service_info.exists
+
+    - name: Create installation and data directories
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ _hrc_service_path.bin }}"
+        - '{{ _hrc_service_path.bin }}\lib'
+        - "{{ _hrc_service_path.config }}"
+        - '{{ _hrc_service_path.config }}\secrets'
+        - "{{ _hrc_service_path.state }}"
+        - "{{ _hrc_service_path.logs }}"
+
+    # Grant administrative access before removing inherited permissions.
+    - name: Set installation and data directory permissions
+      ansible.windows.win_acl:
+        path: "{{ item.0 }}"
+        user: "{{ item.1.user }}"
+        rights: "{{ item.1.rights }}"
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop: "{{ [_hrc_service_path.bin, _hrc_service_path.config] | product(_hrc_service_windows_acl) | list }}"
+      vars:
+        _hrc_service_windows_acl:
+          - {user: S-1-5-18, rights: FullControl}
+          - {user: S-1-5-32-544, rights: FullControl}
+
+    - name: Remove inherited installation and data permissions
+      ansible.windows.win_acl_inheritance:
+        path: "{{ item }}"
+        state: absent
+        reorganize: false
+      loop:
+        - "{{ _hrc_service_path.bin }}"
+        - "{{ _hrc_service_path.config }}"
+
+    - name: Remove previous runtime
+      ansible.windows.win_file:
+        path: "{{ _hrc_service_path.runtime }}"
+        state: absent
+
+    - name: Create runtime directory
+      ansible.windows.win_file:
+        path: "{{ _hrc_service_path.runtime }}"
+        state: directory
+
+    - name: Install binaries
+      ansible.windows.win_copy:
+        src: '{{ _hrc_service_download.path }}\{{ item }}'
+        dest: '{{ _hrc_service_path.bin }}\{{ item }}'
+        remote_src: true
+      loop: [hrcd.exe, hrcm.exe, hrcp-github-queue.exe, hrcp-github-worker.exe]
+      notify: hrc service restart
+
+    - name: Install runtime
+      ansible.windows.win_copy:
+        src: '{{ _hrc_service_download.path }}\runner\'
+        dest: '{{ _hrc_service_path.runtime }}\'
+        remote_src: true
+      notify: hrc service restart
+
+    - name: Register native service and configure recovery
+      ansible.windows.win_service:
+        name: hrc
+        display_name: hrc
+        description: Hosted Runner Controller
+        path: "{{ _hrc_service_command }}"
+        username: 'NT SERVICE\hrc'
+        start_mode: manual
+        failure_actions:
+          - type: restart
+            delay_ms: 10000
+        failure_reset_period_sec: 86400
+        failure_actions_on_non_crash_failure: true
+        pre_shutdown_timeout_ms: 60000
+      notify: hrc service restart
+
+    # The virtual account can be resolved after the service is registered.
+    - name: Allow hrc to read installation and configuration
+      ansible.windows.win_acl:
+        path: "{{ item }}"
+        user: 'NT SERVICE\hrc'
+        rights: ReadAndExecute
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop:
+        - "{{ _hrc_service_path.bin }}"
+        - "{{ _hrc_service_path.config }}"
+
+    - name: Allow hrc to write state and logs
+      ansible.windows.win_acl:
+        path: "{{ item }}"
+        user: 'NT SERVICE\hrc'
+        rights: Modify
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop:
+        - "{{ _hrc_service_path.state }}"
+        - "{{ _hrc_service_path.logs }}"
+
+    - name: Mark completed runtime installation
+      ansible.windows.win_copy:
+        content: "{{ _hrc_service_release_version }}\n"
+        dest: '{{ _hrc_service_path.runtime }}\.hrc-release'
+  always:
+    - name: Remove temporary directory
+      ansible.windows.win_file:
+        path: "{{ _hrc_service_download.path }}"
+        state: absent
+      when: _hrc_service_download.path is defined
+      diff: false
+
+- name: Prepare service privileges and space execution access
+  when: not (ansible_check_mode and _hrc_service_install_needed)
+  block:
+    - name: Grant S4U service privileges
+      ansible.windows.win_user_right:
+        name: "{{ item }}"
+        users: ["{{ _hrc_windows.service_sid }}"]
+        action: add
+      loop: [SeTcbPrivilege, SeImpersonatePrivilege]
+      notify: hrc service restart
+
+    - name: Resolve configured space accounts
+      ansible.windows.win_powershell:
+        script: |
+          [CmdletBinding(SupportsShouldProcess)]
+          param([string[]] $Users)
+          $Ansible.Changed = $false
+          foreach ($name in $Users) {
+              $sid = $null
+              try {
+                  $account = [System.Security.Principal.NTAccount]::new($name)
+                  $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
+              } catch [System.Security.Principal.IdentityNotMappedException] {
+                  if (-not $Ansible.CheckMode) { throw }
+              }
+              @{ name = $name; sid = $sid }
+          }
+        parameters:
+          Users: "{{ _hrc_service_secret_plan.config.spaces | default([]) | selectattr('user', 'defined') | map(attribute='user') | unique | list }}"
+      register: _hrc_service_space_accounts
+
+    - name: Allow space accounts to run the monitor and Worker
+      ansible.windows.win_acl:
+        path: "{{ item.0 }}"
+        user: "{{ item.1.sid }}"
+        rights: ReadAndExecute
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop: "{{ [_hrc_service_path.bin, _hrc_service_path.runtime] | product(_hrc_service_space_accounts.output | selectattr('sid') | list) | list }}"
+      notify: hrc service restart
+
+    - name: Report execution access for accounts predicted in check mode
+      ansible.builtin.debug:
+        msg: "Would grant execution access for space account {{ item.name }} once it exists."
+      loop: "{{ _hrc_service_space_accounts.output | rejectattr('sid') | list }}"
+      when: ansible_check_mode
+      changed_when: true
+
+- name: Configure hrc
+  when: not (ansible_check_mode and _hrc_service_install_needed)
+  block:
+    - name: Restart for changed secret bindings
+      ansible.builtin.debug:
+        msg: Referenced secrets changed.
+      changed_when: true
+      when: _hrc_service_secret_plan.changed
+      notify: hrc service restart
+
+    - name: Validate configuration before replacing the installed file
+      when: not ansible_check_mode
+      diff: false
+      block:
+        - name: Create temporary configuration file
+          ansible.windows.win_tempfile:
+            state: file
+            suffix: .json
+          register: _hrc_service_check_config
+          changed_when: false
+          no_log: true
+
+        - name: Write temporary configuration
+          ansible.windows.win_copy:
+            content: "{{ _hrc_service_config_defaults | combine(_hrc_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+            dest: "{{ _hrc_service_check_config.path }}"
+          changed_when: false
+          no_log: true
+
+        - name: Check daemon configuration
+          ansible.windows.win_command:
+            argv:
+              - '{{ _hrc_service_path.bin }}\hrcd.exe'
+              - -config-check
+              - -config
+              - "{{ _hrc_service_check_config.path }}"
+          changed_when: false
+          no_log: true
+      rescue:
+        - name: Report configuration failure without exposing its contents
+          ansible.builtin.fail:
+            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.hrc.config_check_message }}"
+      always:
+        - name: Remove temporary configuration
+          ansible.windows.win_file:
+            path: "{{ _hrc_service_check_config.path }}"
+            state: absent
+          when: _hrc_service_check_config.path is defined
+          changed_when: false
+
+    - name: Write configuration
+      ansible.windows.win_copy:
+        content: "{{ _hrc_service_config_defaults | combine(_hrc_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+        dest: '{{ _hrc_service_path.config }}\hrc.json'
+      no_log: true
+      diff: false
+      notify: hrc service restart
+
+- name: Apply final service state
+  when: not (ansible_check_mode and _hrc_service_install_needed)
+  block:
+    - name: Apply configuration changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Set Windows service state and enablement
+      ansible.windows.win_service:
+        name: hrc
+        start_mode: "{{ 'auto' if hrc_autostart else 'manual' }}"
+        state: "{{ 'started' if _hrc_service_run else 'stopped' }}"

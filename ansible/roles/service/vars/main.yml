@@ -1,18 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-_hrc_os: "{{ 'windows' if ansible_facts.os_family == 'Windows' else ansible_facts.system | lower }}"
-_hrc_arch: "{{ {'x86_64': 'amd64', 'AMD64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(ansible_facts.architecture2 | default(ansible_facts.architecture), '') }}"
+_hrc_service_os: "{{ 'windows' if ansible_facts.os_family == 'Windows' else ansible_facts.system | lower }}"
+_hrc_service_arch: "{{ {'x86_64': 'amd64', 'AMD64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(ansible_facts.architecture2 | default(ansible_facts.architecture), '') }}"
 
-_hrc_path: "{{ _hrc_paths[_hrc_os] }}"
 
-_hrc_obsolete_binaries:
-  - hrc
-  - hrc-worker
-  - hrcs
-  - hrcw-github
+_hrc_service_path: "{{ _hrc_service_paths[_hrc_service_os] }}"
+_hrc_service_managed: "{{ _hrc_service_os != 'linux' or ansible_facts.service_mgr | default('') in ['systemd', 'openrc'] }}"
 
-_hrc_paths:
+_hrc_service_paths:
   linux:
     config: /etc/hrc
     state: /var/lib/hrc

@@ -11,6 +11,14 @@ Notable changes to hrc, in the format of
 Added
 ~~~~~
 
+- Add explicit Ansible ``identity`` and ``secret`` roles, one account or secret
+  per call. Deletion retains home/profile data unless explicitly requested;
+  service removal retains independently managed identities and secrets.
+- Resolve ``{secret: name}`` from secret role results and restart the service
+  for referenced changes. Explicit HRC sources remain unmanaged.
+- Add ``hrcd -config-check`` and ``-config-format``. Validate space identities
+  and Unix home ownership/permissions without starting processes or resolving
+  secrets; Ansible displays safe identity errors without exposing configuration.
 - ``subcommand`` secret source, optional cache ``ttl`` for all secret sources,
   and externally signed GitHub App JWT authentication via ``jwt``.
 - Drain the daemon with ``SIGUSR1`` on Linux and macOS: stop acquisition, finish
@@ -20,19 +28,23 @@ Added
 Changed
 ~~~~~~~
 
+- Replace the Ansible ``install``/``remove`` roles with ``dimidiumlabs.hrc.service``.
+  Use ``hrc_state`` (``present``, ``absent``, ``started`` or ``stopped``)
+  and ``hrc_autostart``; no compatibility roles or variable aliases remain.
+- Install hrc on Linux with other init systems without managing a service;
+  leave startup, shutdown and supervision to the operator.
+- Remove legacy installation migrations and obsolete-artifact cleanup from
+  the collection and Unix hooks; document only current-layout upgrades.
 - Replace WinSW with native Windows SCM integration in ``hrcd.exe``. Handle
   stop and pre-shutdown requests with graceful cleanup; write rotating service
-  logs through ``slog``. The Ansible install role migrates existing services.
+  logs through ``slog``.
 - Run the Windows service as the dedicated virtual account ``NT SERVICE\hrc``
-  instead of ``LocalService``. Update service configuration and directory ACLs;
-  the Ansible install role migrates existing installations.
+  instead of ``LocalService``.
 - Reread GitHub credentials on authentication renewal; require exactly one of
   ``app``, ``pat`` or ``jwt``.
 - Re-license the GitHub provider, including its runner integration, tests, build
   files and patches, under MIT. Shared core and tooling remain BSD-3-Clause.
-- Rename the space monitor executable from ``hrcs`` to ``hrcm``. Update
-  installation commands and service PATHs; the Ansible install role removes
-  the obsolete ``hrcs`` binary.
+- Rename the space monitor executable from ``hrcs`` to ``hrcm``.
 - Use inherited control descriptors instead of filesystem sockets for monitor,
   queue and worker RPC. Pass read/write fd or handle values as two positional
   arguments; keep standard input, output and error independent of the protocol.
@@ -43,9 +55,7 @@ Changed
 - Isolate GitHub acquisition and execution in ``hrcp-github-queue`` and
   ``hrcp-github-worker`` provider processes. The ``hrcd`` daemon coordinates
   acquisition and routes jobs to a separate ``hrcm`` monitor for each space.
-  The worker replaces ``hrcw-github``; install all four executables together
-  and update service definitions when upgrading. The Ansible install role
-  removes the obsolete worker binary.
+  The worker replaces ``hrcw-github``.
 - Prepare space directories in ``hrcm`` relative to its working directory.
   Give each process slot separate home, cache, temporary and work directories;
   start workers in the work directory and retain slot log directories on cleanup.

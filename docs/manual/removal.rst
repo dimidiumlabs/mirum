@@ -19,15 +19,18 @@ Ansible
    - hosts: runners
      become: true # Omit on Windows when connecting as an administrator.
      roles:
-       - role: dimidiumlabs.hrc.remove
+       - role: dimidiumlabs.hrc.service
          vars:
+           hrc_state: absent
            hrc_remove_data: false
 
-``hrc_remove_data`` defaults to ``false``: remove the service and binaries,
-retaining configuration, secrets, state, logs and the Unix account. Set
-it to ``true`` to delete configuration, secrets, state and logs at the default
-locations as well. Custom data paths supplied in ``hrc_config`` are not removed.
-The Unix account is retained in either case.
+``hrc_remove_data: true`` also removes ``hrc.json``, state and logs at default
+paths; the default is ``false``. Custom paths, native dependency packages,
+secrets and identities are retained. Delete a secret explicitly with
+``dimidiumlabs.hrc.secret``, ``hrc_secret_name`` and ``hrc_secret_state: absent``.
+After stopping jobs, delete a space account with ``dimidiumlabs.hrc.identity``,
+``hrc_identity_name`` and ``hrc_identity_state: absent``; its home/profile stays
+unless ``hrc_identity_remove_home: true``. The Unix daemon account is retained.
 
 Manual removal
 --------------

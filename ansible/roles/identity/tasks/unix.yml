@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Create a dedicated Linux primary group
+  ansible.builtin.group:
+    name: "{{ hrc_identity_name }}"
+    system: true
+  when: hrc_identity_state == 'present' and _hrc_identity_os == 'linux'
+  register: _hrc_identity_group
+
+- name: Create or remove the space account
+  ansible.builtin.user:
+    name: "{{ hrc_identity_name }}"
+    state: "{{ hrc_identity_state }}"
+    system: true
+    hidden: "{{ true if _hrc_identity_os == 'darwin' else omit }}"
+    group: "{{ hrc_identity_name if _hrc_identity_os == 'linux' else omit }}"
+    home: "{{ _hrc_identity_home }}"
+    create_home: true
+    shell: "{{ '/usr/bin/false' if _hrc_identity_os == 'darwin' else '/usr/sbin/nologin' }}"
+    groups: "{{ hrc_identity_groups if hrc_identity_groups | length > 0 else omit }}"
+    append: true
+    remove: "{{ hrc_identity_remove_home }}"
+  when: not (ansible_check_mode and _hrc_identity_group.changed)
+  register: _hrc_identity_user
+
+- name: Keep the space account home private
+  ansible.builtin.file:
+    path: "{{ _hrc_identity_home }}"
+    state: directory
+    owner: "{{ hrc_identity_name }}"
+    mode: '0700'
+  when:
+    - hrc_identity_state == 'present'
+    - not (ansible_check_mode and (_hrc_identity_group.changed or _hrc_identity_user.changed))
+
+- name: Remove the dedicated Linux primary group
+  ansible.builtin.group:
+    name: "{{ hrc_identity_name }}"
+    state: absent
+  when: hrc_identity_state == 'absent' and _hrc_identity_os == 'linux'

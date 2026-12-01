@@ -3,7 +3,9 @@ Host preparation
 
 Prepare the machine before installing hrc, regardless of whether you use
 Ansible or release archives. hrc manages runners; it does not install your
-build tools or configure the host for your workloads.
+build tools or configure the host for your workloads. Ansible's service role
+handles native runtime dependencies and service access; the explicit identity
+role can create space accounts, or they can be managed externally.
 
 Contents
 --------
@@ -41,8 +43,8 @@ service definitions support systemd and OpenRC. Container jobs, service
 containers, and container actions require Docker and permission for the space
 account to use it.
 
-Install the native Worker dependencies below before deploying hrc. Install
-Git and your build tools separately.
+The Ansible service role installs native Worker dependencies; for release
+archives, install them below. Install Git and build tools separately.
 
 Ubuntu / Debian
 ~~~~~~~~~~~~~~~
@@ -102,8 +104,10 @@ versions include ``tar``. Ansible supports SSH/PowerShell or WinRM and needs
 Install Git and your toolchains for the configured space accounts, not just
 your login session. The service and queues run as ``NT SERVICE\hrc``;
 the service requires ``SeTcbPrivilege`` and ``SeImpersonatePrivilege``,
-and space accounts require ``SeBatchLogonRight``. Jobs use the space account's
-profile, not your desktop session's credentials and settings.
+and space accounts require ``SeBatchLogonRight`` and a profile. Ansible's
+service role grants service rights and executable access; identity prepares
+the space account. Otherwise arrange these yourself. Jobs use the space
+account's profile, not your desktop session's credentials.
 
 Antivirus scanning can affect large source trees and build output. If builds
 are slow, measure the impact before changing protection settings. Where your

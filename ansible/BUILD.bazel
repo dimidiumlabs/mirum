@@ -28,10 +28,12 @@ py_test(
     args = [
         "$(rootpath :galaxy.yml.tpl)",
         "$(rootpath @ansible_windows_test//file)",
+        "$(rootpath //cmd/hrcd:hrcd)",
     ],
     data = [
         ":galaxy.yml.tpl",
         ":sources",
+        "//cmd/hrcd",
         "@ansible_windows_test//file",
     ],
     deps = [
@@ -56,6 +58,7 @@ filegroup(
         "galaxy.yml.tpl",
     ] + glob([
         "meta/*.yml",
+        "plugins/**/*.py",
         "roles/**/*.yml",
         "vars/*.yml",
     ]),
@@ -77,7 +80,7 @@ collection(
         "//:LICENSE": "LICENSE",
     },
     templates = {
-        ":release_vars": "roles/install/vars/release.yml",
+        ":release_vars": "roles/service/vars/release.yml",
         "README.md": "README.md",
         "galaxy.yml.tpl": "galaxy.yml",
     },

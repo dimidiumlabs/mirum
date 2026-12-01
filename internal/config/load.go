@@ -22,12 +22,21 @@ func Load(path string, target any) error {
 	if ext != ".json" && ext != ".yaml" && ext != ".yml" {
 		return fmt.Errorf("unsupported config extension %q", ext)
 	}
+	return LoadFormat(path, strings.TrimPrefix(ext, "."), target)
+}
+
+// LoadFormat reads a config with an explicit syntax, for example a temporary
+// file whose name does not retain the configuration's extension.
+func LoadFormat(path, format string, target any) error {
+	if format != "json" && format != "yaml" && format != "yml" {
+		return fmt.Errorf("unsupported config format %q", format)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("failed to read the config file: %w", err)
 	}
-	switch ext {
-	case ".yaml", ".yml":
+	switch format {
+	case "yaml", "yml":
 		data, err = yamlJSON(data)
 	}
 	if err == nil {

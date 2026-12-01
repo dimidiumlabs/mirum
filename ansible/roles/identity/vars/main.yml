@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+_hrc_identity_os: "{{ 'windows' if ansible_facts.os_family == 'Windows' else ansible_facts.system | lower }}"
+_hrc_identity_home: "{{ hrc_identity_home or (('/Users/' if _hrc_identity_os == 'darwin' else '/home/') ~ hrc_identity_name) }}"
