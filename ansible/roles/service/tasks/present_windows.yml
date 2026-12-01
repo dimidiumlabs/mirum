@@ -37,7 +37,7 @@
          or not _hrc_service_info.exists
          or _hrc_service_info.services[0].path | lower != _hrc_service_command | lower
          or not _hrc_service_runtime.stat.exists
-         or _hrc_service_info.services[0].username | lower != 'nt service\\hrc' }}
+         or _hrc_service_info.services[0].username | lower != 'nt service\hrc' }}
 
 - name: Report installation in check mode
   ansible.builtin.debug:

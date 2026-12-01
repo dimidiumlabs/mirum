@@ -300,6 +300,91 @@ class CollectionTest(unittest.TestCase):
         ]
         self.play({"tasks": imports}, None, "--syntax-check")
 
+    def test_windows_install_decision(self):
+        tasks = yaml.safe_load(
+            (SOURCE / "roles/service/tasks/present_windows.yml").read_text()
+        )
+        decide = next(
+            t for t in tasks if t["name"] == "Decide whether installation is required"
+        )
+        command = (
+            r'"C:\Program Files\hrc\hrcd.exe" '
+            r'-config "C:\ProgramData\hrc\hrc.json"'
+        )
+        service = {"path": command, "username": r"NT SERVICE\hrc"}
+        variables = {
+            "_hrc_service_command": command,
+            "_hrc_service_release_version": VERSION,
+            "_hrc_service_installed": {"rc": 0, "stdout": VERSION + "\r\n"},
+            "_hrc_service_info": {"exists": True, "services": [service]},
+            "_hrc_service_runtime": {"stat": {"exists": True}},
+        }
+        cases = [
+            ("Current installation", {}, False),
+            (
+                "Case-insensitive service identity and command",
+                {
+                    "_hrc_service_info": {
+                        "exists": True,
+                        "services": [
+                            {"path": command.upper(), "username": r"nt service\HRC"}
+                        ],
+                    }
+                },
+                False,
+            ),
+            (
+                "Wrong service identity",
+                {
+                    "_hrc_service_info": {
+                        "exists": True,
+                        "services": [{**service, "username": "LocalSystem"}],
+                    }
+                },
+                True,
+            ),
+            (
+                "Missing service",
+                {"_hrc_service_info": {"exists": False, "services": []}},
+                True,
+            ),
+            (
+                "Missing runtime marker",
+                {"_hrc_service_runtime": {"stat": {"exists": False}}},
+                True,
+            ),
+            (
+                "Different release",
+                {"_hrc_service_installed": {"rc": 0, "stdout": "older release"}},
+                True,
+            ),
+            (
+                "Missing executable",
+                {"_hrc_service_installed": {}},
+                True,
+            ),
+            ("Different command", {"_hrc_service_command": "other"}, True),
+        ]
+        self.play(
+            {
+                "tasks": [
+                    {
+                        "name": name,
+                        "vars": {**variables, **overrides},
+                        "block": [
+                            decide,
+                            {
+                                "ansible.builtin.assert": {
+                                    "that": f"_hrc_service_install_needed == {str(expected).lower()}"
+                                }
+                            },
+                        ],
+                    }
+                    for name, overrides, expected in cases
+                ]
+            }
+        )
+
     def test_config_validation(self):
         self.source_collection()
         task = next(t for t in self.configure if t["name"] == "Write configuration")
