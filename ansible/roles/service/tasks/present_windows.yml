@@ -85,9 +85,13 @@
         chdir: "{{ _hrc_service_download.path }}"
       changed_when: true
 
-    - name: Stop existing service before replacing files
+    # SCM can schedule recovery even for a stop that reports a cleanup error.
+    # Keep it disabled until all installation files form a complete release.
+    - name: Disable automatic startup and recovery before stopping the service
       ansible.windows.win_service:
         name: hrc
+        start_mode: disabled
+        failure_actions: []
         state: stopped
       when: _hrc_service_info.exists
 
@@ -127,6 +131,66 @@
         - "{{ _hrc_service_path.bin }}"
         - "{{ _hrc_service_path.config }}"
 
+    - name: Wait for installation processes and file locks to be released
+      ansible.windows.win_powershell:
+        script: |
+          param([string] $Bin, [string] $Runtime)
+          $ErrorActionPreference = 'Stop'
+          $Ansible.Changed = $false
+          $root = [System.IO.Path]::GetFullPath($Bin).TrimEnd('\') + '\'
+          $names = @('hrcd.exe', 'hrcm.exe', 'hrcp-github-queue.exe', 'hrcp-github-worker.exe')
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          while ($true) {
+              $handles = [System.Collections.Generic.List[System.IDisposable]]::new()
+              try {
+                  $running = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+                      if ($_.ExecutablePath) {
+                          $_.ExecutablePath.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)
+                      } elseif ($_.Name -in $names) {
+                          throw "Cannot determine the executable path of HRC process $($_.ProcessId)."
+                      }
+                  })
+                  if ($running.Count) {
+                      throw "HRC installation is still in use by process IDs: $($running.ProcessId -join ', ')."
+                  }
+                  $binaries = @($names | ForEach-Object { Join-Path $Bin $_ } | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop })
+                  $files = @($binaries)
+                  if (Test-Path -LiteralPath $Runtime -ErrorAction Stop) {
+                      $files += @(Get-ChildItem -LiteralPath $Runtime -Recurse -File -ErrorAction Stop | ForEach-Object { $_.FullName })
+                  }
+                  foreach ($file in $files) {
+                      $access = if ($file -in $binaries) { [System.IO.FileAccess]::ReadWrite } else { [System.IO.FileAccess]::Read }
+                      $handles.Add([System.IO.File]::Open($file, [System.IO.FileMode]::Open, $access, [System.IO.FileShare]::None))
+                  }
+                  break
+              } catch {
+                  if ($timer.Elapsed.TotalSeconds -ge 60) {
+                      throw "HRC installation files were not replaced: $($_.Exception.Message)"
+                  }
+                  Start-Sleep -Milliseconds 250
+              } finally {
+                  foreach ($handle in $handles) { $handle.Dispose() }
+              }
+          }
+        parameters:
+          Bin: "{{ _hrc_service_path.bin }}"
+          Runtime: "{{ _hrc_service_path.runtime }}"
+
+    # A failed copy can leave hrcd at the target version. Force a full retry even
+    # while retaining the previous runtime; hrcd -version alone is not sufficient.
+    - name: Invalidate completed installation before replacing files
+      ansible.windows.win_file:
+        path: '{{ _hrc_service_path.runtime }}\.hrc-release'
+        state: absent
+
+    - name: Install binaries
+      ansible.windows.win_copy:
+        src: '{{ _hrc_service_download.path }}\{{ item }}'
+        dest: '{{ _hrc_service_path.bin }}\{{ item }}'
+        remote_src: true
+      loop: [hrcd.exe, hrcm.exe, hrcp-github-queue.exe, hrcp-github-worker.exe]
+      notify: hrc service restart
+
     - name: Remove previous runtime
       ansible.windows.win_file:
         path: "{{ _hrc_service_path.runtime }}"
@@ -136,14 +200,6 @@
       ansible.windows.win_file:
         path: "{{ _hrc_service_path.runtime }}"
         state: directory
-
-    - name: Install binaries
-      ansible.windows.win_copy:
-        src: '{{ _hrc_service_download.path }}\{{ item }}'
-        dest: '{{ _hrc_service_path.bin }}\{{ item }}'
-        remote_src: true
-      loop: [hrcd.exe, hrcm.exe, hrcp-github-queue.exe, hrcp-github-worker.exe]
-      notify: hrc service restart
 
     - name: Install runtime
       ansible.windows.win_copy:
@@ -197,6 +253,13 @@
       ansible.windows.win_copy:
         content: "{{ _hrc_service_release_version }}\n"
         dest: '{{ _hrc_service_path.runtime }}\.hrc-release'
+  rescue:
+    - name: Report incomplete Windows installation
+      ansible.builtin.fail:
+        msg: >-
+          HRC installation failed at {{ ansible_failed_task.name }}.
+          Automatic startup and recovery may remain disabled; complete the
+          installation before starting HRC. No automatic rollback was performed.
   always:
     - name: Remove temporary directory
       ansible.windows.win_file:

@@ -19,7 +19,7 @@
     create_home: true
     shell: "{{ '/usr/bin/false' if _hrc_identity_os == 'darwin' else '/usr/sbin/nologin' }}"
     groups: "{{ hrc_identity_groups if hrc_identity_groups | length > 0 else omit }}"
-    append: true
+    append: "{{ hrc_identity_groups | length > 0 }}"
     remove: "{{ hrc_identity_remove_home }}"
   when: not (ansible_check_mode and _hrc_identity_group.changed)
   register: _hrc_identity_user
