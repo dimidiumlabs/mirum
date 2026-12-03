@@ -194,3 +194,22 @@ jobs:
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
 
           MIRUM_VERSION: ${{ needs.build.outputs.version }}
+
+      - name: Publish Ansible collection to Galaxy
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          MIRUM_VERSION: ${{ needs.build.outputs.version }}
+          ANSIBLE_GALAXY_SERVER_LIST: galaxy
+          ANSIBLE_GALAXY_SERVER_GALAXY_URL: https://galaxy.ansible.com/
+          ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN: ${{ secrets.ANSIBLE_GALAXY_TOKEN }}
+        run: |
+          : "${ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN:?ANSIBLE_GALAXY_TOKEN is required for release publication}"
+          galaxy_token=$ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
+          unset ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
+
+          bazel build //tools/rules_ansible:galaxy
+          ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN=$galaxy_token \
+            bazel-bin/tools/rules_ansible/galaxy collection publish \
+              "$PWD/dist/release/ansible-collection-$MIRUM_VERSION.tar.gz" \
+              --server galaxy
+          unset galaxy_token
