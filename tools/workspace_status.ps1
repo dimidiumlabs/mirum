@@ -33,8 +33,8 @@ function Get-GitValue {
 function Resolve-Mode {
     param([string] $Base)
     $ref = $env:GITHUB_REF
-    if ($ref -and $ref.StartsWith('refs/tags/release-')) {
-        if ($ref.Substring('refs/tags/release-'.Length) -cne $Base) {
+    if ($ref -and $ref.StartsWith('refs/tags/v')) {
+        if ($ref.Substring('refs/tags/v'.Length) -cne $Base) {
             throw "release tag $ref does not match version $Base"
         }
         return 'release'

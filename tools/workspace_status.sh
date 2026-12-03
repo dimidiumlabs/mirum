@@ -43,8 +43,8 @@ resolve_mode() (
   base=$1
   ref=${GITHUB_REF:-}
   case "$ref" in
-  refs/tags/release-*)
-    [ "${ref#refs/tags/release-}" = "$base" ] || fail "release tag $ref does not match version $base"
+  refs/tags/v*)
+    [ "${ref#refs/tags/v}" = "$base" ] || fail "release tag $ref does not match version $base"
     printf '%s' release
     ;;
   refs/heads/main) printf '%s' dev ;;

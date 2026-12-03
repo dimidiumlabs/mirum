@@ -144,7 +144,7 @@ fi
 : "${storage_secret_key:?S3_SECRET_ACCESS_KEY is required for publishing}"
 case ${GITHUB_REF:-} in
 refs/heads/main) channel=dev ;;
-"refs/tags/release-$version") channel=stable ;;
+"refs/tags/v$version") channel=stable ;;
 *) fail 'Ref is not publishable' ;;
 esac
 
@@ -197,7 +197,7 @@ if [ "$ref" = refs/heads/main ]; then
     gh release create "$tag" --verify-tag --title "$tag" --notes "$body" --prerelease --latest=false
   fi
 else
-  [ "$ref" = "refs/tags/release-$version" ] || fail "Release ref does not match version: $ref"
+  [ "$ref" = "refs/tags/v$version" ] || fail "Release ref does not match version: $ref"
   tag=${ref#refs/tags/}
   body=$(notes "$version" true)
   body="${body}${newline}${newline}**Public mirror:** [Build manifest]($mirror/manifest.json)"
