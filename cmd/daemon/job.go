@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -48,7 +48,7 @@ func (v *Controller) Submit(job *acquiredJob) {
 			err = fmt.Errorf("unknown space %q", job.space)
 			job.finalization.result = result
 		} else {
-			result, err = runJob(ctx, job.handle, host.environment, controllerOptions{Name: job.forge, finalization: &job.finalization}, hrcconfig.JobCancelGrace)
+			result, err = runJob(ctx, job.handle, host.environment, controllerOptions{Name: job.forge, finalization: &job.finalization}, mirumconfig.JobCancelGrace)
 		}
 		slog.Info("Job completed", "forge", job.forge, "job", job.handle.Job().ID(), "result", result.String(), "err", err)
 		// Execution errors belong to this job. Finalization is a separate resource collection
@@ -94,7 +94,7 @@ func runJob(ctx context.Context, job provider.Handle, environment space.Space, o
 		return result, errors.New("negative job cancellation timeout")
 	}
 	if grace == 0 {
-		grace = hrcconfig.JobCancelGrace
+		grace = mirumconfig.JobCancelGrace
 	}
 	if stopped, status, cause := pendingStop(ctx, job); stopped {
 		return status, cause
@@ -207,7 +207,7 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 	}
 	shutdown, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancelShutdown()
-	send, cancel := context.WithTimeout(shutdown, hrcconfig.ControlTimeout)
+	send, cancel := context.WithTimeout(shutdown, mirumconfig.ControlTimeout)
 	var sendErr error
 	if shutdownRequested {
 		sendErr = local.Stop(send, provider.StopShutdown)
@@ -225,7 +225,7 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 		return actual, data, errors.Join(cause, exitErr)
 	case <-shutdown.Done():
 	}
-	force, cancelForce := context.WithTimeout(context.WithoutCancel(ctx), hrcconfig.ControlTimeout)
+	force, cancelForce := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.ControlTimeout)
 	defer cancelForce()
 	stopErr := local.Stop(force, provider.StopForce)
 	if errors.Is(cause, errJobCanceled) {

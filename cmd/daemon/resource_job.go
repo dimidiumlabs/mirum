@@ -8,7 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/resource"
 )
@@ -54,7 +54,7 @@ type jobFinalization struct {
 
 func (f *jobFinalization) Shutdown(ctx context.Context, level resource.Level) error {
 	if f.local != nil && !f.stopped {
-		stop, cancel := context.WithTimeout(ctx, hrcconfig.ControlTimeout)
+		stop, cancel := context.WithTimeout(ctx, mirumconfig.ControlTimeout)
 		err := f.local.Stop(stop, provider.StopForce)
 		if err != nil {
 			cancel()
@@ -74,7 +74,7 @@ func (f *jobFinalization) Shutdown(ctx context.Context, level resource.Level) er
 	}
 	var lost error
 	if !f.finished {
-		finish, cancel := context.WithTimeout(ctx, hrcconfig.JobFinishTimeout)
+		finish, cancel := context.WithTimeout(ctx, mirumconfig.JobFinishTimeout)
 		err := f.handle.Finish(finish, f.result, f.data)
 		cancel()
 		if err != nil {
@@ -89,7 +89,7 @@ func (f *jobFinalization) Shutdown(ctx context.Context, level resource.Level) er
 		}
 	}
 	if !f.closed {
-		closeCtx, cancel := context.WithTimeout(ctx, hrcconfig.JobCloseTimeout)
+		closeCtx, cancel := context.WithTimeout(ctx, mirumconfig.JobCloseTimeout)
 		err := f.handle.Close(closeCtx)
 		cancel()
 		if err != nil {

@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/slot"
@@ -335,7 +335,7 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 			e.mu.Lock()
 			kind := e.requested
 			e.mu.Unlock()
-			send, stop := context.WithTimeout(context.Background(), hrcconfig.ControlTimeout)
+			send, stop := context.WithTimeout(context.Background(), mirumconfig.ControlTimeout)
 			switch kind {
 			case provider.StopCancel:
 				err = local.Stop(send, provider.StopCancel)

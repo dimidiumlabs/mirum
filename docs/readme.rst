@@ -1,14 +1,14 @@
-Hosted Runner Controller
-========================
+Mirum
+=====
 
-``hrc`` takes care of running self-hosted GitHub Actions runners on your own
+``mirum`` takes care of running self-hosted GitHub Actions runners on your own
 Linux, macOS, and Windows servers. Install one daemon per host and describe
 its GitHub connections and execution settings, instead of scripting runner
 registration, configuring individual instances, and cleaning up after jobs.
 Choose fresh workspaces or keep files and build processes warm between jobs.
 
-The root **daemon**, ``hrcd``, coordinates acquisition and fans jobs out to
-**monitors**, ``hrcm``, with one monitor per space. Each monitor schedules jobs
+The root **daemon**, ``mirum-daemon``, coordinates acquisition and fans jobs out to
+**monitors**, ``mirum-monitor``, with one monitor per space. Each monitor schedules jobs
 in its slots and owns their workers. Provider processes handle forge-specific
 acquisition and execution.
 
@@ -21,18 +21,18 @@ acquisition and execution.
   processes, such as a Bazel server. Use ephemeral slots for jobs that need
   cleanup after each run; both policies can coexist on one host.
 - **Host capacity.** Set a space resource budget and a per-slot CPU and memory quota;
-  hrc calculates how many runners fit. These settings control concurrency,
+  mirum calculates how many runners fit. These settings control concurrency,
   not the resources an individual job can consume.
-- **Independent hosts.** No hrc cluster, shared database, or host-to-host
+- **Independent hosts.** No mirum cluster, shared database, or host-to-host
   connections. Providers connect outbound to GitHub; receiving jobs
   needs no inbound ports or webhook receiver. Hosts need not share a network
   or location.
 - **Ansible-ready.** The bundled collection installs, configures, starts,
-  upgrades, and removes hrc on all three operating systems.
+  upgrades, and removes mirum on all three operating systems.
 
 .. warning::
 
-   Jobs currently execute directly on the host, without isolation. Use hrc only
+   Jobs currently execute directly on the host, without isolation. Use mirum only
    for trusted code: jobs share the machine and can access their space account's
    credentials. An ephemeral runner registration does not make the host
    disposable or isolate one job from another.
@@ -44,12 +44,12 @@ These Ansible role variables describe a Linux host with reusable build slots:
 
 .. code-block:: yaml
 
-   hrc_config:
+   mirum_config:
      instanceId: build-01
      spaces:
        - id: build
          type: host
-         user: hrc-build
+         user: mirum-build
      slots:
        - id: workers
          space: build
@@ -74,7 +74,7 @@ After setup, a job in that repository can select these runners by name:
          - run: echo "Running in a reusable slot on my build host"
 
 This is a configuration and workflow excerpt, not a complete installation.
-Call ``identity`` for ``hrc-build`` and ``secret`` for ``github-token`` before
+Call ``identity`` for ``mirum-build`` and ``secret`` for ``github-token`` before
 ``service``; see the installation example in the manual. Supply your repository
 URL and credentials, and choose quotas for your host.
 With no explicit ``labels``, the scale set name is the routing label. Set
@@ -111,16 +111,16 @@ jobs require multiple instances. Ephemeral registration is supported, but you
 still need automation to prepare, register, start, and clean up each instance,
 including obtaining tokens through a GitHub App if that is how you authenticate.
 
-hrc provides that operational layer. Its Ansible collection handles deployment
+mirum provides that operational layer. Its Ansible collection handles deployment
 and service setup; the GitHub provider uses your configured credentials to manage
 runner registration, capacity, slots, and cleanup as jobs arrive. Execution uses
 a bundled Worker built from GitHub's runner source, not a new workflow engine.
 
 GitHub's `Actions Runner Controller (ARC)
 <https://github.com/actions/actions-runner-controller>`__ manages runners through
-Kubernetes on Linux. hrc takes a host-based approach with Linux, macOS, and
+Kubernetes on Linux. mirum takes a host-based approach with Linux, macOS, and
 Windows as equal targets. Each host is autonomous: deploying more hosts does
-not require building a cluster of hrc daemons.
+not require building a cluster of mirum daemons.
 
 Runners and slots
 -----------------
@@ -140,17 +140,17 @@ Set ``ephemeral`` per slot pool to use both policies on one daemon. Installed
 tools and host-level caches outside slot directories remain available with
 either policy. Resource accounting limits busy slots; it is not a hard CPU or
 memory limit on job processes, and idle reusable slots can retain processes.
-Without a quota, hrc does not limit concurrency through resource accounting.
+Without a quota, mirum does not limit concurrency through resource accounting.
 
 Reusable slots live within a daemon run, not across a normal restart.
-Stopping or restarting hrc cancels active jobs and removes all slots, including
+Stopping or restarting mirum cancels active jobs and removes all slots, including
 idle reusable ones. See `workspaces and cleanup
 <./manual/operation.rst#workspaces-and-cleanup>`__ for cleanup guarantees and crash behavior.
 
 Compatibility
 -------------
 
-hrc targets GitHub.com on Linux, macOS, and Windows, with ``amd64`` and ``arm64``
+mirum targets GitHub.com on Linux, macOS, and Windows, with ``amd64`` and ``arm64``
 builds. See `Host preparation <./manual/host-preparation.rst>`__
 for host requirements. GitHub Enterprise Server may work, but has not been
 tested and is not currently a verified compatibility target.
@@ -172,7 +172,7 @@ through an independent trusted source before trusting it.
 License
 -------
 
-The shared hrc core and tooling are licensed under
+The shared mirum core and tooling are licensed under
 `BSD-3-Clause <../LICENSES/BSD-3-Clause.txt>`__.
 
 For convenience, providers are licensed under the license of the main runner:

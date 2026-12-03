@@ -111,9 +111,9 @@ filegroup(
     srcs = glob(
         [
             "dist/release/VERSION",
-            "dist/release/hrc-*.tar.gz",
+            "dist/release/mirum-*.tar.gz",
         ],
-        exclude = ["dist/release/hrc-docs-*.tar.gz"],
+        exclude = ["dist/release/mirum-docs-*.tar.gz"],
         allow_empty = True,
     ),
     visibility = ["//ansible:__pkg__"],
@@ -130,8 +130,8 @@ test_suite(
     name = "tests",
     tests = [
         "//ansible:collection_test",
-        "//cmd/daemon:hrcd_test",
-        "//cmd/monitor:hrcm_test",
+        "//cmd/daemon:daemon_test",
+        "//cmd/monitor:monitor_test",
         "//cmd/provider-github:test",
         "//internal/config:config_test",
         "//internal/provider:provider_test",
@@ -156,13 +156,13 @@ alias(
 )
 
 alias(
-    name = "hrcd",
-    actual = "//cmd/daemon:hrcd",
+    name = "daemon",
+    actual = "//cmd/daemon:daemon",
     visibility = ["//visibility:public"],
 )
 
 alias(
-    name = "hrcm",
-    actual = "//cmd/monitor:hrcm",
+    name = "monitor",
+    actual = "//cmd/monitor:monitor",
     visibility = ["//visibility:public"],
 )

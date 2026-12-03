@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/runtime"
@@ -125,7 +125,7 @@ func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_
 		roots[root] = id
 		c.spaces[id] = host
 	}
-	placements := make(map[hrcconfig.ID]hrcconfig.ID, len(cfg.Slots))
+	placements := make(map[mirumconfig.ID]mirumconfig.ID, len(cfg.Slots))
 	for _, pool := range cfg.Slots {
 		placements[pool.Base().ID] = pool.Base().Space
 	}
@@ -140,7 +140,7 @@ func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_
 			return nil, fmt.Errorf("forge %q: no demand for space %q", forge.ID, spaceID)
 		}
 		processes := &runtime.Pool{}
-		queue, err := variant.NewQueue(string(cfg.InstanceID), hrcconfig.Version, processes, c.recordFailure)
+		queue, err := variant.NewQueue(string(cfg.InstanceID), mirumconfig.Version, processes, c.recordFailure)
 		if err != nil {
 			return nil, fmt.Errorf("forge %q: %w", forge.ID, err)
 		}
@@ -205,7 +205,7 @@ func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
 			defer stop()
 			unwatch := context.AfterFunc(forge.resource.ctx, stop)
 			defer unwatch()
-			delay := hrcconfig.QueueRetryMin
+			delay := mirumconfig.QueueRetryMin
 			for acquisition.Err() == nil {
 				for handle := range forge.queue.Serve(acquisition, forge.demand) {
 					execution, shutdown := context.WithCancelCause(context.WithoutCancel(ctx))
@@ -230,7 +230,7 @@ func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
 					c.mu.Unlock()
 					select {
 					case jobs <- job:
-						delay = hrcconfig.QueueRetryMin
+						delay = mirumconfig.QueueRetryMin
 					case <-acquisition.Done():
 						c.mu.Lock()
 						drain := c.draining
@@ -272,7 +272,7 @@ func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
 				}
 				open++
 				queues.Unlock()
-				delay = min(2*delay, hrcconfig.QueueRetryMax)
+				delay = min(2*delay, mirumconfig.QueueRetryMax)
 			}
 		})
 	}
@@ -423,10 +423,10 @@ func (c *Controller) close(ctx context.Context, level resource.Level) error {
 }
 
 func finishUnstarted(ctx context.Context, handle provider.Handle, result provider.Result) error {
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), hrcconfig.JobCleanupTimeout)
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.JobCleanupTimeout)
 	defer cancel()
 	err := handle.Finish(cleanup, result, nil)
-	closeCtx, closeCancel := context.WithTimeout(context.WithoutCancel(ctx), hrcconfig.JobCleanupTimeout)
+	closeCtx, closeCancel := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.JobCleanupTimeout)
 	defer closeCancel()
 	return errors.Join(err, handle.Close(closeCtx))
 }

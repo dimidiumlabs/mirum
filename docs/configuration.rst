@@ -1,7 +1,7 @@
 Configuration
 =============
 
-hrc reads the file supplied with ``hrcd -config PATH``. Its extension selects
+mirum reads the file supplied with ``mirum-daemon -config PATH``. Its extension selects
 the format: ``.json``, ``.yaml`` or ``.yml``. Configuration is read
 at startup; restart the service to apply changes. For installation examples,
 see `Installation <./manual/installation.rst>`__. Restarting cancels active jobs and
@@ -12,7 +12,7 @@ must match ``[A-Za-z][A-Za-z0-9_-]*``: an ASCII letter first, then ASCII letters
 digits, underscores or hyphens.
 
 For example, a manual YAML config can be started with
-``sudo hrcd -config hrc.yaml`` on Unix:
+``sudo mirum-daemon -config mirum.yaml`` on Unix:
 
 .. code-block:: yaml
 
@@ -20,7 +20,7 @@ For example, a manual YAML config can be started with
    spaces:
      - id: build
        type: host
-       user: hrc-build
+       user: mirum-build
        resources: {cpu: 8, memory: 16GiB}
    slots:
      - id: workers
@@ -71,11 +71,11 @@ Host settings
      - ``./runner``
      - Shared read-only Worker resources.
    * - ``directories.logs``
-     - ``./hrc/log``
+     - ``./mirum/log``
      - Parent of per-job diagnostics under ``jobs/``.
 
 Relative paths use the daemon's working directory, not the config file's
-directory, except on Unix where provider credential file paths use the ``hrc``
+directory, except on Unix where provider credential file paths use the ``mirum``
 account's home. The supplied services use their state directory
 as working directory. Keep state and job directory paths free of spaces on macOS.
 The Ansible role supplies installation-specific defaults for these paths;
@@ -95,7 +95,7 @@ is not started. The supported implementations are host spaces and process-group 
    spaces:
      - id: build
        type: host
-       user: hrc-build
+       user: mirum-build
        resources:
          cpu: 8
          memory: 16GiB
@@ -121,7 +121,7 @@ An omitted budget dimension uses the full host capacity.
 Space budgets must fit together within that capacity. Values are fixed until
 restart. Each space requires ``user``, an existing host account. Startup and
 ``-config-check`` resolve the account and inspect its home/profile directory.
-On Unix it must not be root, the hrc account, or a member of the hrc group;
+On Unix it must not be root, the mirum account, or a member of the mirum group;
 HOME must be owned by the account and not writable by group or others.
 The monitor
 runs as that user in its home directory and prepares ``cache/``, ``tmp/``,
@@ -132,10 +132,10 @@ Slot names have the form ``slt-XXXXXX``. At startup the monitor clears
 Space cache and logs survive these cleanups. Job diagnostics go to
 ``log/jobs/JOB_ID/``; ``log/slots/NAME/`` survives slot destruction.
 
-Workers inherit ``HRC_VERSION``, ``HRC_SPACE_TYPE``, ``HRC_SLOT_TYPE``, and
-absolute paths in ``HRC_SPACE_DIR_CACHE``, ``HRC_SPACE_DIR_LOG``,
-``HRC_SPACE_DIR_TMP``, ``HRC_SLOT_DIR_CACHE``, ``HRC_SLOT_DIR_LOG``, and
-``HRC_SLOT_DIR_TMP``. These describe the layout; they do not yet change
+Workers inherit ``MIRUM_VERSION``, ``MIRUM_SPACE_TYPE``, ``MIRUM_SLOT_TYPE``, and
+absolute paths in ``MIRUM_SPACE_DIR_CACHE``, ``MIRUM_SPACE_DIR_LOG``,
+``MIRUM_SPACE_DIR_TMP``, ``MIRUM_SLOT_DIR_CACHE``, ``MIRUM_SLOT_DIR_LOG``, and
+``MIRUM_SLOT_DIR_TMP``. These describe the layout; they do not yet change
 ``HOME``, XDG directories, or the runner's temporary directory.
 
 ``ephemeral`` in the slot pool defaults to false (reusable slots). Set it to true to
@@ -227,7 +227,7 @@ Secrets
 .. code-block:: yaml
 
    type: file
-   value: /etc/hrc/secrets/github-token
+   value: /etc/mirum/secrets/github-token
 
 .. list-table::
    :header-rows: 1
@@ -235,7 +235,7 @@ Secrets
    * - ``type``
      - Meaning of ``value``
    * - ``file``
-     - Path to a file readable by the queue account (``hrc`` on Unix).
+     - Path to a file readable by the queue account (``mirum`` on Unix).
    * - ``env``
      - Name of an environment variable in the daemon's environment.
    * - ``inline``
@@ -264,50 +264,50 @@ Ansible variables
    * - Variable
      - Default
      - Meaning
-   * - ``hrc_state``
+   * - ``mirum_state``
      - ``started``
      - ``present`` installs/updates and preserves initial process state; a new installation stays stopped. ``started``/``stopped`` install/update and enforce process state. ``absent`` stops and removes the installation.
-   * - ``hrc_autostart``
+   * - ``mirum_autostart``
      - ``true``
      - Start at boot, independently of current process state; ignored for ``absent`` or an unsupported service manager.
-   * - ``hrc_config``
+   * - ``mirum_config``
      - Required for installation
-     - Mapping written as JSON and validated by ``hrcd -config-check``. Ignored for ``absent``.
-   * - ``hrc_artifact_source``
+     - Mapping written as JSON and validated by ``mirum-daemon -config-check``. Ignored for ``absent``.
+   * - ``mirum_artifact_source``
      - URL embedded by release CI
      - Base HTTP(S) URL or absolute directory on the Ansible controller containing release archives.
-   * - ``hrc_remove_data``
+   * - ``mirum_remove_data``
      - ``false``
-     - With ``absent``, also delete ``hrc.json``, state and logs at default locations. Secret files are retained.
+     - With ``absent``, also delete ``mirum.json``, state and logs at default locations. Secret files are retained.
 
 The service role supplies ``directories.runtime`` and ``directories.logs``;
-``hrc_config`` can override them. Logical secret references are resolved before
+``mirum_config`` can override them. Logical secret references are resolved before
 writing the configuration; other fields pass through unchanged.
 Removal does not require configuration or release artifacts.
 
-Call ``dimidiumlabs.hrc.identity`` per account with ``hrc_identity_name``;
-``hrc_identity_state`` defaults to ``present``. Optional ``hrc_identity_home``
-selects a Unix home; ``hrc_identity_groups: []`` adds memberships. After stopping
-jobs, use ``absent`` to delete; home/profile stays unless ``hrc_identity_remove_home: true``.
+Call ``dimidiumlabs.mirum.identity`` per account with ``mirum_identity_name``;
+``mirum_identity_state`` defaults to ``present``. Optional ``mirum_identity_home``
+selects a Unix home; ``mirum_identity_groups: []`` adds memberships. After stopping
+jobs, use ``absent`` to delete; home/profile stays unless ``mirum_identity_remove_home: true``.
 
-Call ``dimidiumlabs.hrc.secret`` per simple filename with ``hrc_secret_name``
-and ``hrc_secret_value``; backend defaults to ``file`` (the only backend).
-``hrc_secret_state`` defaults to ``present``; ``absent`` deletes the file.
-The role publishes ``source``, ``state`` and ``changed`` in ``hrc_secret_results``
+Call ``dimidiumlabs.mirum.secret`` per simple filename with ``mirum_secret_name``
+and ``mirum_secret_value``; backend defaults to ``file`` (the only backend).
+``mirum_secret_state`` defaults to ``present``; ``absent`` deletes the file.
+The role publishes ``source``, ``state`` and ``changed`` in ``mirum_secret_results``
 without contents. Service resolves ``{secret: name}`` and restarts for referenced
 changes; standalone secret calls do not. Explicit sources remain unmanaged.
 Values are plaintext on disk; writes suppress logs/diffs and are not transactional
 with config installation.
 
 Each collection pins a binary release and its checksums. To vendor binaries,
-copy the release tarballs without renaming them and set ``hrc_artifact_source``
+copy the release tarballs without renaming them and set ``mirum_artifact_source``
 to their directory. Changing the source does not disable checksum verification.
 There is no separate binary version override.
 
 Command line
 ------------
 
-- ``hrcd -config PATH`` starts the daemon using the specified config file.
-- ``hrcd -config-check -config PATH`` validates configuration and space identities.
-- ``hrcd -version`` prints the build version.
-- ``hrcd -help`` shows the available flags.
+- ``mirum-daemon -config PATH`` starts the daemon using the specified config file.
+- ``mirum-daemon -config-check -config PATH`` validates configuration and space identities.
+- ``mirum-daemon -version`` prints the build version.
+- ``mirum-daemon -help`` shows the available flags.

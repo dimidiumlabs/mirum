@@ -11,7 +11,7 @@ import (
 	"os"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -99,7 +99,7 @@ func (s *WorkerClient) Connect(ctx context.Context, socket net.Conn) error {
 				return nil, net.ErrClosed
 			}
 			return accepted, nil
-		}), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(hrcconfig.GRPCMaxMessageSize)))
+		}), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(mirumconfig.GRPCMaxMessageSize)))
 	if err != nil {
 		socket.Close()
 		return err
@@ -179,7 +179,7 @@ func (s *WorkerClient) Execute(stream WorkerChannel) error {
 			result, data := local.Result()
 			return stream.Send(&TaskEvent{Outcome: &Outcome{Result: uint32(result), Data: data, Error: EncodeFailure(err)}})
 		case reason := <-commands:
-			stop, cancel := context.WithTimeout(context.Background(), hrcconfig.ControlTimeout)
+			stop, cancel := context.WithTimeout(context.Background(), mirumconfig.ControlTimeout)
 			err := local.Stop(stop, reason)
 			cancel()
 			if err != nil {
@@ -233,12 +233,12 @@ func LaunchWorker(ctx context.Context, command runtime.Command, pool *runtime.Po
 	if command.Stderr == nil {
 		command.Stderr = os.Stderr
 	}
-	startup, stop := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+	startup, stop := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer stop()
 	lifetime, cancel := context.WithCancel(context.Background())
 	s := &WorkerSession{ctx: lifetime, cancel: cancel, ready: make(chan struct{}), events: make(chan *TaskEvent, 1),
 		pending: make(map[uint64]chan *WorkerReply),
-		server:  grpc.NewServer(grpc.MaxRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(hrcconfig.GRPCMaxMessageSize))}
+		server:  grpc.NewServer(grpc.MaxRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(mirumconfig.GRPCMaxMessageSize))}
 	RegisterWorkerServiceServer(s.server, s)
 	context.AfterFunc(lifetime, s.server.Stop)
 	var err error
@@ -389,7 +389,7 @@ func (s *WorkerSession) Close() error {
 	s.closeOnce.Do(func() {
 		s.cancel()
 		s.server.Stop()
-		_, s.closeErr = s.child.Close(hrcconfig.ProcessExitTimeout)
+		_, s.closeErr = s.child.Close(mirumconfig.ProcessExitTimeout)
 	})
 	return s.closeErr
 }

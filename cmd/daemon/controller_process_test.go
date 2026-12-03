@@ -17,7 +17,7 @@ import (
 )
 
 func TestControllerHeapProcessPeer(t *testing.T) {
-	if os.Getenv("HRC_RESOURCE_PROCESS_PEER") != "1" {
+	if os.Getenv("MIRUM_RESOURCE_PROCESS_PEER") != "1" {
 		return
 	}
 	conn, err := runtime.InheritedConnection(flag.Args())
@@ -48,7 +48,7 @@ func TestControllerOwnsProcessesThroughResourceCollection(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			child, err := processes.Start(ctx, runtime.ChildSpec{
-				Command: runtime.Command{Path: self, Args: []string{"-test.run=^TestControllerHeapProcessPeer$"}, Env: append(os.Environ(), "HRC_RESOURCE_PROCESS_PEER=1")},
+				Command: runtime.Command{Path: self, Args: []string{"-test.run=^TestControllerHeapProcessPeer$"}, Env: append(os.Environ(), "MIRUM_RESOURCE_PROCESS_PEER=1")},
 			})
 			if err != nil {
 				t.Fatal(err)

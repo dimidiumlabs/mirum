@@ -50,13 +50,13 @@ func TestLookPathSiblingBeforePATH(t *testing.T) {
 
 func TestLookPathFallback(t *testing.T) {
 	pathDir := t.TempDir()
-	want := componentFile(t, pathDir, "hrc-test-component")
+	want := componentFile(t, pathDir, "mirum-test-component")
 	t.Setenv("PATH", pathDir)
-	got, err := LookPath("hrc-test-component")
+	got, err := LookPath("mirum-test-component")
 	if err != nil || got != want {
 		t.Fatalf("LookPath = %q, %v; want %q", got, err, want)
 	}
-	_, err = LookPath("hrc-test-missing-component")
+	_, err = LookPath("mirum-test-missing-component")
 	if !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("missing component: %v", err)
 	}

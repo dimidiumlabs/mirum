@@ -46,10 +46,10 @@ def _docs_archive_impl(ctx):
             work=$(mktemp -d)
             trap 'rm -rf "$work"' EXIT
             "$1" --stage . "$work/src"
-            export HRC_DOCS_VERSION="$(awk '$1 == "STABLE_HRC_VERSION" { print $2 }' "$5")"
-            export HRC_DOCS_COMMIT="$(awk '$1 == "STABLE_HRC_COMMIT" { print $2 }' "$5")"
-            : "${HRC_DOCS_VERSION:?Missing STABLE_HRC_VERSION in workspace status}"
-            export HRC_ESBUILD="$(pwd)/$6"
+            export MIRUM_DOCS_VERSION="$(awk '$1 == "STABLE_MIRUM_VERSION" { print $2 }' "$5")"
+            export MIRUM_DOCS_COMMIT="$(awk '$1 == "STABLE_MIRUM_COMMIT" { print $2 }' "$5")"
+            : "${MIRUM_DOCS_VERSION:?Missing STABLE_MIRUM_VERSION in workspace status}"
+            export MIRUM_ESBUILD="$(pwd)/$6"
             SOURCE_DATE_EPOCH=0 "$2" -b html -n -W --keep-going \\
                 -c "$3" -d "$work/doctrees" "$work/src" "$work/html"
             SOURCE_DATE_EPOCH=0 "$2" -b text -n -W --keep-going \\

@@ -3,231 +3,231 @@
 
 - name: Ensure Linux runtime dependencies
   ansible.builtin.include_tasks: dependencies_linux.yml
-  when: _hrc_service_os == 'linux'
+  when: _mirum_service_os == 'linux'
 
 - name: Read installed version
-  ansible.builtin.command: '"{{ _hrc_service_path.bin }}/hrcd" -version'
-  register: _hrc_service_installed
+  ansible.builtin.command: '"{{ _mirum_service_path.bin }}/mirum-daemon" -version'
+  register: _mirum_service_installed
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Check service definition
   ansible.builtin.stat:
-    path: "{{ _hrc_service_path.service }}"
-  register: _hrc_service_info
-  when: _hrc_service_managed
+    path: "{{ _mirum_service_path.service }}"
+  register: _mirum_service_info
+  when: _mirum_service_managed
 
 - name: Read initial service state
   ansible.builtin.command:
-    argv: "{{ ['launchctl', 'print', 'system/io.dimidiumlabs.hrc'] if _hrc_service_os == 'darwin' else (['systemctl', 'is-active', '--quiet', 'hrc.service'] if ansible_facts.service_mgr == 'systemd' else ['rc-service', 'hrc', 'status']) }}"
-  register: _hrc_service_initial
+    argv: "{{ ['launchctl', 'print', 'system/io.dimidiumlabs.mirum'] if _mirum_service_os == 'darwin' else (['systemctl', 'is-active', '--quiet', 'mirum.service'] if ansible_facts.service_mgr == 'systemd' else ['rc-service', 'mirum', 'status']) }}"
+  register: _mirum_service_initial
   changed_when: false
   failed_when: false
   check_mode: false
-  when: _hrc_service_managed
+  when: _mirum_service_managed
 
 - name: Select final process state
   ansible.builtin.set_fact:
-    _hrc_service_run: "{{ hrc_state == 'started' or (hrc_state == 'present' and _hrc_service_initial.rc | default(1) == 0 and (_hrc_service_os != 'darwin' or 'state = running' in _hrc_service_initial.stdout | default(''))) }}"
+    _mirum_service_run: "{{ mirum_state == 'started' or (mirum_state == 'present' and _mirum_service_initial.rc | default(1) == 0 and (_mirum_service_os != 'darwin' or 'state = running' in _mirum_service_initial.stdout | default(''))) }}"
 
 - name: Check completed runtime installation
   ansible.builtin.stat:
-    path: "{{ _hrc_service_path.runtime }}/.hrc-release"
-  register: _hrc_service_runtime
+    path: "{{ _mirum_service_path.runtime }}/.mirum-release"
+  register: _mirum_service_runtime
 
 - name: Decide whether installation is required
   ansible.builtin.set_fact:
-    _hrc_service_install_needed: "{{ _hrc_service_installed.rc != 0 or _hrc_service_installed.stdout | trim != _hrc_service_release_version or (_hrc_service_managed and not _hrc_service_info.stat.exists) or not _hrc_service_runtime.stat.exists }}"
+    _mirum_service_install_needed: "{{ _mirum_service_installed.rc != 0 or _mirum_service_installed.stdout | trim != _mirum_service_release_version or (_mirum_service_managed and not _mirum_service_info.stat.exists) or not _mirum_service_runtime.stat.exists }}"
 
 - name: Report installation in check mode
   ansible.builtin.debug:
-    msg: "Would install hrc {{ _hrc_service_release_version }}"
+    msg: "Would install mirum {{ _mirum_service_release_version }}"
   changed_when: true
-  when: ansible_check_mode and _hrc_service_install_needed
+  when: ansible_check_mode and _mirum_service_install_needed
 
 - name: Report unsupported service manager
   ansible.builtin.debug:
-    msg: "Service management is not supported for this Linux init system. Files will be installed; stop and start hrc yourself."
-  when: not _hrc_service_managed
+    msg: "Service management is not supported for this Linux init system. Files will be installed; stop and start mirum yourself."
+  when: not _mirum_service_managed
 
 - name: Install pinned release
-  when: _hrc_service_install_needed and not ansible_check_mode
+  when: _mirum_service_install_needed and not ansible_check_mode
   block:
     - name: Create temporary directory
       ansible.builtin.tempfile:
         state: directory
-        suffix: -hrc
-      register: _hrc_service_download
+        suffix: -mirum
+      register: _mirum_service_download
 
     - name: Download release archive
       ansible.builtin.get_url:
-        url: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
-        dest: "{{ _hrc_service_download.path }}/hrc.tar.gz"
-        checksum: "sha256:{{ _hrc_service_artifact.sha256 }}"
+        url: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        checksum: "sha256:{{ _mirum_service_artifact.sha256 }}"
         mode: '0600'
-      when: hrc_artifact_source is match('^https?://')
+      when: mirum_artifact_source is match('^https?://')
 
     - name: Copy vendored release archive from controller
       ansible.builtin.copy:
-        src: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
-        dest: "{{ _hrc_service_download.path }}/hrc.tar.gz"
+        src: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
         mode: '0600'
-      when: hrc_artifact_source is not match('^https?://')
+      when: mirum_artifact_source is not match('^https?://')
 
     - name: Hash release archive
       ansible.builtin.stat:
-        path: "{{ _hrc_service_download.path }}/hrc.tar.gz"
+        path: "{{ _mirum_service_download.path }}/mirum.tar.gz"
         checksum_algorithm: sha256
-      register: _hrc_service_archive
+      register: _mirum_service_archive
 
     - name: Verify release archive
       ansible.builtin.assert:
-        that: _hrc_service_archive.stat.checksum == _hrc_service_artifact.sha256
-        fail_msg: hrc archive SHA-256 mismatch.
+        that: _mirum_service_archive.stat.checksum == _mirum_service_artifact.sha256
+        fail_msg: mirum archive SHA-256 mismatch.
 
     - name: Extract release archive
       ansible.builtin.command:
-        argv: [tar, -xzf, hrc.tar.gz]
-        chdir: "{{ _hrc_service_download.path }}"
+        argv: [tar, -xzf, mirum.tar.gz]
+        chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     - name: Stop service and prepare account and directories
       ansible.builtin.command:
         argv: [sh, scripts/preinstall.sh]
-        chdir: "{{ _hrc_service_download.path }}"
+        chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     - name: Replace binaries and runtime
       ansible.builtin.shell: |
         set -eu
-        install -d -m 0755 {{ _hrc_service_path.bin | quote }} {{ _hrc_service_path.runtime | dirname | quote }}
-        rm -rf {{ _hrc_service_path.runtime | quote }}
-        install -m 0755 hrcd hrcm hrcp-github-queue hrcp-github-worker {{ _hrc_service_path.bin | quote }}/
-        cp -R runner {{ _hrc_service_path.runtime | quote }}
-        chown -R root:{{ 'wheel' if _hrc_service_os == 'darwin' else 'root' }} {{ _hrc_service_path.runtime | quote }}
-        chmod -R u=rwX,go=rX {{ _hrc_service_path.runtime | quote }}
+        install -d -m 0755 {{ _mirum_service_path.bin | quote }} {{ _mirum_service_path.runtime | dirname | quote }}
+        rm -rf {{ _mirum_service_path.runtime | quote }}
+        install -m 0755 mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker {{ _mirum_service_path.bin | quote }}/
+        cp -R runner {{ _mirum_service_path.runtime | quote }}
+        chown -R root:{{ 'wheel' if _mirum_service_os == 'darwin' else 'root' }} {{ _mirum_service_path.runtime | quote }}
+        chmod -R u=rwX,go=rX {{ _mirum_service_path.runtime | quote }}
       args:
-        chdir: "{{ _hrc_service_download.path }}"
+        chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
-      notify: hrc service restart
+      notify: mirum service restart
 
     - name: Install service definition
       ansible.builtin.copy:
-        src: "{{ _hrc_service_download.path }}/services/{{ 'io.dimidiumlabs.hrc.plist' if _hrc_service_os == 'darwin' else ('hrc.alpine' if ansible_facts.service_mgr == 'openrc' else 'hrc.systemd') }}"
-        dest: "{{ _hrc_service_path.service }}"
+        src: "{{ _mirum_service_download.path }}/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
+        dest: "{{ _mirum_service_path.service }}"
         remote_src: true
-        mode: "{{ '0755' if _hrc_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"
-      when: _hrc_service_managed
-      notify: hrc service restart
+        mode: "{{ '0755' if _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"
+      when: _mirum_service_managed
+      notify: mirum service restart
 
     - name: Mark completed runtime installation
       ansible.builtin.copy:
-        content: "{{ _hrc_service_release_version }}\n"
-        dest: "{{ _hrc_service_path.runtime }}/.hrc-release"
+        content: "{{ _mirum_service_release_version }}\n"
+        dest: "{{ _mirum_service_path.runtime }}/.mirum-release"
         mode: '0644'
   always:
     - name: Remove temporary directory
       ansible.builtin.file:
-        path: "{{ _hrc_service_download.path }}"
+        path: "{{ _mirum_service_download.path }}"
         state: absent
-      when: _hrc_service_download.path is defined
+      when: _mirum_service_download.path is defined
       diff: false
 
-- name: Configure hrc
-  when: not (ansible_check_mode and _hrc_service_install_needed)
+- name: Configure mirum
+  when: not (ansible_check_mode and _mirum_service_install_needed)
   block:
     - name: Restart for changed secret bindings
       ansible.builtin.debug:
         msg: Referenced secrets changed.
       changed_when: true
-      when: _hrc_service_secret_plan.changed
-      notify: hrc service restart
+      when: _mirum_service_secret_plan.changed
+      notify: mirum service restart
 
     - name: Write configuration
       block:
         - name: Validate and install configuration
           ansible.builtin.copy:
-            content: "{{ _hrc_service_config_defaults | combine(_hrc_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
-            dest: "{{ _hrc_service_path.config }}/hrc.json"
-            validate: '"{{ _hrc_service_path.bin }}/hrcd" -config-check -config-format json -config %s'
+            content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+            dest: "{{ _mirum_service_path.config }}/mirum.json"
+            validate: '"{{ _mirum_service_path.bin }}/mirum-daemon" -config-check -config-format json -config %s'
             owner: root
-            group: hrc
+            group: mirum
             mode: '0640'
           no_log: true
           diff: false
-          notify: hrc service restart
+          notify: mirum service restart
       rescue:
         - name: Report configuration failure without exposing its contents
           ansible.builtin.fail:
-            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.hrc.config_check_message }}"
+            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.mirum.config_check_message }}"
 
 - name: Apply final service state
-  when: _hrc_service_managed and not (ansible_check_mode and _hrc_service_install_needed)
+  when: _mirum_service_managed and not (ansible_check_mode and _mirum_service_install_needed)
   block:
     - name: Apply configuration changes
       ansible.builtin.meta: flush_handlers
 
     - name: Set systemd service state and enablement
       ansible.builtin.systemd_service:
-        name: hrc
-        enabled: "{{ hrc_autostart }}"
-        state: "{{ 'started' if _hrc_service_run else 'stopped' }}"
+        name: mirum
+        enabled: "{{ mirum_autostart }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"
         daemon_reload: true
-      when: _hrc_service_os == 'linux' and ansible_facts.service_mgr == 'systemd'
+      when: _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'systemd'
 
     - name: Set OpenRC service state and enablement
       ansible.builtin.service:
-        name: hrc
-        enabled: "{{ hrc_autostart }}"
-        state: "{{ 'started' if _hrc_service_run else 'stopped' }}"
+        name: mirum
+        enabled: "{{ mirum_autostart }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"
         use: openrc
-      when: _hrc_service_os == 'linux' and ansible_facts.service_mgr == 'openrc'
+      when: _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc'
 
     - name: Set launch daemon state and enablement
-      when: _hrc_service_os == 'darwin'
+      when: _mirum_service_os == 'darwin'
       block:
         - name: Read launch daemon enablement
           ansible.builtin.command: launchctl print-disabled system
-          register: _hrc_service_disabled
+          register: _mirum_service_disabled
           changed_when: false
           check_mode: false
 
         - name: Check whether launch daemon is loaded
-          ansible.builtin.command: launchctl print system/io.dimidiumlabs.hrc
-          register: _hrc_service_loaded
+          ansible.builtin.command: launchctl print system/io.dimidiumlabs.mirum
+          register: _mirum_service_loaded
           changed_when: false
-          failed_when: _hrc_service_loaded.rc not in [0, 113]
+          failed_when: _mirum_service_loaded.rc not in [0, 113]
           check_mode: false
 
         - name: Enable launch daemon for startup or boot
-          ansible.builtin.command: launchctl enable system/io.dimidiumlabs.hrc
+          ansible.builtin.command: launchctl enable system/io.dimidiumlabs.mirum
           when:
-            - hrc_autostart or (_hrc_service_run and _hrc_service_loaded.rc == 113)
-            - _hrc_service_disabled.stdout is not search('"io\.dimidiumlabs\.hrc" => (enabled|false)')
-          register: _hrc_service_enable
+            - mirum_autostart or (_mirum_service_run and _mirum_service_loaded.rc == 113)
+            - _mirum_service_disabled.stdout is not search('"io\.dimidiumlabs\.mirum" => (enabled|false)')
+          register: _mirum_service_enable
           changed_when: true
 
         - name: Load launch daemon
-          ansible.builtin.command: launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.hrc.plist
-          when: _hrc_service_run and _hrc_service_loaded.rc == 113
+          ansible.builtin.command: launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+          when: _mirum_service_run and _mirum_service_loaded.rc == 113
           changed_when: true
 
         - name: Start loaded launch daemon
-          ansible.builtin.command: launchctl kickstart system/io.dimidiumlabs.hrc
+          ansible.builtin.command: launchctl kickstart system/io.dimidiumlabs.mirum
           when:
-            - _hrc_service_run and _hrc_service_loaded.rc == 0
-            - "'state = running' not in _hrc_service_loaded.stdout"
+            - _mirum_service_run and _mirum_service_loaded.rc == 0
+            - "'state = running' not in _mirum_service_loaded.stdout"
           changed_when: true
 
         - name: Unload launch daemon
-          ansible.builtin.command: launchctl bootout system/io.dimidiumlabs.hrc
-          when: not _hrc_service_run and _hrc_service_loaded.rc == 0
+          ansible.builtin.command: launchctl bootout system/io.dimidiumlabs.mirum
+          when: not _mirum_service_run and _mirum_service_loaded.rc == 0
           changed_when: true
 
         - name: Disable launch daemon at boot
-          ansible.builtin.command: launchctl disable system/io.dimidiumlabs.hrc
+          ansible.builtin.command: launchctl disable system/io.dimidiumlabs.mirum
           when:
-            - not hrc_autostart
-            - _hrc_service_enable.changed or _hrc_service_disabled.stdout is not search('"io\.dimidiumlabs\.hrc" => (disabled|true)')
+            - not mirum_autostart
+            - _mirum_service_enable.changed or _mirum_service_disabled.stdout is not search('"io\.dimidiumlabs\.mirum" => (disabled|true)')
           changed_when: true

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -40,7 +40,7 @@ var (
 	_ space.DaemonDelegate = (*SpaceHost)(nil)
 )
 
-// New prepares configuration only. Run launches hrcm on the first Job.
+// New prepares configuration only. Run launches mirum-monitor on the first Job.
 func New(name string, command runtime.Command, config *space.Config, pool *runtime.Pool) (*SpaceHost, error) {
 	if name == "" || command.Dir == "" || command.Path == "" || config == nil {
 		return nil, fmt.Errorf("%w: space name, root, monitor command and configuration are required", space.ErrInvalidConfig)
@@ -126,13 +126,13 @@ func (s *SpaceHost) connect(ctx context.Context) error {
 // The caller holds s.mu and handles lifecycle status and error classification.
 func (s *SpaceHost) start(ctx context.Context) error {
 	// Same-account launches retain their existing cwd preparation. With an
-	// explicit user, hrcm starts in HOME and creates its space directory itself.
+	// explicit user, mirum-monitor starts in HOME and creates its space directory itself.
 	if s.command.User == nil {
 		if err := os.MkdirAll(s.command.Dir, 0700); err != nil {
 			return err
 		}
 	}
-	startup, cancel := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+	startup, cancel := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer cancel()
 	command := s.command
 	if goruntime.GOOS == "windows" {
@@ -159,7 +159,7 @@ func (s *SpaceHost) cleanup() (exitErr, err error) {
 	if s.child == nil {
 		return nil, err
 	}
-	grace := hrcconfig.MonitorExitTimeout
+	grace := mirumconfig.MonitorExitTimeout
 	if !s.initialized {
 		grace = 0
 	}

@@ -52,7 +52,7 @@ func TestRunPayloadDoesNotCarryListenerCredentials(t *testing.T) {
 }
 
 func TestRejectsUnsafeJIT(t *testing.T) {
-	for _, name := range []string{"../escape", "bin/hrcw-github", ".env"} {
+	for _, name := range []string{"../escape", "bin/mirum-github-worker", ".env"} {
 		files, _ := json.Marshal(map[string]string{name: base64.StdEncoding.EncodeToString([]byte("x"))})
 		if _, err := parseRunnerRegistration(base64.StdEncoding.EncodeToString(files)); err == nil {
 			t.Errorf("accepted %q", name)

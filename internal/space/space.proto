@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nikolay Govorov
 // SPDX-License-Identifier: BSD-3-Clause
 syntax = "proto3";
-package hrc.space.v1;
+package mirum.space.v1;
 option go_package = "dimidiumlabs.io/mirum/internal/space";
 
 service Monitor {

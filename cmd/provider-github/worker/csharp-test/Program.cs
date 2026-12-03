@@ -41,7 +41,7 @@ internal static class Program
         var token = deadline.Token;
         if (args.Length == 3 && args[0] == "--echo-channel")
         {
-            var type = typeof(HrcWorkerHost).GetNestedType("InheritedStream", BindingFlags.NonPublic);
+            var type = typeof(MirumWorkerHost).GetNestedType("InheritedStream", BindingFlags.NonPublic);
             using var stream = (Stream)type.GetMethod("Open").Invoke(null, new object[] { args[1], args[2] });
             await stream.CopyToAsync(stream, token);
             return;
@@ -50,19 +50,19 @@ internal static class Program
         {
             // Cross-language constants cannot be imported from the Go config package.
             // Check the private limit without exposing a production API for tests.
-            var limit = typeof(HrcWorkerHost).GetField("MaxMessageSize", BindingFlags.NonPublic | BindingFlags.Static);
+            var limit = typeof(MirumWorkerHost).GetField("MaxMessageSize", BindingFlags.NonPublic | BindingFlags.Static);
             Check(limit != null && (int)limit.GetRawConstantValue() == int.Parse(args[1]), "Go and C# gRPC limits differ");
         }
         var environment = Environment.GetEnvironmentVariables();
         if (args.Length > 0 && args[0] == "--worker-env")
         {
-            Check(await HrcWorkerHost.RunAsync(args[1..]) == 0, "worker transport failed");
+            Check(await MirumWorkerHost.RunAsync(args[1..]) == 0, "worker transport failed");
             // Only the explicitly requested user environment may change.
-            environment["HRC_TEST_USER"] = "explicit";
+            environment["MIRUM_TEST_USER"] = "explicit";
             CheckEnvironmentUnchanged(environment);
             return;
         }
-        using (var channel = new HrcWorkerHost("{\"raw\":true}"))
+        using (var channel = new MirumWorkerHost("{\"raw\":true}"))
         {
             channel.StartClient("grpc", "grpc");
             channel.Request(MessageType.CancelRequest);
@@ -78,7 +78,7 @@ internal static class Program
             Check((await channel.ReceiveAsync(token)).MessageType == MessageType.RunnerShutdown, "shutdown mapping");
         }
 
-        string root = Path.Combine(Path.GetTempPath(), "hrc-channel-" + Guid.NewGuid());
+        string root = Path.Combine(Path.GetTempPath(), "mirum-channel-" + Guid.NewGuid());
         Directory.CreateDirectory(root);
         try
         {
@@ -93,7 +93,7 @@ internal static class Program
                 Check(context.GetDirectory(WellKnownDirectory.Diag) == diag, "diagnostics path override lost");
                 Check(context.GetDirectory(WellKnownDirectory.Scripts) == Path.Combine(root, "scripts"), "scripts path override lost");
                 Check(context.GetDirectory(WellKnownDirectory.Externals) == Path.Combine(root, "externals"), "externals path override lost");
-                using var channel = new HrcWorkerHost("{}");
+                using var channel = new MirumWorkerHost("{}");
                 channel.Initialize(context);
                 await channel.ReceiveAsync(token);
                 channel.Request(MessageType.CancelRequest);
@@ -107,7 +107,7 @@ internal static class Program
                 channel.Request(reason);
             }
             using (var context = CreateContext(root, Path.Combine(root, "early"), settings))
-            using (var channel = new HrcWorkerHost("{}"))
+            using (var channel = new MirumWorkerHost("{}"))
             {
                 channel.Request(MessageType.RunnerShutdown);
                 channel.Initialize(context);

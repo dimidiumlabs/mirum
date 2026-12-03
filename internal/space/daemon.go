@@ -12,7 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
@@ -277,7 +277,7 @@ func (r *run) Result() (provider.Result, []byte) {
 }
 
 func (r *run) send(ctx context.Context, command *RunCommand) error {
-	ctx, cancel := context.WithTimeout(ctx, hrcconfig.ControlTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mirumconfig.ControlTimeout)
 	defer cancel()
 	select {
 	case <-ctx.Done():

@@ -14,13 +14,13 @@ import (
 	"os/signal"
 	"syscall"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 var (
 	help      = flag.Bool("help", false, "Show this help")
-	version   = flag.Bool("version", false, "Show hrcm version")
+	version   = flag.Bool("version", false, "Show mirum-monitor version")
 	directory = flag.String("dir", "", "Space directory to create and enter after initialization")
 )
 
@@ -31,7 +31,7 @@ func main() {
 		return
 	}
 	if *version {
-		fmt.Println(hrcconfig.Version)
+		fmt.Println(mirumconfig.Version)
 		return
 	}
 

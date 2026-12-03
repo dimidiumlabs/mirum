@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/service"
@@ -28,7 +28,7 @@ import (
 // ForgeConfig reads placement only. The complete original document belongs to
 // the provider, including its schema, credentials, defaults and validation.
 type ForgeConfig struct {
-	placement hrcconfig.Provider
+	placement mirumconfig.Provider
 	raw       []byte
 }
 
@@ -36,7 +36,7 @@ func (c *ForgeConfig) UnmarshalJSON(data []byte) error {
 	if trimmed := bytes.TrimSpace(data); len(trimmed) == 0 || trimmed[0] != '{' {
 		return fmt.Errorf("forge configuration must be an object")
 	}
-	var placement hrcconfig.Provider
+	var placement mirumconfig.Provider
 	if err := json.Unmarshal(data, &placement, json.RejectUnknownMembers(false)); err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func (c *ForgeConfig) UnmarshalJSON(data []byte) error {
 }
 
 func (c ForgeConfig) MarshalJSON() ([]byte, error) { return bytes.Clone(c.raw), nil }
-func (c *ForgeConfig) Base() *hrcconfig.Provider   { return &c.placement }
+func (c *ForgeConfig) Base() *mirumconfig.Provider { return &c.placement }
 
 func (c *ForgeConfig) Validate() error {
 	if c.placement.Type == "" {
@@ -65,7 +65,7 @@ func (c ForgeConfig) NewQueue(id, version string, pool *runtime.Pool, onError fu
 	var user *runtime.User
 	if goruntime.GOOS != "windows" {
 		var err error
-		user, err = runtime.LookupUser("hrc")
+		user, err = runtime.LookupUser("mirum")
 		if err != nil {
 			return nil, err
 		}
@@ -73,13 +73,13 @@ func (c ForgeConfig) NewQueue(id, version string, pool *runtime.Pool, onError fu
 	return &provider.ProcessQueue{
 		User: user,
 		Pool: pool, OnError: onError,
-		Command: []string{"hrcp-github-queue"}, Config: bytes.Clone(c.raw),
+		Command: []string{"mirum-github-queue"}, Config: bytes.Clone(c.raw),
 		Instance: id, Version: version, Name: string(c.placement.ID),
 	}, nil
 }
 
 type SlotConfig struct {
-	hrcconfig.Sum[hrcconfig.Slot, struct {
+	mirumconfig.Sum[mirumconfig.Slot, struct {
 		Pgroup *slotpgroup.Config `variant:"pgroup"`
 	}]
 }
@@ -94,7 +94,7 @@ func (c SlotConfig) executionConfig() ([]byte, error) {
 }
 
 type SpaceConfig struct {
-	hrcconfig.Sum[hrcconfig.Space, struct {
+	mirumconfig.Sum[mirumconfig.Space, struct {
 		Host *spacehost.Config `variant:"host"`
 	}]
 }
@@ -106,7 +106,7 @@ func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, providers map[strin
 		if err != nil {
 			return nil, fmt.Errorf("space %q: %w", spec.ID, err)
 		}
-		command := runtime.Command{Path: "hrcm", Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
+		command := runtime.Command{Path: "mirum-monitor", Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
 		slotConfig, err := pool.executionConfig()
 		if err != nil {
 			return nil, err
@@ -146,7 +146,7 @@ func executionConfigs(dirs Directories) (map[string][]byte, error) {
 		return nil, err
 	}
 	data, err := json.Marshal(provider.ProcessConfig{
-		Command: []string{"hrcp-github-worker"}, Config: settings,
+		Command: []string{"mirum-github-worker"}, Config: settings,
 	})
 	if err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func executionConfigs(dirs Directories) (map[string][]byte, error) {
 
 var (
 	help         = flag.Bool("help", false, "Show this help")
-	version      = flag.Bool("version", false, "Show hrcd version")
+	version      = flag.Bool("version", false, "Show mirum-daemon version")
 	config       = flag.String("config", "", "Path to the JSON or YAML config file")
 	configCheck  = flag.Bool("config-check", false, "Validate daemon configuration and exit without starting processes")
 	configFormat = flag.String("config-format", "", "Config syntax override: json or yaml (default: file extension)")
@@ -169,7 +169,7 @@ func main() {
 		return
 	}
 	if *version {
-		fmt.Println(hrcconfig.Version)
+		fmt.Println(mirumconfig.Version)
 		return
 	}
 
@@ -202,7 +202,7 @@ func main() {
 		return
 	}
 
-	if err := service.Run(context.Background(), "hrc", cfg.Directories.Logs, func(ctx context.Context) error {
+	if err := service.Run(context.Background(), "mirum", cfg.Directories.Logs, func(ctx context.Context) error {
 		return runDaemon(ctx, cfg)
 	}); err != nil {
 		slog.Error("Daemon stopped", "err", err)
@@ -212,7 +212,7 @@ func main() {
 
 func runDaemon(ctx context.Context, cfg *Config) (err error) {
 	if goruntime.GOOS != "windows" && os.Geteuid() != 0 {
-		return errors.New("hrcd must run as root on Unix")
+		return errors.New("mirum-daemon must run as root on Unix")
 	}
 	demands := make(Demands, len(cfg.Spaces))
 	if err := demands.Init(cfg); err != nil {

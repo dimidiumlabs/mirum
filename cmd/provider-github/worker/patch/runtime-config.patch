@@ -142,7 +142,7 @@ diff --git a/src/Runner.Listener/Program.cs b/src/Runner.Listener/Program.cs
          {
              // Add environment variables from .env file
 -            LoadAndSetEnv();
-+            // LoadAndSetEnv(); // hrc supplies the environment; ignore runner layout files.
++            // LoadAndSetEnv(); // mirum supplies the environment; ignore runner layout files.
 
              using (HostContext context = new("Runner"))
              {

@@ -35,7 +35,8 @@ go_library(
 )
 
 go_binary(
-    name = "hrcp-github-queue",
+    name = "queue",
+    basename = "mirum-github-queue",
     embed = [":queue_lib"],
     visibility = ["//visibility:public"],
 )
@@ -56,7 +57,7 @@ go_test(
 
 pkg_files(
     name = "queue_files",
-    srcs = [":hrcp-github-queue"],
+    srcs = [":queue"],
     attributes = pkg_attributes(mode = "0755"),
     strip_prefix = strip_prefix.files_only(),
     visibility = ["//cmd/provider-github:__pkg__"],

@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 const trackingGroupEnv = "RUNNER_TRACKING_GROUP"
@@ -110,7 +110,7 @@ func trackedProcesses(id string) ([]int, error) {
 func (g *Group) killTracked() error {
 	// Rescan after killing: a member may have forked after the snapshot. Bound
 	// cleanup so an unkillable process cannot block owner shutdown forever.
-	deadline := time.Now().Add(hrcconfig.ProcessGroupCleanupTimeout)
+	deadline := time.Now().Add(mirumconfig.ProcessGroupCleanupTimeout)
 	for {
 		pids, err := trackedProcesses(g.id)
 		if err != nil || len(pids) == 0 {
@@ -133,6 +133,6 @@ func (g *Group) killTracked() error {
 		if time.Now().After(deadline) {
 			return errors.New("process group cleanup timed out")
 		}
-		time.Sleep(hrcconfig.ProcessGroupPollInterval)
+		time.Sleep(mirumconfig.ProcessGroupPollInterval)
 	}
 }

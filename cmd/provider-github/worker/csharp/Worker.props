@@ -5,6 +5,6 @@
     <PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
     <PackageReference Include="Grpc.Tools" Version="2.71.0" PrivateAssets="All" />
     <PackageReference Include="Google.Protobuf" Version="3.30.2" />
-    <Protobuf Include="Hrc/provider.proto" GrpcServices="Client" />
+    <Protobuf Include="Mirum/provider.proto" GrpcServices="Client" />
   </ItemGroup>
 </Project>

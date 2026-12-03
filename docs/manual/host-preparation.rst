@@ -1,8 +1,8 @@
 Host preparation
 ================
 
-Prepare the machine before installing hrc, regardless of whether you use
-Ansible or release archives. hrc manages runners; it does not install your
+Prepare the machine before installing mirum, regardless of whether you use
+Ansible or release archives. mirum manages runners; it does not install your
 build tools or configure the host for your workloads. Ansible's service role
 handles native runtime dependencies and service access; the explicit identity
 role can create space accounts, or they can be managed externally.
@@ -25,14 +25,14 @@ Common requirements
   on Ubuntu/Debian, install ``git`` and ``build-essential``.
 - Make tools available to each configured space account. Services do not
   inherit your interactive shell's environment, PATH modifications, or credentials.
-- Allow outbound HTTPS to GitHub and the services your workflows use. hrc
+- Allow outbound HTTPS to GitHub and the services your workflows use. mirum
   needs no inbound port to receive jobs. Ansible still needs its own management
   connection, such as SSH or WinRM.
 - Provide disk space for workspaces, build output, shared caches, and job logs.
   Logs are retained independently of workspaces; plan their retention.
 
 Release archives include the Worker's .NET 8 runtime and Node.js 20/24. A
-separate .NET runtime, SDK, or Node.js installation is not required to run hrc.
+separate .NET runtime, SDK, or Node.js installation is not required to run mirum.
 Your workflows may need additional versions or SDKs for their own builds.
 
 Linux
@@ -102,7 +102,7 @@ versions include ``tar``. Ansible supports SSH/PowerShell or WinRM and needs
 ``ansible.windows`` 3+ on the Ansible controller.
 
 Install Git and your toolchains for the configured space accounts, not just
-your login session. The service and queues run as ``NT SERVICE\hrc``;
+your login session. The service and queues run as ``NT SERVICE\mirum``;
 the service requires ``SeTcbPrivilege`` and ``SeImpersonatePrivilege``,
 and space accounts require ``SeBatchLogonRight`` and a profile. Ansible's
 service role grants service rights and executable access; identity prepares

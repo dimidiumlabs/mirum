@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Publish immutable hrc builds and maintain their shared S3 index."""
+"""Publish immutable mirum builds and maintain their shared S3 index."""
 
 import argparse
 import hashlib
@@ -17,7 +17,7 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 IMMUTABLE = "public, max-age=31536000, immutable"
-INDEX = "hrc/index.json"
+INDEX = "mirum/index.json"
 INDEX_CACHE = "public, max-age=60, must-revalidate"
 
 
@@ -100,7 +100,7 @@ class Storage:
 
 def parse_manifest(raw):
     manifest = json.loads(raw)
-    if manifest["schemaVersion"] != 1 or manifest["product"] != "hrc":
+    if manifest["schemaVersion"] != 1 or manifest["product"] != "mirum":
         raise ValueError("Unsupported build manifest")
     version_key(manifest["version"])
     if not re.fullmatch(r"[0-9a-fA-F]{40}", manifest["commit"]):
@@ -193,7 +193,7 @@ def verify_signature(directory, keyring):
 def publish(storage, directory, manifest, keyring):
     if keyring is None:
         raise ValueError("--keyring is required when uploading a build")
-    prefix = f"hrc/builds/{manifest['version']}"
+    prefix = f"mirum/builds/{manifest['version']}"
     names = []
     for artifact in manifest["artifacts"]:
         name = artifact["filename"]
@@ -261,7 +261,10 @@ def publish(storage, directory, manifest, keyring):
 
 
 def promote(storage, channel, manifest, raw_manifest):
-    if storage.read(f"hrc/builds/{manifest['version']}/manifest.json") != raw_manifest:
+    if (
+        storage.read(f"mirum/builds/{manifest['version']}/manifest.json")
+        != raw_manifest
+    ):
         raise ValueError("Build manifest must be published before promoting a channel")
     index = update_index(storage, [manifest["version"]], {channel: manifest["version"]})
     print(f"Channel {channel}: {index['channels'][channel]}")

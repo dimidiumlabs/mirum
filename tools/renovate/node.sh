@@ -93,7 +93,7 @@ EOF
   jq -cr '
             "rules=" + ([{matchManagers: ["custom.regex"], matchDepTypes: ["node-runtime"],
                 allowedVersions: ("/^v?(" + (keys | map(gsub("\\."; "\\.")) | join("|")) + ")$/")} ] | tojson),
-            "environment=" + ({HRC_NODE_RELEASES: tojson} | tojson)
+            "environment=" + ({MIRUM_NODE_RELEASES: tojson} | tojson)
         ' <<EOF
 $releases
 EOF
@@ -101,7 +101,7 @@ EOF
 lock)
   [ "$#" -eq 1 ] || exit 2
   # Validate and prepare the whole file before writing: never leave half an update.
-  updated=$(jq -Rrs --argjson releases "${HRC_NODE_RELEASES:?Missing preflight Node catalogue}" '
+  updated=$(jq -Rrs --argjson releases "${MIRUM_NODE_RELEASES:?Missing preflight Node catalogue}" '
             split("\n") | map(
                 . as $line
                 | (capture("^    \"(?<major>[0-9]+)\": \\(\"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\", \"[a-f0-9]{64}\", \"[a-f0-9]{64}\"\\),$") // null) as $pin

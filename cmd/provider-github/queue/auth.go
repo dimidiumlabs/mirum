@@ -76,7 +76,7 @@ func (p *secretJWTProvider) Token(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("GitHub App JWT expires in less than 30 seconds")
 }
 
-const patPlaceholder = "hrc-dynamic-pat-placeholder"
+const patPlaceholder = "mirum-dynamic-pat-placeholder"
 
 type secretPATClient struct {
 	secret *config.Secret

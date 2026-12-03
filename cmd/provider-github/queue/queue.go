@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 
 	"github.com/actions/scaleset"
@@ -86,7 +86,7 @@ func (q *Queue) run(ctx context.Context, demand provider.Demand, jobs chan<- pro
 func (q *Queue) serve(ctx context.Context, demand provider.Demand, jobs chan<- provider.Handle, runners *sync.WaitGroup, running *atomic.Int32) error {
 	cfg := &q.config
 	logger := slog.Default().With("group", cfg.Name)
-	info := scaleset.SystemInfo{System: "hrc", Version: cfg.Version}
+	info := scaleset.SystemInfo{System: "mirum", Version: cfg.Version}
 	client, err := cfg.NewClient()
 	if err != nil {
 		return fmt.Errorf("create scaleset client: %w", err)
@@ -145,7 +145,7 @@ func (q *Queue) serve(ctx context.Context, demand provider.Demand, jobs chan<- p
 							case jobs <- job:
 								return // Handle.Close now owns the reservation.
 							case <-ctx.Done():
-								cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), hrcconfig.JobCleanupTimeout)
+								cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.JobCleanupTimeout)
 								defer cancel()
 								err = job.Finish(cleanup, provider.Canceled, nil)
 								err = errors.Join(err, job.Close(cleanup))
@@ -256,7 +256,7 @@ func ensureRunnerScaleSet(ctx context.Context, client *scaleset.Client, runnerGr
 	if sameLabels(scaleSet.Labels, labels) {
 		return scaleSet, nil
 	}
-	// Labels change only with the configuration, so this happens when hrc
+	// Labels change only with the configuration, so this happens when mirum
 	// starts, before the group has runners. A failed creation is retried by the
 	// next session, which no longer finds the scale set.
 	slog.Info("Recreating runner scale set with the configured labels", "group", group.Name, "id", scaleSet.ID,

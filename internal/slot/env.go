@@ -42,11 +42,11 @@ func (f *EnvSlot) Clear(cache bool) error {
 
 func (f *EnvSlot) Environ() map[string]string {
 	return map[string]string{
-		"HRC_SLOT_TYPE": f.slotType,
+		"MIRUM_SLOT_TYPE": f.slotType,
 
-		"HRC_SLOT_DIR_LOG":   f.logsDir,
-		"HRC_SLOT_DIR_TMP":   f.DirTemp(),
-		"HRC_SLOT_DIR_CACHE": f.DirCache(),
+		"MIRUM_SLOT_DIR_LOG":   f.logsDir,
+		"MIRUM_SLOT_DIR_TMP":   f.DirTemp(),
+		"MIRUM_SLOT_DIR_CACHE": f.DirCache(),
 	}
 }
 

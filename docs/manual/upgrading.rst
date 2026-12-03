@@ -6,7 +6,7 @@ and remove slots, including idle reusable ones. Keep configuration and secrets;
 do not repeat the first-time configuration examples.
 
 For a new host, follow `Installation <./installation.rst>`__ instead.
-To uninstall hrc, see `Removal <./removal.rst>`__.
+To uninstall mirum, see `Removal <./removal.rst>`__.
 
 This procedure assumes the current installation layout and service account.
 The collection does not migrate legacy service definitions, accounts or
@@ -42,9 +42,9 @@ then run the commands below from its extracted directory.
 
    .. code-block:: powershell
 
-      $installRoot = "$env:ProgramFiles\hrc"
-      Stop-Service hrc
-      Remove-Item "$installRoot\lib\hrc" -Recurse -Force
+      $installRoot = "$env:ProgramFiles\mirum"
+      Stop-Service mirum
+      Remove-Item "$installRoot\lib\mirum" -Recurse -Force
 
    Repeat the `program file copy commands
    <./installation.rst#installation-1>`__. Do not recreate directories or
@@ -54,7 +54,7 @@ then run the commands below from its extracted directory.
 
    .. code-block:: powershell
 
-      Start-Service hrc
+      Start-Service mirum
 
    macOS
    ~~~~~
@@ -64,14 +64,14 @@ then run the commands below from its extracted directory.
    .. code-block:: sh
 
       sudo ./scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/hrc
+      sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and launchd definition commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh
 
-      sudo launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.hrc.plist
+      sudo launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
    Linux / Systemd
    ~~~~~~~~~~~~~~~
@@ -82,14 +82,14 @@ then run the commands below from its extracted directory.
    .. code-block:: sh
 
       sudo ./scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/hrc
+      sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and service installation commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh
 
-      sudo systemctl start hrc.service
+      sudo systemctl start mirum.service
 
    Linux / OpenRC
    ~~~~~~~~~~~~~~
@@ -100,14 +100,14 @@ then run the commands below from its extracted directory.
    .. code-block:: sh
 
       sudo ./scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/hrc
+      sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and service installation commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh
 
-      sudo rc-service hrc start
+      sudo rc-service mirum start
 
 For other Linux init systems, stop and start the daemon yourself.
 Use `Operation <./operation.rst>`__ to check service status and logs afterward.

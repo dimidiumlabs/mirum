@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 type pgroupPlatform struct {
@@ -53,7 +53,7 @@ func (g *Group) release() error {
 		// Termination is asynchronous. Wait for process teardown before the
 		// slot removes its workspace (open working directories lock Windows
 		// directories against deletion).
-		deadline := time.Now().Add(hrcconfig.ProcessGroupCleanupTimeout)
+		deadline := time.Now().Add(mirumconfig.ProcessGroupCleanupTimeout)
 		for {
 			var info jobAccounting
 			err = windows.QueryInformationJobObject(g.platform.job, windows.JobObjectBasicAccountingInformation, uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), nil)
@@ -64,7 +64,7 @@ func (g *Group) release() error {
 				err = errors.New("process group cleanup timed out")
 				break
 			}
-			time.Sleep(hrcconfig.ProcessGroupPollInterval)
+			time.Sleep(mirumconfig.ProcessGroupPollInterval)
 		}
 	}
 	err = errors.Join(err, windows.CloseHandle(g.platform.job))

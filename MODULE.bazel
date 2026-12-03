@@ -159,7 +159,7 @@ msbuild_deps.feed(
         "Runner.Common",
         "Runner.Worker",
     ]]],
-    staged_files = {"//cmd/provider-github/worker:csharp/Worker.props": "Runner.Worker/Hrc/Worker.props"},
+    staged_files = {"//cmd/provider-github/worker:csharp/Worker.props": "Runner.Worker/Mirum/Worker.props"},
     properties = {
         "NuGetAudit": "false",
         "PublishSingleFile": "true",

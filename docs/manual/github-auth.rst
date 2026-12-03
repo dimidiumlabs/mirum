@@ -1,7 +1,7 @@
 GitHub access
 =============
 
-Choose where runners register, then give hrc credentials for that scope.
+Choose where runners register, then give mirum credentials for that scope.
 The GitHub provider obtains and renews runner registration tokens; you do
 not run ``config.sh`` or supply a short-lived registration token manually.
 
@@ -38,10 +38,10 @@ A GitHub App is the recommended choice for ongoing use.
 3. Install the App on the target organization, including the target repository
    when registering at repository scope. Approve the requested permissions.
 4. Copy its **Client ID** from the App settings and the **installation ID**
-   from the installation settings URL. hrc uses ``clientId``, not the App's
+   from the installation settings URL. mirum uses ``clientId``, not the App's
    numeric App ID.
 5. Generate and download a private key. Keep it secret and deploy it as a file
-   readable by the hrc service account during `installation <./installation.rst>`__.
+   readable by the mirum service account during `installation <./installation.rst>`__.
 
 Use an ``app`` mapping in place of ``pat`` in the installation examples:
 
@@ -50,13 +50,13 @@ Use an ``app`` mapping in place of ``pat`` in the installation examples:
    "app": {
      "clientId": "YOUR-APP-CLIENT-ID",
      "installationId": 123456,
-     "privateKey": {"type": "file", "value": "/etc/hrc/secrets/github-app.pem"}
+     "privateKey": {"type": "file", "value": "/etc/mirum/secrets/github-app.pem"}
    }
 
 Adjust the key path for your operating system when installing manually. With
-Ansible, explicitly call ``dimidiumlabs.hrc.secret`` with
-``hrc_secret_name: github-app.pem`` and ``hrc_secret_value`` from a secret variable.
-Then use ``privateKey: {secret: github-app.pem}`` in ``hrc_config``. The service
+Ansible, explicitly call ``dimidiumlabs.mirum.secret`` with
+``mirum_secret_name: github-app.pem`` and ``mirum_secret_value`` from a secret variable.
+Then use ``privateKey: {secret: github-app.pem}`` in ``mirum_config``. The service
 role uses the published result to resolve the path; it does not provision secrets.
 Do not commit the key to a playbook or repository.
 
@@ -84,7 +84,7 @@ endpoint also notes ``repo`` for private-repository access. Authorize classic
 PATs for SAML SSO where the organization requires it.
 
 Deploy the PAT as a secret file during installation. These credentials belong
-to hrc; they are separate from the workflow's ``GITHUB_TOKEN``.
+to mirum; they are separate from the workflow's ``GITHUB_TOKEN``.
 
 Permission sources
 ------------------
@@ -101,6 +101,6 @@ These endpoints accept GitHub App installation tokens and fine-grained PATs.
 GitHub's `ARC authentication guide
 <https://docs.github.com/en/actions/tutorials/use-actions-runner-controller/authenticate-to-the-api>`__
 also lists Administration read for organization fine-grained PATs; the
-registration endpoint used by hrc lists only Self-hosted runners write.
+registration endpoint used by mirum lists only Self-hosted runners write.
 
-Next: `install and configure hrc <./installation.rst>`__.
+Next: `install and configure mirum <./installation.rst>`__.

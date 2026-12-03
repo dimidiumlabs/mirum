@@ -19,16 +19,16 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Wire = Hrc.Provider;
+using Wire = Mirum.Provider;
 
 namespace GitHub.Runner.Worker
 {
-    public sealed class HrcWorkerHost : RunnerService, IProcessChannel
+    public sealed class MirumWorkerHost : RunnerService, IProcessChannel
     {
         // Keep in sync with config.GRPCMaxMessageSize in internal/config/limits.go.
         private const int MaxMessageSize = 256 << 10;
 
-        private static readonly AsyncLocal<HrcWorkerHost> CurrentChannel = new();
+        private static readonly AsyncLocal<MirumWorkerHost> CurrentChannel = new();
         public static bool Handles(string[] args) => (args.Length == 1 && args[0] == "-version") ||
             (args.Length == 2 && InheritedStream.IsDescriptor(args[0]) && InheritedStream.IsDescriptor(args[1]));
 
@@ -45,7 +45,7 @@ namespace GitHub.Runner.Worker
         private MessageType? _shutdown;
         private bool _disposed;
 
-        public HrcWorkerHost(string job = null)
+        public MirumWorkerHost(string job = null)
         {
             if (job != null) _messages.Writer.TryWrite(new WorkerMessage(MessageType.NewJobRequest, job));
         }
@@ -113,7 +113,7 @@ namespace GitHub.Runner.Worker
             if (args.Length != 2) return 1;
             try
             {
-                using var host = new HrcWorkerHost();
+                using var host = new MirumWorkerHost();
                 await host.ConnectAsync(args[0], args[1]);
                 return 0;
             }
@@ -262,7 +262,7 @@ namespace GitHub.Runner.Worker
                 settings.DisableUpdate = true;
                 if (string.IsNullOrEmpty(settings.AgentName)) settings.AgentName = Environment.MachineName;
                 string logs = options.LogRoot;
-                if (string.IsNullOrEmpty(logs)) logs = Environment.GetEnvironmentVariable("HRC_SPACE_DIR_LOG");
+                if (string.IsNullOrEmpty(logs)) logs = Environment.GetEnvironmentVariable("MIRUM_SPACE_DIR_LOG");
                 if (string.IsNullOrEmpty(logs)) logs = Path.Combine(Directory.GetCurrentDirectory(), "_diag");
                 return new HostContext("Worker", settings: settings, directories: new Dictionary<WellKnownDirectory, string>
                 {

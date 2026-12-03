@@ -1,9 +1,9 @@
 Workflow configuration
 ======================
 
-After `installing and starting hrc <./installation.rst>`__, direct a workflow
+After `installing and starting mirum <./installation.rst>`__, direct a workflow
 to the scale set configured on your host. The examples below assume its name
-is ``hrc-builds`` and no explicit labels are configured.
+is ``mirum-builds`` and no explicit labels are configured.
 
 First build
 -----------
@@ -17,15 +17,15 @@ this as ``.github/workflows/first-build.yml`` on your repository's default branc
    on: workflow_dispatch
    jobs:
      build:
-       runs-on: hrc-builds
+       runs-on: mirum-builds
        steps:
          - run: |
-             printf '#include <stdio.h>\nint main(void) { puts("Hello from hrc"); }\n' > hello.c
+             printf '#include <stdio.h>\nint main(void) { puts("Hello from mirum"); }\n' > hello.c
              cc hello.c -o hello
              ./hello
 
 Open **Actions → First build → Run workflow** in GitHub. The job compiles and
-runs the program on your host; its log should contain ``Hello from hrc``.
+runs the program on your host; its log should contain ``Hello from mirum``.
 This sample creates its own source file. For a build of your repository,
 add a checkout step and your project's build commands instead.
 
@@ -37,7 +37,7 @@ routing label:
 
 .. code-block:: yaml
 
-   runs-on: hrc-builds
+   runs-on: mirum-builds
 
 With explicit labels, use those labels instead. For example, a group configured
 with ``"labels": ["linux", "X64"]`` is selected by:
@@ -46,7 +46,7 @@ with ``"labels": ["linux", "X64"]`` is selected by:
 
    runs-on: [linux, X64]
 
-Explicit labels replace the default name label. hrc does not automatically add
+Explicit labels replace the default name label. mirum does not automatically add
 ``self-hosted``, OS, or architecture labels. Choose labels that distinguish the
 hosts and environments your workflow needs. For organization registration,
 the GitHub runner group's repository access policy must also allow the job.

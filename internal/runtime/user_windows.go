@@ -151,12 +151,12 @@ func logonS4U(user string) (windows.Token, error) {
 	d := unsafe.Slice((*uint16)(unsafe.Pointer(&data[offset])), len(domain))
 	copy(d, domain)
 	a.Domain = lsaString{uint16((len(d) - 1) * 2), uint16(len(d) * 2), unsafe.Pointer(&d[0])}
-	origin, originBytes := lsaANSI("hrcd")
+	origin, originBytes := lsaANSI("mirum-daemon")
 	source := struct {
 		Name [8]byte
 		ID   windows.LUID
 	}{}
-	copy(source.Name[:], "hrcd")
+	copy(source.Name[:], "mirum")
 	if err := windowsBool(tokenAPI.NewProc("AllocateLocallyUniqueId"), uintptr(unsafe.Pointer(&source.ID))); err != nil {
 		return 0, err
 	}

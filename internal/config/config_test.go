@@ -58,14 +58,14 @@ func TestSecretTake(t *testing.T) {
 	if err := os.WriteFile(blank, []byte("\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HRC_TEST_SECRET", " token\n")
+	t.Setenv("MIRUM_TEST_SECRET", " token\n")
 	for _, tt := range []struct {
 		secret    *Secret
 		want, err string
 	}{
 		{secret: &Secret{Src: "inline", Value: "token"}, want: "token"},
-		{secret: &Secret{Src: "env", Value: "HRC_TEST_SECRET"}, want: "token"},
-		{secret: &Secret{Src: "env", Value: "HRC_TEST_UNSET_SECRET"}, err: "is empty"},
+		{secret: &Secret{Src: "env", Value: "MIRUM_TEST_SECRET"}, want: "token"},
+		{secret: &Secret{Src: "env", Value: "MIRUM_TEST_UNSET_SECRET"}, err: "is empty"},
 		{secret: &Secret{Src: "file", Value: key}, want: "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----"},
 		{secret: &Secret{Src: "file", Value: blank}, err: "is empty"},
 		{secret: &Secret{Src: "file", Value: filepath.Join(dir, "missing")}},

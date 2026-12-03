@@ -28,9 +28,9 @@ func TestCgroupCapacities(t *testing.T) {
 	write("cpu.max", "max 100000\n")
 	write("system.slice/memory.max", "17179869184\n")
 	write("system.slice/cpu.max", "800000 100000\n")
-	write("system.slice/hrc.service/memory.max", "max\n")
-	write("system.slice/hrc.service/cpu.max", "1200000 100000\n")
-	group := "/system.slice/hrc.service"
+	write("system.slice/mirum.service/memory.max", "max\n")
+	write("system.slice/mirum.service/cpu.max", "1200000 100000\n")
+	group := "/system.slice/mirum.service"
 	if cpu, err := cgroupCPUCapacity(root, group, 32); err != nil || cpu != 8 {
 		t.Fatalf("CPU capacity = %g, %v; want 8", cpu, err)
 	}

@@ -93,11 +93,11 @@ def main():
 
     if args.archive:
         directory, output = args.archive
-        version = os.environ["HRC_DOCS_VERSION"]
+        version = os.environ["MIRUM_DOCS_VERSION"]
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+[-+A-Za-z0-9.]*", version):
             raise ValueError(f"Invalid documentation version: {version}")
         output.mkdir(parents=True, exist_ok=True)
-        archive(directory, output / f"hrc-docs-{version}.tar.gz")
+        archive(directory, output / f"mirum-docs-{version}.tar.gz")
         return
 
     if args.text:
@@ -126,9 +126,9 @@ def main():
     from python.runfiles import runfiles
 
     files = runfiles.Create()
-    os.environ["HRC_ESBUILD"] = files.Rlocation(os.environ["HRC_ESBUILD_RUNFILE"])
-    os.environ["HRC_DOCS_VERSION"] = (
-        Path(files.Rlocation(os.environ["HRC_DOCS_VERSION_RUNFILE"]))
+    os.environ["MIRUM_ESBUILD"] = files.Rlocation(os.environ["MIRUM_ESBUILD_RUNFILE"])
+    os.environ["MIRUM_DOCS_VERSION"] = (
+        Path(files.Rlocation(os.environ["MIRUM_DOCS_VERSION_RUNFILE"]))
         .read_text()
         .strip()
     )
@@ -136,7 +136,7 @@ def main():
     # Autobuild runs Sphinx in a child interpreter: preserve Bazel's imports.
     os.environ["PYTHONPATH"] = os.pathsep.join(sys.path)
     os.chdir(workspace)
-    with tempfile.TemporaryDirectory(prefix="hrc-site-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mirum-site-") as directory:
         source = Path(directory) / "src"
         source.mkdir()
         autobuild(

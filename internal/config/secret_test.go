@@ -49,7 +49,7 @@ func TestSecretCache(t *testing.T) {
 				case "inline":
 					secret.Value = value
 				case "env":
-					secret.Value = "HRC_CACHE_TEST"
+					secret.Value = "MIRUM_CACHE_TEST"
 					t.Setenv(secret.Value, value)
 				case "file":
 					if secret.Value == "" {
@@ -87,7 +87,7 @@ func TestSecretCache(t *testing.T) {
 
 func TestSecretNoCache(t *testing.T) {
 	for _, ttl := range []string{"", "0s"} {
-		secret := &Secret{Src: "env", Value: "HRC_CACHE_TEST", TTL: ttl}
+		secret := &Secret{Src: "env", Value: "MIRUM_CACHE_TEST", TTL: ttl}
 		t.Setenv(secret.Value, "first")
 		if _, err := secret.Take(context.Background()); err != nil {
 			t.Fatal(err)
@@ -100,8 +100,8 @@ func TestSecretNoCache(t *testing.T) {
 }
 
 func TestSecretIndependentCaches(t *testing.T) {
-	first := &Secret{Src: "env", Value: "HRC_CACHE_TEST", TTL: "1h"}
-	second := &Secret{Src: "env", Value: "HRC_CACHE_TEST", TTL: "1h"}
+	first := &Secret{Src: "env", Value: "MIRUM_CACHE_TEST", TTL: "1h"}
+	second := &Secret{Src: "env", Value: "MIRUM_CACHE_TEST", TTL: "1h"}
 	ctx := context.Background()
 	t.Setenv(first.Value, "first")
 	if value, err := first.Take(ctx); err != nil || value != "first" {
@@ -130,13 +130,13 @@ func secretCommand(t *testing.T, mode string, args ...string) *Secret {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HRC_SECRET_HELPER", "1")
+	t.Setenv("MIRUM_SECRET_HELPER", "1")
 	command := []string{executable, "-test.run=^TestSecretSubcommandProcess$", "--", mode}
 	return &Secret{Src: "subcommand", Command: append(command, args...)}
 }
 
 func TestSecretSubcommandProcess(t *testing.T) {
-	if os.Getenv("HRC_SECRET_HELPER") != "1" {
+	if os.Getenv("MIRUM_SECRET_HELPER") != "1" {
 		return
 	}
 	args := os.Args

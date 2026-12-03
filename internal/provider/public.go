@@ -102,7 +102,7 @@ type Event struct {
 	Err   error
 }
 
-// Handle owns an acquired Job's queue session in hrcd. Finish reports the
+// Handle owns an acquired Job's queue session in mirum-daemon. Finish reports the
 // result and provider-owned data after execution stops. Close releases
 // supervision and the acquisition reservation, never the slot. Close is idempotent.
 type Handle interface {

@@ -61,7 +61,7 @@ fi
 
 directory=dist/release
 recorded_version=$(cat "$directory/VERSION")
-version=${HRC_VERSION:-$recorded_version}
+version=${MIRUM_VERSION:-$recorded_version}
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+[-+A-Za-z0-9.]*$' || fail 'Release version is invalid'
 [ "$recorded_version" = "$version" ] || fail "VERSION does not match release version: $recorded_version != $version"
 
@@ -76,7 +76,7 @@ for target in amd64-linux arm64-linux amd64-darwin arm64-darwin amd64-windows ar
   [ "$lines" -eq 1 ] || fail "Expected one checksum in $manifest"
 
   read -r digest archive <"$directory/$manifest"
-  [ "$archive" = "hrc-$target-$version.tar.gz" ] || fail "Unexpected archive in $manifest: $archive"
+  [ "$archive" = "mirum-$target-$version.tar.gz" ] || fail "Unexpected archive in $manifest: $archive"
 
   (cd "$directory" && sha256sum --check --strict "$manifest")
   printf '%s  %s\n' "$digest" "$archive" >>"$directory/SHASUMS256"
@@ -84,16 +84,16 @@ for target in amd64-linux arm64-linux amd64-darwin arm64-darwin amd64-windows ar
 done
 
 : "${S3_PUBLIC_URL:?S3_PUBLIC_URL is required as the public mirror base URL}"
-mirror="${S3_PUBLIC_URL%/}/hrc/builds/$version"
-HRC_ARTIFACT_SOURCE=$mirror
-HRC_VERSION=$version HRC_BUILD_MODE=release \
-  bazel build //ansible:collection //:docs "--//ansible:artifact_source=$HRC_ARTIFACT_SOURCE"
+mirror="${S3_PUBLIC_URL%/}/mirum/builds/$version"
+MIRUM_ARTIFACT_SOURCE=$mirror
+MIRUM_VERSION=$version MIRUM_BUILD_MODE=release \
+  bazel build //ansible:collection //:docs "--//ansible:artifact_source=$MIRUM_ARTIFACT_SOURCE"
 collection="ansible-collection-$version.tar.gz"
 cp bazel-bin/ansible/collection.tar.gz "$directory/$collection"
 (cd "$directory" && sha256sum "$collection") >>"$directory/SHASUMS256"
 set -- "$@" "$collection"
 
-documentation="hrc-docs-$version.tar.gz"
+documentation="mirum-docs-$version.tar.gz"
 cp "bazel-bin/docs/$documentation" "$directory/"
 (cd "$directory" && sha256sum "$documentation") >>"$directory/SHASUMS256"
 set -- "$@" "$documentation"
@@ -106,9 +106,9 @@ for name; do
   size=$(wc -c <"$directory/$name")
   os='' arch='' kind=archive
   case "$name" in
-  hrc-docs-*) kind=documentation ;;
-  hrc-*)
-    target=${name#hrc-}
+  mirum-docs-*) kind=documentation ;;
+  mirum-*)
+    target=${name#mirum-}
     arch=${target%%-*}
     target=${target#*-}
     os=${target%%-*}
@@ -124,7 +124,7 @@ for name; do
 done
 printf '%s\n' "$artifacts" | jq -s \
   --arg version "$version" --arg commit "$revision" \
-  '{schemaVersion: 1, product: "hrc", version: $version, commit: $commit,
+  '{schemaVersion: 1, product: "mirum", version: $version, commit: $commit,
       artifacts: sort_by(.filename)}' >"$directory/manifest.json"
 (cd "$directory" && sha256sum manifest.json) >>"$directory/SHASUMS256"
 LC_ALL=C sort -k 2 -o "$directory/SHASUMS256" "$directory/SHASUMS256"

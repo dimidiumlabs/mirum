@@ -3,57 +3,57 @@
 
 - name: Create or update the local space account
   ansible.windows.win_user:
-    name: "{{ hrc_identity_name }}"
+    name: "{{ mirum_identity_name }}"
     password: "{{ lookup('ansible.builtin.password', '/dev/null', length=32) }}"
     update_password: on_create
     password_never_expires: true
     user_cannot_change_password: true
     account_disabled: false
-    groups: "{{ ['S-1-5-32-545'] + hrc_identity_groups }}"
+    groups: "{{ ['S-1-5-32-545'] + mirum_identity_groups }}"
     groups_action: add
-  when: hrc_identity_state == 'present'
-  register: _hrc_identity_user
+  when: mirum_identity_state == 'present'
+  register: _mirum_identity_user
   no_log: true
 
 - name: Prepare the Windows space identity
-  when: hrc_identity_state == 'present' and not (ansible_check_mode and _hrc_identity_user.changed)
+  when: mirum_identity_state == 'present' and not (ansible_check_mode and _mirum_identity_user.changed)
   block:
     - name: Allow batch logon for S4U jobs
       ansible.windows.win_user_right:
         name: SeBatchLogonRight
-        users: ["{{ hrc_identity_name }}"]
+        users: ["{{ mirum_identity_name }}"]
         action: add
 
     - name: Create the space account profile
       ansible.windows.win_user_profile:
-        username: "{{ hrc_identity_name }}"
-        name: "{{ hrc_identity_name }}"
+        username: "{{ mirum_identity_name }}"
+        name: "{{ mirum_identity_name }}"
         state: present
 
 - name: Remove the Windows space identity
-  when: hrc_identity_state == 'absent'
+  when: mirum_identity_state == 'absent'
   block:
     - name: Query the account before deletion
       ansible.windows.win_user:
-        name: "{{ hrc_identity_name }}"
+        name: "{{ mirum_identity_name }}"
         state: query
-      register: _hrc_identity_existing
+      register: _mirum_identity_existing
 
     - name: Remove the batch logon grant
       ansible.windows.win_user_right:
         name: SeBatchLogonRight
-        users: ["{{ _hrc_identity_existing.sid }}"]
+        users: ["{{ _mirum_identity_existing.sid }}"]
         action: remove
-      when: _hrc_identity_existing.sid is defined
+      when: _mirum_identity_existing.sid is defined
 
     - name: Remove the profile only when explicitly requested
       ansible.windows.win_user_profile:
-        username: "{{ _hrc_identity_existing.sid | default(omit) }}"
-        name: "{{ hrc_identity_name if _hrc_identity_existing.sid is not defined else omit }}"
+        username: "{{ _mirum_identity_existing.sid | default(omit) }}"
+        name: "{{ mirum_identity_name if _mirum_identity_existing.sid is not defined else omit }}"
         state: absent
-      when: hrc_identity_remove_home
+      when: mirum_identity_remove_home
 
     - name: Delete the local space account
       ansible.windows.win_user:
-        name: "{{ hrc_identity_name }}"
+        name: "{{ mirum_identity_name }}"
         state: absent

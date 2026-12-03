@@ -48,7 +48,7 @@ function Resolve-Version {
     $core = Parse-Version $Base
     if ($Mode -ceq 'release') { return $Base }
     if ($Mode -cne 'dev' -and $Mode -cne 'snapshot') {
-        throw 'HRC_BUILD_MODE must be release, dev or snapshot'
+        throw 'MIRUM_BUILD_MODE must be release, dev or snapshot'
     }
 
     $ref = 'HEAD'
@@ -66,20 +66,20 @@ function Resolve-Version {
 }
 
 function Main {
-    $base = $env:HRC_VERSION
+    $base = $env:MIRUM_VERSION
     if (-not $base) {
         $base = [System.IO.File]::ReadAllText((Join-Path $Root 'VERSION')).Trim()
     }
-    $mode = $env:HRC_BUILD_MODE
+    $mode = $env:MIRUM_BUILD_MODE
     if (-not $mode) { $mode = Resolve-Mode $base }
-    $commit = $env:HRC_COMMIT
+    $commit = $env:MIRUM_COMMIT
     if (-not $commit) { $commit = Get-GitValue @('rev-parse', '--short=12', 'HEAD') }
     if (-not $commit) { $commit = 'unknown' }
     $version = Resolve-Version $base $mode $commit
-    Write-Output "STABLE_HRC_VERSION $version"
+    Write-Output "STABLE_MIRUM_VERSION $version"
     $fullCommit = Get-GitValue @('rev-parse', 'HEAD')
     if (-not $fullCommit) { $fullCommit = 'unknown' }
-    Write-Output "STABLE_HRC_COMMIT $fullCommit"
+    Write-Output "STABLE_MIRUM_COMMIT $fullCommit"
 }
 
 try {

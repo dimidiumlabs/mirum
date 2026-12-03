@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-# Stable virtual account SID, valid before service registration.
-service_sid: S-1-5-80-3616444927-3813712010-1529515586-211339949-3256464773
+# NT SERVICE\mirum SID, valid before service registration.
+service_sid: S-1-5-80-4166858038-971518704-1901328569-391768061-278685818

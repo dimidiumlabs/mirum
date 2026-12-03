@@ -8,7 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/runtime"
 )
@@ -21,7 +21,7 @@ func collectProcesses(ctx context.Context, processes *runtime.Pool, level resour
 	}
 	var result error
 	for _, child := range processes.Children() {
-		grace := hrcconfig.ProcessExitTimeout
+		grace := mirumconfig.ProcessExitTimeout
 		if level == resource.Kill || ctx.Err() != nil {
 			grace = 0
 		}

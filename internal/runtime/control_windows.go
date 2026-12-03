@@ -15,7 +15,7 @@ import (
 	"time"
 	"unsafe"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"golang.org/x/sys/windows"
 )
 
@@ -50,7 +50,7 @@ func prepareControl(command Command) (*childControl, error) {
 		return nil, err
 	}
 	sa := windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	name := "\\\\.\\pipe\\hrc-" + rand.Text()
+	name := "\\\\.\\pipe\\mirum-" + rand.Text()
 	path, _ := windows.UTF16PtrFromString(name)
 	handle, err := windows.CreateNamedPipe(path, windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_FIRST_PIPE_INSTANCE|windows.FILE_FLAG_OVERLAPPED, windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 0, &sa)
 	if err != nil {
@@ -142,7 +142,7 @@ func (c *childControl) take(ctx context.Context, child *Child) (Connection, erro
 	}
 }
 
-// InternalConnection opens hrcm's control channel and verifies the daemon's PID.
+// InternalConnection opens mirum-monitor's control channel and verifies the daemon's PID.
 // InheritedConnection's external provider ABI is unchanged.
 func InternalConnection(ctx context.Context, args []string) (Connection, error) {
 	if len(args) != 2 || !strings.HasPrefix(args[0], "\\\\.\\pipe\\") {
@@ -152,7 +152,7 @@ func InternalConnection(ctx context.Context, args []string) (Connection, error) 
 	if err != nil || pid == 0 {
 		return nil, fmt.Errorf("%w: invalid daemon PID", os.ErrInvalid)
 	}
-	ctx, cancel := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer cancel()
 	path, err := windows.UTF16PtrFromString(args[0])
 	if err != nil {

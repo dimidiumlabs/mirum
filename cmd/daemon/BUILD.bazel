@@ -7,12 +7,12 @@ load("//tools/check:sources.bzl", "check_sources")
 check_sources()
 
 exports_files(
-    ["pkg/hrc.json"],
+    ["pkg/mirum.json"],
     visibility = ["//cmd:__pkg__"],
 )
 
 go_library(
-    name = "hrcd_lib",
+    name = "daemon_lib",
     srcs = glob(
         ["*.go"],
         exclude = ["*_test.go"],
@@ -32,8 +32,9 @@ go_library(
 )
 
 go_binary(
-    name = "hrcd",
-    embed = [":hrcd_lib"],
+    name = "daemon",
+    basename = "mirum-daemon",
+    embed = [":daemon_lib"],
     gc_linkopts = [
         "-s",
         "-w",
@@ -43,11 +44,11 @@ go_binary(
 )
 
 go_test(
-    name = "hrcd_test",
+    name = "daemon_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
-    data = ["pkg/hrc.json"],
-    embed = [":hrcd_lib"],
+    data = ["pkg/mirum.json"],
+    embed = [":daemon_lib"],
     deps = [
         "//internal/config",
         "//internal/provider",

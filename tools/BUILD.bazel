@@ -91,8 +91,8 @@ genrule(
     name = "site_version",
     outs = ["site/version.txt"],
     cmd = """
-        version=$$(awk '$$1 == "STABLE_HRC_VERSION" { print $$2 }' bazel-out/stable-status.txt)
-        test -n "$$version" || { echo 'Missing STABLE_HRC_VERSION in workspace status' >&2; exit 1; }
+        version=$$(awk '$$1 == "STABLE_MIRUM_VERSION" { print $$2 }' bazel-out/stable-status.txt)
+        test -n "$$version" || { echo 'Missing STABLE_MIRUM_VERSION in workspace status' >&2; exit 1; }
         printf '%s\\n' "$$version" > "$@"
     """,
     stamp = 1,
@@ -107,8 +107,8 @@ py_binary(
         ":site_version",
     ],
     env = {
-        "HRC_DOCS_VERSION_RUNFILE": "$(rlocationpath :site_version)",
-        "HRC_ESBUILD_RUNFILE": "$(rlocationpath :esbuild)",
+        "MIRUM_DOCS_VERSION_RUNFILE": "$(rlocationpath :site_version)",
+        "MIRUM_ESBUILD_RUNFILE": "$(rlocationpath :esbuild)",
     },
     deps = [
         "@python_tools//sphinx_autobuild",

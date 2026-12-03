@@ -4,29 +4,29 @@
 - name: Validate space identity name
   ansible.builtin.assert:
     that:
-      - hrc_identity_name is defined
-      - hrc_identity_name is string
-      - hrc_identity_name is regex('[A-Za-z_][A-Za-z0-9_-]*', match_type='fullmatch')
-      - hrc_identity_name | length <= 20
-      - hrc_identity_name | lower not in ['root', 'hrc', 'administrator', 'system', 'localservice', 'networkservice', 'guest']
+      - mirum_identity_name is defined
+      - mirum_identity_name is string
+      - mirum_identity_name is regex('[A-Za-z_][A-Za-z0-9_-]*', match_type='fullmatch')
+      - mirum_identity_name | length <= 20
+      - mirum_identity_name | lower not in ['root', 'mirum', 'administrator', 'system', 'localservice', 'networkservice', 'guest']
     fail_msg: >-
-      Set hrc_identity_name to a dedicated local account name: start with a letter
+      Set mirum_identity_name to a dedicated local account name: start with a letter
       or underscore, then use only letters, digits, underscores and hyphens.
-      Maximum length is 20 characters. System names root, hrc, Administrator,
+      Maximum length is 20 characters. System names root, mirum, Administrator,
       SYSTEM, LocalService, NetworkService and Guest are reserved.
 
 - name: Validate identity settings
   ansible.builtin.assert:
     that:
-      - _hrc_identity_os in ['linux', 'darwin', 'windows']
-      - hrc_identity_state in ['present', 'absent']
-      - hrc_identity_remove_home is boolean
-      - hrc_identity_home is string
-      - hrc_identity_groups is sequence and hrc_identity_groups is not string and hrc_identity_groups is not mapping
-      - hrc_identity_groups | select('string') | list | length == hrc_identity_groups | length
-      - _hrc_identity_os != 'windows' or hrc_identity_home == ''
-      - _hrc_identity_os == 'windows' or hrc_identity_home == '' or hrc_identity_home is match('^/')
-      - _hrc_identity_os == 'windows' or _hrc_identity_home not in ['/', '/home', '/Users', '/root', '/var', '/var/lib', '/usr', '/etc']
+      - _mirum_identity_os in ['linux', 'darwin', 'windows']
+      - mirum_identity_state in ['present', 'absent']
+      - mirum_identity_remove_home is boolean
+      - mirum_identity_home is string
+      - mirum_identity_groups is sequence and mirum_identity_groups is not string and mirum_identity_groups is not mapping
+      - mirum_identity_groups | select('string') | list | length == mirum_identity_groups | length
+      - _mirum_identity_os != 'windows' or mirum_identity_home == ''
+      - _mirum_identity_os == 'windows' or mirum_identity_home == '' or mirum_identity_home is match('^/')
+      - _mirum_identity_os == 'windows' or _mirum_identity_home not in ['/', '/home', '/Users', '/root', '/var', '/var/lib', '/usr', '/etc']
     fail_msg: >-
       Use a supported OS, state present or absent, a group list and a boolean remove_home.
       Custom home paths must be absolute Unix paths and cannot name a shared system directory;
@@ -34,4 +34,4 @@
 
 - name: Manage the space identity on this OS
   ansible.builtin.include_tasks:
-    file: "{{ 'windows' if _hrc_identity_os == 'windows' else 'unix' }}.yml"
+    file: "{{ 'windows' if _mirum_identity_os == 'windows' else 'unix' }}.yml"

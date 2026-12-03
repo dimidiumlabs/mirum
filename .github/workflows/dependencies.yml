@@ -103,7 +103,7 @@ jobs:
       # Provision before creating the write-capable App token. No npm lifecycle
       # scripts or network extension installation are allowed by this setup.
       - name: Prepare standalone Renovate
-        run: sh tools/renovate/setup.sh "$RUNNER_TEMP/hrc-renovate"
+        run: sh tools/renovate/setup.sh "$RUNNER_TEMP/mirum-renovate"
         env:
           RENOVATE_CUSTOM_ENV_VARIABLES: ${{ steps.node.outputs.environment }}
 

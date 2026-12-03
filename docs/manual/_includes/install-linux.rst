@@ -4,8 +4,8 @@ systemd/OpenRC service.
 .. code-block:: sh
 
    sudo ./scripts/preinstall.sh
-   sudo install -d -m 0755 -o root -g root /usr/local/bin /usr/local/lib/hrc
-   sudo install -m 0755 -o root -g root hrcd hrcm hrcp-github-queue hrcp-github-worker /usr/local/bin/
-   sudo cp -R runner/. /usr/local/lib/hrc/
-   sudo chown -R root:root /usr/local/lib/hrc
-   sudo chmod -R u=rwX,go=rX /usr/local/lib/hrc
+   sudo install -d -m 0755 -o root -g root /usr/local/bin /usr/local/lib/mirum
+   sudo install -m 0755 -o root -g root mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker /usr/local/bin/
+   sudo cp -R runner/. /usr/local/lib/mirum/
+   sudo chown -R root:root /usr/local/lib/mirum
+   sudo chmod -R u=rwX,go=rX /usr/local/lib/mirum

@@ -113,10 +113,10 @@ jobs:
           target=$(printf '%s' "$target" | tr -d '\r\n')
           [ "$target" = "$TARGET_ARCH-$TARGET_OS" ]
 
-          version=$(awk '$1 == "STABLE_HRC_VERSION" { print $2 }' bazel-out/stable-status.txt)
-          : "${version:?Missing STABLE_HRC_VERSION}"
+          version=$(awk '$1 == "STABLE_MIRUM_VERSION" { print $2 }' bazel-out/stable-status.txt)
+          : "${version:?Missing STABLE_MIRUM_VERSION}"
 
-          archive="hrc-$target-$version.tar.gz"
+          archive="mirum-$target-$version.tar.gz"
 
           mkdir -p dist/release
           cp bazel-bin/cmd/release.tar.gz "dist/release/$archive"
@@ -193,4 +193,4 @@ jobs:
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
 
-          HRC_VERSION: ${{ needs.build.outputs.version }}
+          MIRUM_VERSION: ${{ needs.build.outputs.version }}

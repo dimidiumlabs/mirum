@@ -335,7 +335,7 @@ func TestProcessExitBeforeConnectionFailsPromptly(t *testing.T) {
 func TestStartupFailureCanRecover(t *testing.T) {
 	s := testSpace(t)
 	command := s.command.Path
-	s.command.Path = filepath.Join(t.TempDir(), "missing-hrcm")
+	s.command.Path = filepath.Join(t.TempDir(), "missing-mirum-monitor")
 	if _, err := s.Run(t.Context(), &testJob{kind: "test"}); !errors.Is(err, space.ErrUnavailable) {
 		t.Fatalf("startup failure: %v", err)
 	}

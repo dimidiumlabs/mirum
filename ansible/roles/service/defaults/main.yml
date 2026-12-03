@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-hrc_state: started
-hrc_autostart: true
-hrc_config: {}
-hrc_artifact_source: "{{ _hrc_service_release_source }}"
-hrc_remove_data: false
+mirum_state: started
+mirum_autostart: true
+mirum_config: {}
+mirum_artifact_source: "{{ _mirum_service_release_source }}"
+mirum_remove_data: false

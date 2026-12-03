@@ -15,7 +15,7 @@ check_sources(
 
 # The release consumes the provider as one unit: queue, worker and resources.
 pkg_filegroup(
-    name = "hrcp-github",
+    name = "provider-github",
     srcs = [
         "//cmd/provider-github/queue:queue_files",
         "//cmd/provider-github/worker:runner",

@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 // Pool owns direct children, not OS groups, provider state or restart policy.
@@ -38,7 +38,7 @@ func (p *Pool) Start(ctx context.Context, spec ChildSpec) (*Child, error) {
 func launchChild(ctx context.Context, spec ChildSpec, p *Pool) (child *Child, err error) {
 	timeout := spec.StartupTimeout
 	if timeout <= 0 {
-		timeout = hrcconfig.ProcessStartTimeout
+		timeout = mirumconfig.ProcessStartTimeout
 	}
 	startup, cancel := context.WithTimeout(ctx, timeout)
 	c := &Child{pool: p, startupCancel: cancel, started: make(chan struct{}), done: make(chan struct{})}
@@ -105,7 +105,10 @@ func (p *Pool) Close() error {
 	p.mu.Unlock()
 	results := make(chan error, len(children))
 	for _, c := range children {
-		go func() { exit, cleanup := c.Close(hrcconfig.ProcessExitTimeout); results <- errors.Join(exit, cleanup) }()
+		go func() {
+			exit, cleanup := c.Close(mirumconfig.ProcessExitTimeout)
+			results <- errors.Join(exit, cleanup)
+		}()
 	}
 	var err error
 	for range children {

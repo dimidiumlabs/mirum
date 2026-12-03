@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 type Directories struct {
@@ -15,11 +15,11 @@ type Directories struct {
 }
 
 type Config struct {
-	InstanceID  hrcconfig.ID  `json:"instanceId"`
-	Forges      []ForgeConfig `json:"forges"`
-	Spaces      []SpaceConfig `json:"spaces"`
-	Slots       []SlotConfig  `json:"slots"`
-	Directories Directories   `json:"directories"`
+	InstanceID  mirumconfig.ID `json:"instanceId"`
+	Forges      []ForgeConfig  `json:"forges"`
+	Spaces      []SpaceConfig  `json:"spaces"`
+	Slots       []SlotConfig   `json:"slots"`
+	Directories Directories    `json:"directories"`
 }
 
 func (c *Config) defaults() {
@@ -27,7 +27,7 @@ func (c *Config) defaults() {
 		c.Directories.Runtime = "./runner"
 	}
 	if c.Directories.Logs == "" {
-		c.Directories.Logs = "./hrc/log"
+		c.Directories.Logs = "./mirum/log"
 	}
 }
 
@@ -38,7 +38,7 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("instanceId: %w", err)
 	}
 
-	fids := make(map[hrcconfig.ID]bool, len(c.Forges))
+	fids := make(map[mirumconfig.ID]bool, len(c.Forges))
 	for i := range c.Forges {
 		variant := &c.Forges[i]
 		if err := variant.Validate(); err != nil {
@@ -57,7 +57,7 @@ func (c *Config) Validate() error {
 		fids[f.ID] = true
 	}
 
-	sids := make(map[hrcconfig.ID]bool)
+	sids := make(map[mirumconfig.ID]bool)
 	for i := range c.Spaces {
 		variant := &c.Spaces[i]
 		if err := variant.Validate(); err != nil {
@@ -71,8 +71,8 @@ func (c *Config) Validate() error {
 		sids[s.ID] = true
 	}
 
-	pools := make(map[hrcconfig.ID]bool)
-	occupied := make(map[hrcconfig.ID]hrcconfig.ID)
+	pools := make(map[mirumconfig.ID]bool)
+	occupied := make(map[mirumconfig.ID]mirumconfig.ID)
 	for i := range c.Slots {
 		variant := &c.Slots[i]
 		if err := variant.Validate(); err != nil {
@@ -109,9 +109,9 @@ func loadConfig(pathname, format string) (*Config, error) {
 	var cfg Config
 	var err error
 	if format == "" {
-		err = hrcconfig.Load(pathname, &cfg)
+		err = mirumconfig.Load(pathname, &cfg)
 	} else {
-		err = hrcconfig.LoadFormat(pathname, format, &cfg)
+		err = mirumconfig.LoadFormat(pathname, format, &cfg)
 	}
 	if err != nil {
 		return nil, err
@@ -131,7 +131,7 @@ func (c *Config) validateSpaceUsers() error {
 	return nil
 }
 
-func (c *Config) poolForSpace(id hrcconfig.ID) *SlotConfig {
+func (c *Config) poolForSpace(id mirumconfig.ID) *SlotConfig {
 	for i := range c.Slots {
 		if c.Slots[i].Base().Space == id {
 			return &c.Slots[i]

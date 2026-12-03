@@ -14,7 +14,7 @@ import (
 // TerminateProcess can return access denied after the OS has terminated the
 // child but before exec.Cmd.Wait has published that outcome to the reaper.
 func TestChildKillAfterTerminationBeforeReap(t *testing.T) {
-	cmd := exec.Command(os.Args[0], "hrc-control-child", "exit")
+	cmd := exec.Command(os.Args[0], "mirum-control-child", "exit")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

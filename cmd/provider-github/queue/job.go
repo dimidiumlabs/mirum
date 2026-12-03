@@ -15,7 +15,7 @@ import (
 
 	jobdata "dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/job"
 	"dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/listener"
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 
 	"github.com/actions/scaleset"
@@ -54,7 +54,7 @@ func (q *Queue) acquire(ctx context.Context, client *scaleset.Client, scaleSetID
 	}
 	go j.watch()
 	if err != nil {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), hrcconfig.JobCleanupTimeout)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.JobCleanupTimeout)
 		defer cancel()
 		if raw != nil {
 			err = errors.Join(err, j.Finish(cleanup, provider.Failed, nil))

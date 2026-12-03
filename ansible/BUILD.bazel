@@ -28,12 +28,12 @@ py_test(
     args = [
         "$(rootpath :galaxy.yml.tpl)",
         "$(rootpath @ansible_windows_test//file)",
-        "$(rootpath //cmd/daemon:hrcd)",
+        "$(rootpath //cmd/daemon:daemon)",
     ],
     data = [
         ":galaxy.yml.tpl",
         ":sources",
-        "//cmd/daemon:hrcd",
+        "//cmd/daemon",
         "@ansible_windows_test//file",
     ],
     deps = [

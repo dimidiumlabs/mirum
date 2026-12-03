@@ -76,13 +76,13 @@ func TestWindowsUserStdioDrain(t *testing.T) {
 }
 
 // Privileged tests are opt-in. The caller must have SeTcbPrivilege and
-// SeImpersonatePrivilege; HRC_TEST_WINDOWS_USER must name a regular test account
+// SeImpersonatePrivilege; MIRUM_TEST_WINDOWS_USER must name a regular test account
 // with SeBatchLogonRight. Its profile and the test binary must be accessible.
 func windowsTestUser(t *testing.T) *User {
 	t.Helper()
-	name := os.Getenv("HRC_TEST_WINDOWS_USER")
+	name := os.Getenv("MIRUM_TEST_WINDOWS_USER")
 	if name == "" {
-		t.Skip("requires HRC_TEST_WINDOWS_USER and privileged Windows launcher")
+		t.Skip("requires MIRUM_TEST_WINDOWS_USER and privileged Windows launcher")
 	}
 	user, err := LookupUser(name)
 	if err != nil {
@@ -100,7 +100,7 @@ func windowsUserCommand(t *testing.T, mode string) Command {
 	}
 	return Command{Path: self, User: user, Dir: user.HomeDir, Transport: NamedPipeTransport,
 		Args: []string{"-test.run=^TestWindowsUserChild$", "-runtime-user-child=" + mode,
-			"-runtime-user-secret=" + os.Getenv("HRC_TEST_WINDOWS_SECRET")}, Input: true}
+			"-runtime-user-secret=" + os.Getenv("MIRUM_TEST_WINDOWS_SECRET")}, Input: true}
 }
 
 func launchWindowsUser(t *testing.T, command Command) *Child {
@@ -134,7 +134,7 @@ func windowsStationName() (string, error) {
 
 func TestWindowsUserLaunch(t *testing.T) {
 	command := windowsUserCommand(t, "report")
-	t.Setenv("HRC_RUNTIME_PARENT_SECRET", "must-not-inherit")
+	t.Setenv("MIRUM_RUNTIME_PARENT_SECRET", "must-not-inherit")
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	child := launchWindowsUser(t, command)
@@ -172,7 +172,7 @@ func TestWindowsUserLaunch(t *testing.T) {
 	if report.Station == "" || report.Station == station {
 		t.Fatalf("child shares daemon window station %q", station)
 	}
-	if os.Getenv("HRC_TEST_WINDOWS_SECRET") != "" && !report.SecretDenied {
+	if os.Getenv("MIRUM_TEST_WINDOWS_SECRET") != "" && !report.SecretDenied {
 		t.Fatal("child read protected daemon file")
 	}
 	if !strings.Contains(stdout.String(), "user stdout:stdin") || !strings.Contains(stderr.String(), "user stderr") {
@@ -241,7 +241,7 @@ func TestWindowsUserStartupRollback(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	badDir := command
-	badDir.Dir = filepath.Join(command.User.HomeDir, "hrc-nonexistent-dir", "missing")
+	badDir.Dir = filepath.Join(command.User.HomeDir, "mirum-nonexistent-dir", "missing")
 	badArgs := command
 	badArgs.Args = []string{"invalid\x00argument"}
 	changedUser := *command.User
@@ -336,7 +336,7 @@ func TestWindowsUserChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := windowsUserReport{SID: token.User.Sid.String(), Home: os.Getenv("USERPROFILE"), AppData: os.Getenv("APPDATA"), Temp: os.Getenv("TEMP"), ParentSecret: os.Getenv("HRC_RUNTIME_PARENT_SECRET")}
+	report := windowsUserReport{SID: token.User.Sid.String(), Home: os.Getenv("USERPROFILE"), AppData: os.Getenv("APPDATA"), Temp: os.Getenv("TEMP"), ParentSecret: os.Getenv("MIRUM_RUNTIME_PARENT_SECRET")}
 	// Profile TEMP may use an 8.3 name. Resolve it under the child identity;
 	// the service deliberately has no access to the user's profile directories.
 	for _, path := range []*string{&report.Home, &report.AppData, &report.Temp} {
@@ -367,7 +367,7 @@ func TestWindowsUserChild(t *testing.T) {
 		_, err := os.ReadFile(*windowsUserSecret)
 		report.SecretDenied = errors.Is(err, os.ErrPermission)
 	}
-	f, err := os.CreateTemp(report.Home, "hrc-runtime-user-test-*")
+	f, err := os.CreateTemp(report.Home, "mirum-runtime-user-test-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestWindowsUserChild(t *testing.T) {
 	}
 	report.Owner = owner.String()
 	// Verify that HKCU maps to this SID's real hive, not the service's hive.
-	keyPath := fmt.Sprintf(`Software\hrc-runtime-test-%d`, os.Getpid())
+	keyPath := fmt.Sprintf(`Software\mirum-runtime-test-%d`, os.Getpid())
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath, registry.ALL_ACCESS)
 	if err != nil {
 		t.Fatal(err)

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const processChildArg = "hrc-process-child"
+const processChildArg = "mirum-process-child"
 
 func processTestChild() {
 
@@ -33,7 +33,7 @@ func processTestChild() {
 // its tree, and can report back on the second.
 func testChild(mode string, names []string) int {
 	if mode == "environment" {
-		fmt.Fprintf(os.Stdout, "%s|%s", os.Getenv("HRC_PROCESS_INHERITED"), os.Getenv("HRC_PROCESS_EXPLICIT"))
+		fmt.Fprintf(os.Stdout, "%s|%s", os.Getenv("MIRUM_PROCESS_INHERITED"), os.Getenv("MIRUM_PROCESS_EXPLICIT"))
 		return 0
 	}
 	files := [2]*os.File{os.Stdin, os.Stdout}
@@ -130,8 +130,8 @@ func startGroupChild(t *testing.T, g *Group, mode string, env ...string) (*Child
 }
 
 const (
-	descendantArg = "hrc-process-descendant"
-	socketEnv     = "HRC_PROCESS_TEST_SOCKET"
+	descendantArg = "mirum-process-descendant"
+	socketEnv     = "MIRUM_PROCESS_TEST_SOCKET"
 )
 
 // runDescendant runs the descendant and exits if this process is one. It
@@ -177,7 +177,7 @@ type descendantListener struct {
 func listenDescendant(t *testing.T) *descendantListener {
 	t.Helper()
 	// Keep the socket path below the AF_UNIX limit even with long test names.
-	dir, err := os.MkdirTemp("", "hrc-child-")
+	dir, err := os.MkdirTemp("", "mirum-child-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,8 +249,8 @@ func TestProcessEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HRC_PROCESS_INHERITED", "parent")
-	t.Setenv("HRC_PROCESS_EXPLICIT", "parent")
+	t.Setenv("MIRUM_PROCESS_INHERITED", "parent")
+	t.Setenv("MIRUM_PROCESS_EXPLICIT", "parent")
 	for _, tt := range []struct {
 		name string
 		env  []string
@@ -258,7 +258,7 @@ func TestProcessEnvironment(t *testing.T) {
 	}{
 		{"inherit", nil, "parent|parent"},
 		{"empty", []string{}, "|"},
-		{"explicit", []string{"HRC_PROCESS_EXPLICIT=child"}, "|child"},
+		{"explicit", []string{"MIRUM_PROCESS_EXPLICIT=child"}, "|child"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var output bytes.Buffer

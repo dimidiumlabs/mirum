@@ -45,7 +45,7 @@ func TestLogRotation(t *testing.T) {
 func TestRedirectLogs(t *testing.T) {
 	dir := t.TempDir()
 	stdout, stderr := os.Stdout, os.Stderr
-	closeLogs, err := redirectLogs(t.Context(), "hrc", dir)
+	closeLogs, err := redirectLogs(t.Context(), "mirum", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestRedirectLogs(t *testing.T) {
 	if os.Stdout != stdout || os.Stderr != stderr {
 		t.Fatal("standard streams were not restored")
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "hrc.log"))
+	data, err := os.ReadFile(filepath.Join(dir, "mirum.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,11 +106,11 @@ func TestLogRecordIsNotSplit(t *testing.T) {
 
 func TestRedirectLogsFailure(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "hrc.log"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "mirum.log"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	stdout, stderr := os.Stdout, os.Stderr
-	if _, err := redirectLogs(t.Context(), "hrc", dir); err == nil {
+	if _, err := redirectLogs(t.Context(), "mirum", dir); err == nil {
 		t.Fatal("expected open failure")
 	}
 	if os.Stdout != stdout || os.Stderr != stderr {

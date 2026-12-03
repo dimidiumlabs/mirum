@@ -31,7 +31,7 @@ func TestConfigValidate(t *testing.T) {
 	checkError(t, cfg.Validate(), "instanceId: id is required")
 	cfg.InstanceID = "host"
 	checkError(t, cfg.Validate(), "")
-	if cfg.Directories != (Directories{Runtime: "./runner", Logs: "./hrc/log"}) {
+	if cfg.Directories != (Directories{Runtime: "./runner", Logs: "./mirum/log"}) {
 		t.Fatal("invalid defaults")
 	}
 	cfg.Directories.Runtime = "/runtime"

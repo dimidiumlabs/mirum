@@ -250,9 +250,9 @@ func TestWorkerEnvironmentInheritance(t *testing.T) {
 	}
 	t.Chdir(t.TempDir())
 	t.Setenv("RUNNER_TRACKING_GROUP", "tracking-from-parent")
-	t.Setenv("HRC_TEST_DOTENV", "inherited")
+	t.Setenv("MIRUM_TEST_DOTENV", "inherited")
 	resources := t.TempDir()
-	dotenv := "RUNNER_TRACKING_GROUP=forged\nHRC_TEST_DOTENV=dotenv\nHRC_TEST_FILE_ONLY=ignored\n"
+	dotenv := "RUNNER_TRACKING_GROUP=forged\nMIRUM_TEST_DOTENV=dotenv\nMIRUM_TEST_FILE_ONLY=ignored\n"
 	for _, dir := range []string{resources, "."} {
 		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(dotenv), 0600); err != nil {
 			t.Fatal(err)
@@ -265,7 +265,7 @@ func TestWorkerEnvironmentInheritance(t *testing.T) {
 	logs := t.TempDir()
 	child, err := provider.LaunchWorker(ctx, runtime.Command{
 		Path: path, Args: []string{"--worker-env"},
-		Env: append(os.Environ(), "HRC_SPACE_DIR_LOG="+logs),
+		Env: append(os.Environ(), "MIRUM_SPACE_DIR_LOG="+logs),
 	}, &runtime.Pool{})
 	if err != nil {
 		t.Fatal(err)
@@ -278,7 +278,7 @@ func TestWorkerEnvironmentInheritance(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	config, _ := json.Marshal(map[string]any{"Dir": resources, "Env": []string{"HRC_TEST_USER=explicit"}})
+	config, _ := json.Marshal(map[string]any{"Dir": resources, "Env": []string{"MIRUM_TEST_USER=explicit"}})
 	if err := child.Send(&provider.TaskCommand{Command: &provider.TaskCommand_Start{Start: &provider.TaskStart{
 		Config: config, Payload: []byte(`{"ID":"env-test","Settings":{"agentId":7},"Job":{"resources":{}}}`),
 	}}}); err != nil {
@@ -360,7 +360,7 @@ func TestRealWorkerUsesRuntimeConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The deliberately incomplete job fails inside upstream Worker, after the
-	// real HostContext and HrcWorkerHost channel have been initialized. No GitHub
+	// real HostContext and MirumWorkerHost channel have been initialized. No GitHub
 	// credentials or network service is needed for this transport integration.
 	event, err := stream.Recv()
 	if err != nil {

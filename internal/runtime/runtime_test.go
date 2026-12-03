@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const childArg = "hrc-runtime-child"
+const childArg = "mirum-runtime-child"
 
 func TestMain(m *testing.M) {
 	processTestChild()
@@ -95,8 +95,8 @@ func TestLookupProcessEnv(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	const key = "HRC_RUNTIME_ENV_TEST"
-	const argOnly = "HRC_RUNTIME_ARG_ONLY"
+	const key = "MIRUM_RUNTIME_ENV_TEST"
+	const argOnly = "MIRUM_RUNTIME_ARG_ONLY"
 	cmd := exec.CommandContext(ctx, self, childArg, key+"=wrong argument", "", argOnly+"=not an environment variable")
 	value := "with spaces, = signs, Привет 🌍\nand a newline"
 	large := strings.Repeat("x", 20000)

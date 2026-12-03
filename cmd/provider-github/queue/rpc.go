@@ -10,7 +10,7 @@ import (
 	"net"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 )
 
@@ -20,7 +20,7 @@ func ServeQueue(ctx context.Context, conn net.Conn) error {
 		if err := json.Unmarshal(start.Config, &config, json.RejectUnknownMembers(true)); err != nil {
 			return nil, errors.Join(provider.ErrInvalidConfig, err)
 		}
-		config.ID = hrcconfig.ID(start.Name)
+		config.ID = mirumconfig.ID(start.Name)
 		queue, err := config.NewQueue(start.Instance, start.Version)
 		if err != nil {
 			return nil, errors.Join(provider.ErrInvalidConfig, err)
@@ -37,14 +37,14 @@ func (q retryQueue) Serve(ctx context.Context, demand provider.Demand) <-chan pr
 	jobs := make(chan provider.Handle)
 	go func() {
 		defer close(jobs)
-		delay := hrcconfig.QueueRetryMin
+		delay := mirumconfig.QueueRetryMin
 		for ctx.Err() == nil {
 			for handle := range q.Queue.Serve(ctx, demand) {
 				select {
 				case jobs <- handle:
-					delay = hrcconfig.QueueRetryMin
+					delay = mirumconfig.QueueRetryMin
 				case <-ctx.Done():
-					cleanup, cancel := context.WithTimeout(context.Background(), hrcconfig.JobCleanupTimeout)
+					cleanup, cancel := context.WithTimeout(context.Background(), mirumconfig.JobCleanupTimeout)
 					handle.Finish(cleanup, provider.Canceled, nil)
 					handle.Close(cleanup)
 					cancel()
@@ -57,7 +57,7 @@ func (q retryQueue) Serve(ctx context.Context, demand provider.Demand) <-chan pr
 				return
 			case <-timer.C:
 			}
-			delay = min(delay*2, hrcconfig.QueueRetryMax)
+			delay = min(delay*2, mirumconfig.QueueRetryMax)
 		}
 	}()
 	return jobs

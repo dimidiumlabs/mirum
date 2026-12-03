@@ -9,7 +9,7 @@ import (
 	"net"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -47,7 +47,7 @@ func newRPC(conn runtime.Connection) *rpc {
 	r := &rpc{
 		conn: conn, done: make(chan struct{}),
 		initialized: make(chan struct{}), ready: make(chan struct{}),
-		server: grpc.NewServer(grpc.MaxRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.WaitForHandlers(true)),
+		server: grpc.NewServer(grpc.MaxRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.WaitForHandlers(true)),
 	}
 	space.RegisterMonitorServer(r.server, r)
 	go func() {
@@ -60,7 +60,7 @@ func newRPC(conn runtime.Connection) *rpc {
 // Handshake waits for Init before any Monitor or storage is created.
 // Init acknowledges the configuration; environment preparation follows it.
 func (r *rpc) Handshake(ctx context.Context) error {
-	startup, cancel := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+	startup, cancel := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer cancel()
 	select {
 	case <-r.initialized:

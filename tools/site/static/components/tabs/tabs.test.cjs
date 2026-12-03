@@ -144,7 +144,7 @@ function fixture(options = {}) {
   assert.equal(page.selected(), 3);
   assert.equal(page.selected(1), 3);
   assert.equal(page.selected(2), 0);
-  assert.equal(page.storage.get("hrc:tabs:host-platform"), "Linux / OpenRC");
+  assert.equal(page.storage.get("mirum:tabs:host-platform"), "Linux / OpenRC");
   assert.ok(page.key(page.buttons()[3], "ArrowRight"));
   assert.equal(page.selected(), 0);
   assert.equal(page.active(), page.buttons()[0]);
@@ -168,7 +168,7 @@ function fixture(options = {}) {
   assert.equal(page.errors.length, 0);
 }
 {
-  const storage = new Map([["hrc:tabs:host-platform", "macOS"]]);
+  const storage = new Map([["mirum:tabs:host-platform", "macOS"]]);
   const page = fixture({ hash: "#b-2-content", storage });
   page.run();
   assert.equal(page.selected(), 2);

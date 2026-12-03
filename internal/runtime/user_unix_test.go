@@ -65,7 +65,7 @@ func TestSpaceHome(t *testing.T) {
 func TestSpaceRejectsReservedIdentity(t *testing.T) {
 	for _, u := range []*User{
 		{Name: "root-alias", uid: 0},
-		{Name: "hrc", uid: 123},
+		{Name: "mirum", uid: 123},
 	} {
 		if err := u.ValidateSpace(); err == nil {
 			t.Fatalf("accepted reserved identity %q", u.Name)
@@ -81,7 +81,7 @@ func TestUserLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.MkdirTemp("/tmp", "hrc-user-test-")
+	root, err := os.MkdirTemp("/tmp", "mirum-user-test-")
 	if err != nil {
 		t.Fatal(err)
 	}

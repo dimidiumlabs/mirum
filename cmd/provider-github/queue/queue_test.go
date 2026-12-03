@@ -657,7 +657,7 @@ func TestHandleLifecycleWithoutExecution(t *testing.T) {
 	}
 }
 
-// One reservation is enough for the protocol fixture. Scheduling is tested in hrcd.
+// One reservation is enough for the protocol fixture. Scheduling is tested in mirum-daemon.
 type queueDemand struct {
 	mu       sync.Mutex
 	reserved bool

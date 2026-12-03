@@ -13,7 +13,7 @@ import (
 	"dimidiumlabs.io/mirum/internal/config"
 )
 
-// EnvSpace owns the space layout and storage lifetimes. Its root is hrcm's cwd.
+// EnvSpace owns the space layout and storage lifetimes. Its root is mirum-monitor's cwd.
 type EnvSpace struct {
 	root, spaceType, slotType string
 }
@@ -69,12 +69,12 @@ func (f *EnvSpace) Prepare() error {
 
 func (f *EnvSpace) Environ() map[string]string {
 	return map[string]string{
-		"HRC_VERSION":    config.Version,
-		"HRC_SPACE_TYPE": f.spaceType,
+		"MIRUM_VERSION":    config.Version,
+		"MIRUM_SPACE_TYPE": f.spaceType,
 
-		"HRC_SPACE_DIR_LOG":   f.DirLogSpace(),
-		"HRC_SPACE_DIR_TMP":   f.DirTemp(),
-		"HRC_SPACE_DIR_CACHE": f.DirCache(),
+		"MIRUM_SPACE_DIR_LOG":   f.DirLogSpace(),
+		"MIRUM_SPACE_DIR_TMP":   f.DirTemp(),
+		"MIRUM_SPACE_DIR_CACHE": f.DirCache(),
 	}
 }
 

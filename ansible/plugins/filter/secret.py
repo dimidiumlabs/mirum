@@ -10,9 +10,9 @@ from ansible.errors import AnsibleFilterError
 
 def secret_plan(config, results):
     if not isinstance(config, Mapping):
-        raise AnsibleFilterError("hrc_config must be a mapping")
+        raise AnsibleFilterError("mirum_config must be a mapping")
     if not isinstance(results, Mapping):
-        raise AnsibleFilterError("hrc_secret_results must be a mapping")
+        raise AnsibleFilterError("mirum_secret_results must be a mapping")
     changed = False
 
     def resolve(node):
@@ -26,7 +26,7 @@ def secret_plan(config, results):
                 name = node["secret"]
                 if name not in results:
                     raise AnsibleFilterError(
-                        f"Secret {name!r} has no result; call dimidiumlabs.hrc.secret first"
+                        f"Secret {name!r} has no result; call dimidiumlabs.mirum.secret first"
                     )
                 result = results[name]
                 if not isinstance(result, Mapping) or result.get("state") != "present":

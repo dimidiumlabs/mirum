@@ -1,33 +1,33 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-- name: Restart hrc systemd service
+- name: Restart mirum systemd service
   ansible.builtin.systemd_service:
-    name: hrc
+    name: mirum
     state: restarted
     daemon_reload: true
-  listen: hrc service restart
-  when: _hrc_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and _hrc_service_run and hrc_state != 'absent'
+  listen: mirum service restart
+  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and _mirum_service_run and mirum_state != 'absent'
 
-- name: Restart hrc OpenRC service
+- name: Restart mirum OpenRC service
   ansible.builtin.service:
-    name: hrc
+    name: mirum
     state: restarted
     use: openrc
-  listen: hrc service restart
-  when: _hrc_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'openrc' and _hrc_service_run and hrc_state != 'absent'
+  listen: mirum service restart
+  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'openrc' and _mirum_service_run and mirum_state != 'absent'
 
-- name: Restart hrc launch daemon
-  ansible.builtin.command: launchctl kickstart -k system/io.dimidiumlabs.hrc
-  register: _hrc_service_restart
-  changed_when: _hrc_service_restart.rc == 0
-  failed_when: _hrc_service_restart.rc not in [0, 113]
-  listen: hrc service restart
-  when: _hrc_service_os == 'darwin' and _hrc_service_run and hrc_state != 'absent'
+- name: Restart mirum launch daemon
+  ansible.builtin.command: launchctl kickstart -k system/io.dimidiumlabs.mirum
+  register: _mirum_service_restart
+  changed_when: _mirum_service_restart.rc == 0
+  failed_when: _mirum_service_restart.rc not in [0, 113]
+  listen: mirum service restart
+  when: _mirum_service_os == 'darwin' and _mirum_service_run and mirum_state != 'absent'
 
-- name: Restart hrc Windows service
+- name: Restart mirum Windows service
   ansible.windows.win_service:
-    name: hrc
+    name: mirum
     state: restarted
-  listen: hrc service restart
-  when: _hrc_service_os == 'windows' and _hrc_service_run and hrc_state != 'absent'
+  listen: mirum service restart
+  when: _mirum_service_os == 'windows' and _mirum_service_run and mirum_state != 'absent'

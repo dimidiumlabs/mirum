@@ -7,7 +7,7 @@ import json
 
 
 GENERIC_ERROR = (
-    "HRC configuration validation or installation failed. "
+    "Mirum configuration validation or installation failed. "
     "Detailed output is hidden because it may contain secrets."
 )
 

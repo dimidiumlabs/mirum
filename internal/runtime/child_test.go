@@ -17,7 +17,7 @@ import (
 )
 
 func childTestMain() {
-	if len(os.Args) == 4 && os.Args[1] == "hrc-stdio-child" {
+	if len(os.Args) == 4 && os.Args[1] == "mirum-stdio-child" {
 		conn, err := InternalConnection(context.Background(), os.Args[2:])
 		if err != nil {
 			os.Exit(20)
@@ -32,7 +32,7 @@ func childTestMain() {
 		conn.Close()
 		os.Exit(0)
 	}
-	if len(os.Args) == 4 && os.Args[1] == "hrc-anonymous-child" {
+	if len(os.Args) == 4 && os.Args[1] == "mirum-anonymous-child" {
 		conn, err := InheritedConnection(os.Args[2:])
 		if err != nil {
 			os.Exit(20)
@@ -41,7 +41,7 @@ func childTestMain() {
 		conn.Close()
 		os.Exit(0)
 	}
-	if (len(os.Args) != 3 && len(os.Args) != 5) || os.Args[1] != "hrc-control-child" {
+	if (len(os.Args) != 3 && len(os.Args) != 5) || os.Args[1] != "mirum-control-child" {
 		return
 	}
 	switch os.Args[2] {
@@ -73,7 +73,7 @@ func childSpec(t *testing.T, mode string) ChildSpec {
 		t.Fatal(err)
 	}
 	return ChildSpec{
-		Command: Command{Path: self, Args: []string{"hrc-control-child", mode}, Dir: t.TempDir(), Stderr: os.Stderr},
+		Command: Command{Path: self, Args: []string{"mirum-control-child", mode}, Dir: t.TempDir(), Stderr: os.Stderr},
 	}
 }
 func startControlChild(t *testing.T, pool *Pool, spec ChildSpec) *Child {
@@ -99,7 +99,7 @@ func TestChildConcurrentWaitAndClose(t *testing.T) {
 	var children []*Child
 	for _, group := range groups {
 		c, err := pool.Start(t.Context(), ChildSpec{Command: Command{
-			Group: group, Path: os.Args[0], Args: []string{"hrc-control-child", "exit"},
+			Group: group, Path: os.Args[0], Args: []string{"mirum-control-child", "exit"},
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -137,7 +137,7 @@ func TestChildConcurrentWaitAndClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, group := range groups[1:] {
-		c, err := group.Start(t.Context(), Command{Path: os.Args[0], Args: []string{"hrc-control-child", "exit"}})
+		c, err := group.Start(t.Context(), Command{Path: os.Args[0], Args: []string{"mirum-control-child", "exit"}})
 		if err != nil {
 			t.Fatalf("child cleanup closed its group: %v", err)
 		}
@@ -292,7 +292,7 @@ func TestChildGroupAndStartupContextIndependent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pool cleanup must not prevent the slot's Group from accepting a new child.
-	p, err := group.Start(t.Context(), Command{Path: os.Args[0], Args: []string{"hrc-control-child", "exit"}})
+	p, err := group.Start(t.Context(), Command{Path: os.Args[0], Args: []string{"mirum-control-child", "exit"}})
 	if err != nil {
 		t.Fatalf("pool closed its children's group: %v", err)
 	}

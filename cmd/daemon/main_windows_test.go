@@ -33,9 +33,9 @@ func TestWindowsQueueKeepsServiceIdentity(t *testing.T) {
 }
 
 // The opt-in fixture supplies an existing dedicated account, launch privileges
-// and a real sibling hrcm.exe. Its home must not contain production data.
+// and a real sibling mirum-monitor.exe. Its home must not contain production data.
 func TestWindowsSpaceUser(t *testing.T) {
-	name := os.Getenv("HRC_TEST_WINDOWS_USER")
+	name := os.Getenv("MIRUM_TEST_WINDOWS_USER")
 	if name == "" {
 		t.Skip("requires isolated privileged Windows space fixture")
 	}
@@ -84,7 +84,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	root := user.HomeDir
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	payload, err := json.Marshal(os.Getenv("HRC_TEST_WINDOWS_SECRET"))
+	payload, err := json.Marshal(os.Getenv("MIRUM_TEST_WINDOWS_SECRET"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if err != nil || strings.HasPrefix(rel, "..") || filepath.Base(report.Cwd) != "work" {
 		t.Fatalf("worker cwd=%q", report.Cwd)
 	}
-	if os.Getenv("HRC_TEST_WINDOWS_SECRET") != "" && !report.SecretDenied {
+	if os.Getenv("MIRUM_TEST_WINDOWS_SECRET") != "" && !report.SecretDenied {
 		t.Fatal("worker read daemon-only secret")
 	}
 	if s.Status() != space.Ready {

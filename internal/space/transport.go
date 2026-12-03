@@ -8,7 +8,7 @@ import (
 	"net"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -30,6 +30,6 @@ func dial(conn net.Conn) (*grpc.ClientConn, error) {
 			}
 			return accepted, nil
 		}),
-		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(hrcconfig.GRPCMaxMessageSize)),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(mirumconfig.GRPCMaxMessageSize)),
 	)
 }

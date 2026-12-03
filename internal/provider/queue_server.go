@@ -10,7 +10,7 @@ import (
 
 	"net"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -42,7 +42,7 @@ func (s *QueueClient) Connect(ctx context.Context, socket net.Conn) error {
 				return nil, net.ErrClosed
 			}
 			return accepted, nil
-		}), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(hrcconfig.GRPCMaxMessageSize)))
+		}), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxCallSendMsgSize(mirumconfig.GRPCMaxMessageSize)))
 	if err != nil {
 		socket.Close()
 		return err
@@ -262,7 +262,7 @@ func (s *QueueClient) Session(stream QueueChannel) error {
 	return err
 }
 func cleanupHandle(h Handle) {
-	ctx, cancel := context.WithTimeout(context.Background(), hrcconfig.JobCleanupTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), mirumconfig.JobCleanupTimeout)
 	defer cancel()
 	h.Finish(ctx, Canceled, nil)
 	h.Close(ctx)

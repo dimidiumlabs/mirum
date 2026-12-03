@@ -6,7 +6,7 @@ diff --git a/src/Runner.Worker/Runner.Worker.csproj b/src/Runner.Worker/Runner.W
 --- a/src/Runner.Worker/Runner.Worker.csproj
 +++ b/src/Runner.Worker/Runner.Worker.csproj
 @@ -3,3 +3,5 @@
-+  <Import Project="Hrc/Worker.props" />
++  <Import Project="Mirum/Worker.props" />
 +
    <PropertyGroup>
      <TargetFramework>net8.0</TargetFramework>
@@ -18,9 +18,9 @@ diff --git a/src/Runner.Worker/Program.cs b/src/Runner.Worker/Program.cs
      {
          public static int Main(string[] args)
          {
-+            if (HrcWorkerHost.Handles(args))
++            if (MirumWorkerHost.Handles(args))
 +            {
-+                return HrcWorkerHost.RunAsync(args).GetAwaiter().GetResult();
++                return MirumWorkerHost.RunAsync(args).GetAwaiter().GetResult();
 +            }
 +
              using (HostContext context = new("Worker"))
@@ -32,7 +32,7 @@ diff --git a/src/Runner.Worker/Worker.cs b/src/Runner.Worker/Worker.cs
 @@ -48,5 +48,5 @@
                  await using (var secretNotifier = HostContext.GetService<IVSockSecretNotifier>())
 -                using (var channel = HostContext.CreateService<IProcessChannel>())
-+                using (var channel = HrcWorkerHost.CreateChannel(HostContext))
++                using (var channel = MirumWorkerHost.CreateChannel(HostContext))
                  using (var jobRequestCancellationToken = CancellationTokenSource.CreateLinkedTokenSource(HostContext.RunnerShutdownToken))
                  using (var channelTokenSource = new CancellationTokenSource())
                  {

@@ -9,24 +9,24 @@ check_sources()
 
 service(
     name = "release",
-    service = "hrc",
-    description = "Hosted Runner Controller",
+    service = "mirum",
+    description = "Mirum",
     deps = [
         "//:docs_sources",
         "//:licenses",
-        "//cmd/monitor:hrcm",
-        "//cmd/provider-github:hrcp-github",
+        "//cmd/monitor",
+        "//cmd/provider-github",
     ],
     os = OS,
     arch = ARCH,
-    bin = "//cmd/daemon:hrcd",
-    executable = "hrcd",
+    bin = "//cmd/daemon:daemon",
+    executable = "mirum-daemon",
     privileged = True,
     args = [
         "-config",
         "{config}",
     ],
-    config = "//cmd/daemon:pkg/hrc.json",
+    config = "//cmd/daemon:pkg/mirum.json",
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

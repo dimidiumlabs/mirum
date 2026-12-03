@@ -17,7 +17,7 @@ import (
 )
 
 func TestConsoleShutdown(t *testing.T) {
-	if os.Getenv("HRC_SERVICE_SIGNAL_TEST") == "1" {
+	if os.Getenv("MIRUM_SERVICE_SIGNAL_TEST") == "1" {
 		err := Run(t.Context(), "test", "", func(ctx context.Context) error {
 			fmt.Println("ready")
 			<-ctx.Done()
@@ -32,7 +32,7 @@ func TestConsoleShutdown(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestConsoleShutdown$")
-	cmd.Env = append(os.Environ(), "HRC_SERVICE_SIGNAL_TEST=1")
+	cmd.Env = append(os.Environ(), "MIRUM_SERVICE_SIGNAL_TEST=1")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

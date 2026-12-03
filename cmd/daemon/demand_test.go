@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"errors"
 	"math"
 	"os"
@@ -77,12 +77,12 @@ func TestDemandCancellationAndClose(t *testing.T) {
 }
 
 func TestSpaceBudgets(t *testing.T) {
-	specs := []hrcconfig.Space{
-		{ID: "a", Resources: hrcconfig.Resources{CPU: 4, Memory: 8 << 30}},
-		{ID: "b", Resources: hrcconfig.Resources{CPU: 2, Memory: 4 << 30}},
+	specs := []mirumconfig.Space{
+		{ID: "a", Resources: mirumconfig.Resources{CPU: 4, Memory: 8 << 30}},
+		{ID: "b", Resources: mirumconfig.Resources{CPU: 2, Memory: 4 << 30}},
 	}
-	pools := []hrcconfig.Slot{{ID: "a-pool", Space: "a", Quota: hrcconfig.Resources{CPU: 2, Memory: 2 << 30}}, {ID: "b-pool", Space: "b", Quota: hrcconfig.Resources{CPU: 1, Memory: 4 << 30}}}
-	host := hrcconfig.Resources{CPU: 8, Memory: 16 << 30}
+	pools := []mirumconfig.Slot{{ID: "a-pool", Space: "a", Quota: mirumconfig.Resources{CPU: 2, Memory: 2 << 30}}, {ID: "b-pool", Space: "b", Quota: mirumconfig.Resources{CPU: 1, Memory: 4 << 30}}}
+	host := mirumconfig.Resources{CPU: 8, Memory: 16 << 30}
 	limits, err := spaceLimits(specs, pools, host)
 	if err != nil || len(limits) != 2 || limits[0] != 2 || limits[1] != 1 {
 		t.Fatalf("per-space limits: %v, %v", limits, err)
@@ -94,7 +94,7 @@ func TestSpaceBudgets(t *testing.T) {
 }
 
 func TestHostSchedulerWithoutQuota(t *testing.T) {
-	limits, err := spaceLimits([]hrcconfig.Space{{ID: "host"}}, []hrcconfig.Slot{{ID: "pool", Space: "host"}}, hrcconfig.Resources{CPU: 8, Memory: 16 << 30})
+	limits, err := spaceLimits([]mirumconfig.Space{{ID: "host"}}, []mirumconfig.Slot{{ID: "pool", Space: "host"}}, mirumconfig.Resources{CPU: 8, Memory: 16 << 30})
 	if err != nil || len(limits) != 1 || limits[0] != math.MaxInt32 {
 		t.Fatalf("limits=%v err=%v", limits, err)
 	}

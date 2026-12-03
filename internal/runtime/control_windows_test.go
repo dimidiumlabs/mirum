@@ -21,7 +21,7 @@ func TestNamedPipePreservesStdio(t *testing.T) {
 	var pool Pool
 	child, err := pool.Start(t.Context(), ChildSpec{Command: Command{
 		Transport: NamedPipeTransport,
-		Path:      os.Args[0], Args: []string{"hrc-stdio-child"},
+		Path:      os.Args[0], Args: []string{"mirum-stdio-child"},
 		Input: true, Stdout: &stdout, Stderr: &stderr,
 	}})
 	if err != nil {

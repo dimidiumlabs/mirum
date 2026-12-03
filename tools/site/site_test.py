@@ -89,9 +89,9 @@ class PageParser(HTMLParser):
 class SiteTest(unittest.TestCase):
     def test_site_archive(self):
         directory = Path(runfiles.Create().Rlocation("_main/docs"))
-        archives = list(directory.glob("hrc-docs-*.tar.gz"))
+        archives = list(directory.glob("mirum-docs-*.tar.gz"))
         self.assertEqual(len(archives), 1)
-        version = archives[0].name.removeprefix("hrc-docs-").removesuffix(".tar.gz")
+        version = archives[0].name.removeprefix("mirum-docs-").removesuffix(".tar.gz")
         with tarfile.open(archives[0]) as site:
             files = {
                 posixpath.normpath(member.name): member
@@ -208,7 +208,7 @@ class SiteTest(unittest.TestCase):
             manifest = json.loads(
                 site.extractfile(files["manifest.webmanifest"]).read()
             )
-            self.assertEqual(manifest["name"], "Hosted Runner Controller")
+            self.assertEqual(manifest["name"], "Mirum")
             self.assertEqual(
                 manifest["icons"],
                 [
@@ -243,9 +243,7 @@ class SiteTest(unittest.TestCase):
                     self.assertNotIn(f"Version {version}", footer)
                     self.assertIn("Documentation: CC BY 4.0", footer)
                     self.assertIn("main-content", page.ids)
-                    self.assertTrue(
-                        "".join(page.title_text).endswith(" · Hosted Runner Controller")
-                    )
+                    self.assertTrue("".join(page.title_text).endswith(" · Mirum"))
                     self.assertIn(
                         "https://github.com/dimidiumlabs/mirum", page.header_links
                     )
@@ -309,12 +307,12 @@ class SiteTest(unittest.TestCase):
                             self.assertIn(label, text)
                         if name == "manual/installation.html":
                             for rendered in (html, text):
-                                self.assertNotIn("@HRC_VERSION@", rendered)
+                                self.assertNotIn("@MIRUM_VERSION@", rendered)
                                 self.assertNotIn("index.json", rendered)
                             self.assertNotIn("$version", text)
                             self.assertEqual(
                                 text.count(
-                                    f"https://pkg.dimidiumlabs.io/hrc/builds/{version}"
+                                    f"https://pkg.dimidiumlabs.io/mirum/builds/{version}"
                                 ),
                                 4,
                             )
@@ -322,13 +320,14 @@ class SiteTest(unittest.TestCase):
                                 f'archive="ansible-collection-{version}.tar.gz"', text
                             )
                             self.assertIn(
-                                f'$archive = "hrc-$arch-windows-{version}.tar.gz"', text
+                                f'$archive = "mirum-$arch-windows-{version}.tar.gz"',
+                                text,
                             )
                             self.assertIn(
-                                f'archive="hrc-$arch-darwin-{version}.tar.gz"', text
+                                f'archive="mirum-$arch-darwin-{version}.tar.gz"', text
                             )
                             self.assertIn(
-                                f'archive="hrc-$arch-linux-{version}.tar.gz"', text
+                                f'archive="mirum-$arch-linux-{version}.tar.gz"', text
                             )
                             self.assertNotIn("Git Bash", text)
                             self.assertNotIn("MINGW", text)

@@ -11,7 +11,7 @@ import (
 	"os"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -157,9 +157,9 @@ func (p *demand) Close() error {
 	return nil
 }
 
-// Resource calculations happen once in hrcd, before lazy space startup.
-func spaceLimits(specs []hrcconfig.Space, pools []hrcconfig.Slot, host hrcconfig.Resources) ([]int, error) {
-	templates := make(map[hrcconfig.ID]hrcconfig.Slot, len(pools))
+// Resource calculations happen once in mirum-daemon, before lazy space startup.
+func spaceLimits(specs []mirumconfig.Space, pools []mirumconfig.Slot, host mirumconfig.Resources) ([]int, error) {
+	templates := make(map[mirumconfig.ID]mirumconfig.Slot, len(pools))
 	for _, pool := range pools {
 		templates[pool.Space] = pool
 	}
@@ -196,22 +196,22 @@ func spaceLimits(specs []hrcconfig.Space, pools []hrcconfig.Slot, host hrcconfig
 }
 
 func spaceCapacities(cfg *Config) ([]int, error) {
-	specs := make([]hrcconfig.Space, len(cfg.Spaces))
+	specs := make([]mirumconfig.Space, len(cfg.Spaces))
 	for i, config := range cfg.Spaces {
 		specs[i] = *config.Base()
 	}
-	pools := make([]hrcconfig.Slot, len(cfg.Slots))
+	pools := make([]mirumconfig.Slot, len(cfg.Slots))
 	for i, config := range cfg.Slots {
 		pools[i] = *config.Base()
 	}
 	if len(specs) == 0 {
 		return nil, nil
 	}
-	if len(specs) == 1 && specs[0].Resources == (hrcconfig.Resources{}) {
+	if len(specs) == 1 && specs[0].Resources == (mirumconfig.Resources{}) {
 		if len(pools) == 0 {
 			return []int{0}, nil
 		}
-		if pools[0].Quota == (hrcconfig.Resources{}) {
+		if pools[0].Quota == (mirumconfig.Resources{}) {
 			return []int{math.MaxInt32}, nil
 		}
 	}
@@ -223,5 +223,5 @@ func spaceCapacities(cfg *Config) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	return spaceLimits(specs, pools, hrcconfig.Resources{CPU: cpu, Memory: hrcconfig.ByteSize(memory)})
+	return spaceLimits(specs, pools, mirumconfig.Resources{CPU: cpu, Memory: mirumconfig.ByteSize(memory)})
 }

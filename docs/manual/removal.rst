@@ -19,18 +19,18 @@ Ansible
    - hosts: runners
      become: true # Omit on Windows when connecting as an administrator.
      roles:
-       - role: dimidiumlabs.hrc.service
+       - role: dimidiumlabs.mirum.service
          vars:
-           hrc_state: absent
-           hrc_remove_data: false
+           mirum_state: absent
+           mirum_remove_data: false
 
-``hrc_remove_data: true`` also removes ``hrc.json``, state and logs at default
+``mirum_remove_data: true`` also removes ``mirum.json``, state and logs at default
 paths; the default is ``false``. Custom paths, native dependency packages,
 secrets and identities are retained. Delete a secret explicitly with
-``dimidiumlabs.hrc.secret``, ``hrc_secret_name`` and ``hrc_secret_state: absent``.
-After stopping jobs, delete a space account with ``dimidiumlabs.hrc.identity``,
-``hrc_identity_name`` and ``hrc_identity_state: absent``; its home/profile stays
-unless ``hrc_identity_remove_home: true``. The Unix daemon account is retained.
+``dimidiumlabs.mirum.secret``, ``mirum_secret_name`` and ``mirum_secret_state: absent``.
+After stopping jobs, delete a space account with ``dimidiumlabs.mirum.identity``,
+``mirum_identity_name`` and ``mirum_identity_state: absent``; its home/profile stays
+unless ``mirum_identity_remove_home: true``. The Unix daemon account is retained.
 
 Manual removal
 --------------
@@ -48,16 +48,16 @@ Configuration, secrets, accounts and build data can be retained.
 
    .. code-block:: powershell
 
-      Stop-Service hrc
-      sc.exe delete hrc
+      Stop-Service mirum
+      sc.exe delete mirum
 
    macOS
    ~~~~~
 
    .. code-block:: sh
 
-      sudo launchctl bootout system/io.dimidiumlabs.hrc
-      sudo launchctl disable system/io.dimidiumlabs.hrc
+      sudo launchctl bootout system/io.dimidiumlabs.mirum
+      sudo launchctl disable system/io.dimidiumlabs.mirum
 
    Omit ``bootout`` if the service is already unloaded.
 
@@ -66,7 +66,7 @@ Configuration, secrets, accounts and build data can be retained.
 
    .. code-block:: sh
 
-      sudo systemctl disable --now hrc.service
+      sudo systemctl disable --now mirum.service
 
    After deleting the unit, run ``sudo systemctl daemon-reload``.
 
@@ -75,7 +75,7 @@ Configuration, secrets, accounts and build data can be retained.
 
    .. code-block:: sh
 
-      sudo rc-service hrc stop
-      sudo rc-update del hrc default
+      sudo rc-service mirum stop
+      sudo rc-update del mirum default
 
    Also remove the service from any other runlevels where it was enabled.

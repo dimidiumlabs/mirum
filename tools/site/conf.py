@@ -9,9 +9,9 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-project = "Hosted Runner Controller"
+project = "Mirum"
 author = "Dimidium Labs"
-release = os.environ["HRC_DOCS_VERSION"]
+release = os.environ["MIRUM_DOCS_VERSION"]
 copyright = "2026, Nikolay Govorov"
 language = "en"
 root_doc = "index"
@@ -29,7 +29,7 @@ extensions = ["tabs"]
 html_extra_path = ["assets"]
 
 html_title = project
-html_context = {"build_commit": os.environ.get("HRC_DOCS_COMMIT", "")}
+html_context = {"build_commit": os.environ.get("MIRUM_DOCS_COMMIT", "")}
 # Keep the archive relocatable: no deployment URL or absolute canonical links.
 html_show_sourcelink = False
 html_copy_source = False
@@ -67,7 +67,7 @@ def prepare_source(app, docname, source, included_docname=None):
 
         return "<" + urlunsplit(("", "", path, url.query, fragment)) + ">`__"
 
-    source[0] = source[0].replace("@HRC_VERSION@", app.config.release)
+    source[0] = source[0].replace("@MIRUM_VERSION@", app.config.release)
     source[0] = re.sub(r"<([^<>\s]+)>`__", rewrite_link, source[0])
 
 
@@ -96,7 +96,7 @@ def prepare_assets(app):
     )
     result = subprocess.run(
         [
-            os.environ["HRC_ESBUILD"],
+            os.environ["MIRUM_ESBUILD"],
             "--loader=css",
             "--bundle",
             "--minify",
@@ -124,7 +124,7 @@ def prepare_assets(app):
     )
     result = subprocess.run(
         [
-            os.environ["HRC_ESBUILD"],
+            os.environ["MIRUM_ESBUILD"],
             "--loader=ts",
             "--bundle",
             "--minify",

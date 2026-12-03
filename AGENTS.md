@@ -13,11 +13,11 @@ the public API.
 Use only Bazel from the repository root; do not invoke toolchains or Aspect CLI
 directly.
 
-- Build: `bazel build //:hrcd`, `//:runner`, or `//cmd:release`.
+- Build: `bazel build //:daemon`, `//:runner`, or `//cmd:release`.
 - Tests:
   `bazel test //:tests --test_output=errors`.
   Include new test targets in `//:tests`. Documentation tests require workspace
-  status to provide `STABLE_HRC_VERSION`.
+  status to provide `STABLE_MIRUM_VERSION`.
 - Starlark lint:
   `bazel build --config=lint --@aspect_rules_lint//lint:fail_on_violation=true --output_groups=rules_lint_human //:starlark_sources`.
 - Starlark format: `bazel run //tools/format:format`; check:

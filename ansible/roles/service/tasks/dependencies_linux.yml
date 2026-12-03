@@ -3,39 +3,39 @@
 
 - name: Install native Worker and archive dependencies
   vars:
-    _hrc_service_apt_release: "{{ ansible_facts.distribution ~ '-' ~ (ansible_facts.distribution_version if ansible_facts.distribution == 'Ubuntu' else ansible_facts.distribution_major_version) }}"
-    _hrc_service_apt_versions:
+    _mirum_service_apt_release: "{{ ansible_facts.distribution ~ '-' ~ (ansible_facts.distribution_version if ansible_facts.distribution == 'Ubuntu' else ansible_facts.distribution_major_version) }}"
+    _mirum_service_apt_versions:
       Ubuntu-22.04: [libicu70, libssl3, liblttng-ust1]
       Ubuntu-24.04: [libicu74, libssl3t64, liblttng-ust1t64]
       Ubuntu-26.04: [libicu78, libssl3t64, liblttng-ust1t64]
       Debian-12: [libicu72, libssl3, liblttng-ust1]
       Debian-13: [libicu76, libssl3t64, liblttng-ust1t64]
-    _hrc_service_rpm_packages: [ca-certificates, tar, gzip, glibc, libgcc, libstdc++, krb5-libs, tzdata, zlib, openssl-libs, libicu, lttng-ust]
-    _hrc_service_package_sets:
-      apt: "{{ ['ca-certificates', 'tar', 'gzip', 'libc6', 'libgcc-s1', 'libstdc++6', 'libkrb5-3', 'libgssapi-krb5-2', 'tzdata', 'zlib1g'] + _hrc_service_apt_versions.get(_hrc_service_apt_release, []) }}"
-      dnf: "{{ _hrc_service_rpm_packages }}"
-      dnf5: "{{ _hrc_service_rpm_packages }}"
-      yum: "{{ _hrc_service_rpm_packages }}"
+    _mirum_service_rpm_packages: [ca-certificates, tar, gzip, glibc, libgcc, libstdc++, krb5-libs, tzdata, zlib, openssl-libs, libicu, lttng-ust]
+    _mirum_service_package_sets:
+      apt: "{{ ['ca-certificates', 'tar', 'gzip', 'libc6', 'libgcc-s1', 'libstdc++6', 'libkrb5-3', 'libgssapi-krb5-2', 'tzdata', 'zlib1g'] + _mirum_service_apt_versions.get(_mirum_service_apt_release, []) }}"
+      dnf: "{{ _mirum_service_rpm_packages }}"
+      dnf5: "{{ _mirum_service_rpm_packages }}"
+      yum: "{{ _mirum_service_rpm_packages }}"
       zypper: [ca-certificates, tar, gzip, glibc, libgcc_s1, libstdc++6, krb5, timezone, zlib, libopenssl3, libicu, lttng-ust]
-    _hrc_service_packages: "{{ _hrc_service_package_sets.get(ansible_facts.pkg_mgr, []) }}"
+    _mirum_service_packages: "{{ _mirum_service_package_sets.get(ansible_facts.pkg_mgr, []) }}"
   block:
     - name: Require a supported native dependency package set
       ansible.builtin.assert:
         that:
-          - ansible_facts.pkg_mgr in _hrc_service_package_sets
-          - ansible_facts.pkg_mgr != 'apt' or _hrc_service_apt_release in _hrc_service_apt_versions
+          - ansible_facts.pkg_mgr in _mirum_service_package_sets
+          - ansible_facts.pkg_mgr != 'apt' or _mirum_service_apt_release in _mirum_service_apt_versions
         fail_msg: Native Worker dependencies are supported on Ubuntu 22.04/24.04/26.04, Debian 12/13, and dnf/yum/zypper hosts using glibc.
 
     - name: Install Debian or Ubuntu runtime libraries
       ansible.builtin.apt:
-        name: "{{ _hrc_service_packages }}"
+        name: "{{ _mirum_service_packages }}"
         state: present
         update_cache: true
         cache_valid_time: 3600
-      when: ansible_facts.pkg_mgr == 'apt' and _hrc_service_packages | length > 0
+      when: ansible_facts.pkg_mgr == 'apt' and _mirum_service_packages | length > 0
 
     - name: Install RPM runtime libraries
       ansible.builtin.package:
-        name: "{{ _hrc_service_packages }}"
+        name: "{{ _mirum_service_packages }}"
         state: present
-      when: ansible_facts.pkg_mgr != 'apt' and _hrc_service_packages | length > 0
+      when: ansible_facts.pkg_mgr != 'apt' and _mirum_service_packages | length > 0

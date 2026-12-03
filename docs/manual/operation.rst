@@ -18,7 +18,7 @@ Contents
 Service management
 ------------------
 
-Before replacing configuration, run ``hrcd -config-check -config PATH``;
+Before replacing configuration, run ``mirum-daemon -config-check -config PATH``;
 use ``-config-format json`` for extensionless JSON. This validates configuration
 and space identities without starting processes or resolving secrets. Ansible
 performs this check automatically and displays safe identity errors only.
@@ -35,12 +35,12 @@ jobs and cleans up workspaces; it does not wait for jobs to finish.
 
    .. code-block:: powershell
 
-      Start-Service hrc
-      Get-Service hrc
+      Start-Service mirum
+      Get-Service mirum
 
-   Stop: ``Stop-Service hrc``. Restart: ``Restart-Service hrc``.
+   Stop: ``Stop-Service mirum``. Restart: ``Restart-Service mirum``.
    The manually installed native service starts manually; use
-   ``Set-Service hrc -StartupType Automatic`` if it should start at boot.
+   ``Set-Service mirum -StartupType Automatic`` if it should start at boot.
    The Ansible role enables automatic startup itself.
 
    macOS
@@ -48,11 +48,11 @@ jobs and cleans up workspaces; it does not wait for jobs to finish.
 
    .. code-block:: sh
 
-      sudo launchctl enable system/io.dimidiumlabs.hrc
-      sudo launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.hrc.plist
-      sudo launchctl print system/io.dimidiumlabs.hrc
+      sudo launchctl enable system/io.dimidiumlabs.mirum
+      sudo launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+      sudo launchctl print system/io.dimidiumlabs.mirum
 
-   Stop: ``sudo launchctl bootout system/io.dimidiumlabs.hrc``. To restart, boot out
+   Stop: ``sudo launchctl bootout system/io.dimidiumlabs.mirum``. To restart, boot out
    and bootstrap again. If already unloaded, only bootstrap is needed.
 
    Linux / Systemd
@@ -62,38 +62,38 @@ jobs and cleans up workspaces; it does not wait for jobs to finish.
 
    .. code-block:: sh
 
-      sudo systemctl enable --now hrc.service
-      sudo systemctl status hrc.service
+      sudo systemctl enable --now mirum.service
+      sudo systemctl status mirum.service
 
-   Stop: ``sudo systemctl stop hrc.service``.
-   Restart: ``sudo systemctl restart hrc.service``.
+   Stop: ``sudo systemctl stop mirum.service``.
+   Restart: ``sudo systemctl restart mirum.service``.
 
    Linux / OpenRC
    ~~~~~~~~~~~~~~
 
    .. code-block:: sh
 
-      sudo rc-update add hrc default
-      sudo rc-service hrc start
-      sudo rc-service hrc status
+      sudo rc-update add mirum default
+      sudo rc-service mirum start
+      sudo rc-service mirum status
 
-   Stop: ``sudo rc-service hrc stop``. Restart: ``sudo rc-service hrc restart``.
+   Stop: ``sudo rc-service mirum stop``. Restart: ``sudo rc-service mirum restart``.
 
 Draining
 --------
 
-On Linux and macOS, send ``SIGUSR1`` to **hrcd only** to stop acquisition and
+On Linux and macOS, send ``SIGUSR1`` to **mirum-daemon only** to stop acquisition and
 finish already accepted jobs before releasing queues and spaces:
 
 .. code-block:: sh
 
-   kill -USR1 <hrcd-pid>
+   kill -USR1 <mirum-daemon-pid>
 
 For the packaged systemd service:
 
 .. code-block:: sh
 
-   sudo systemctl kill --kill-who=main --signal=SIGUSR1 hrc.service
+   sudo systemctl kill --kill-who=main --signal=SIGUSR1 mirum.service
 
 Drain has no additional overall time limit. Already accepted jobs waiting for a
 slot may still start. A subsequent ``SIGTERM`` or ``SIGINT`` requests cancellation
@@ -145,8 +145,8 @@ Daemon output:
    ~~~~~~~
 
    The native service writes structured text logs through ``slog`` to
-   ``<directories.logs>/hrc.log`` (by default
-   ``C:\ProgramData\hrc\logs\hrc.log``). Rotation retains five backups of
+   ``<directories.logs>/mirum.log`` (by default
+   ``C:\ProgramData\mirum\logs\mirum.log``). Rotation retains five backups of
    approximately 10 MiB each; individual records are never split between files.
    Child-process output is recorded with ``stream=stdout`` or ``stream=stderr``.
    Console launches keep their existing standard output and error streams.
@@ -154,22 +154,22 @@ Daemon output:
    macOS
    ~~~~~
 
-   - ``/Library/Logs/hrc/stdout.log``
-   - ``/Library/Logs/hrc/stderr.log``
+   - ``/Library/Logs/mirum/stdout.log``
+   - ``/Library/Logs/mirum/stderr.log``
 
    Linux / Systemd
    ~~~~~~~~~~~~~~~
 
    .. code-block:: sh
 
-      sudo journalctl -u hrc.service -f
+      sudo journalctl -u mirum.service -f
 
    Linux / OpenRC
    ~~~~~~~~~~~~~~
 
-   - ``/var/log/hrc/stdout.log``
-   - ``/var/log/hrc/stderr.log``
+   - ``/var/log/mirum/stdout.log``
+   - ``/var/log/mirum/stderr.log``
 
-Job logs are stored under ``<directories.logs>/jobs/`` as configured in ``hrc.json``.
+Job logs are stored under ``<directories.logs>/jobs/`` as configured in ``mirum.json``.
 Retain logs from a failed job before removing them; deleting a workspace does
 not delete its diagnostic logs.

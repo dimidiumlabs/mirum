@@ -16,7 +16,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if len(os.Args) == 5 && os.Args[1] == "hrcm-directory-child" {
+	if len(os.Args) == 5 && os.Args[1] == "mirum-monitor-directory-child" {
 		*directory = os.Args[2]
 		if err := serve(context.Background(), os.Args[3:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -32,7 +32,7 @@ func TestMonitorPreparesDirectoryAfterInit(t *testing.T) {
 	root := filepath.Join(home, "jobs", "build")
 	var pool runtime.Pool
 	child, err := pool.Start(t.Context(), runtime.ChildSpec{Command: runtime.Command{
-		Path: os.Args[0], Args: []string{"hrcm-directory-child", root},
+		Path: os.Args[0], Args: []string{"mirum-monitor-directory-child", root},
 		Dir: home, Stderr: os.Stderr,
 	}})
 	if err != nil {

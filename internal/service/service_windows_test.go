@@ -38,7 +38,7 @@ func TestServiceShutdown(t *testing.T) {
 			cleaning := make(chan struct{})
 			release := make(chan struct{})
 			var releaseOnce sync.Once
-			h := &handler{ctx: ctx, name: "hrc", logDir: t.TempDir(), run: func(ctx context.Context) error {
+			h := &handler{ctx: ctx, name: "mirum", logDir: t.TempDir(), run: func(ctx context.Context) error {
 				<-ctx.Done()
 				close(cleaning)
 				<-release
@@ -105,12 +105,12 @@ func TestServiceShutdown(t *testing.T) {
 func TestServiceFailure(t *testing.T) {
 	want := errors.New("application failed")
 	dir := t.TempDir()
-	h := &handler{ctx: t.Context(), name: "hrc", logDir: dir, run: func(context.Context) error { return want }}
+	h := &handler{ctx: t.Context(), name: "mirum", logDir: dir, run: func(context.Context) error { return want }}
 	specific, code := h.Execute(nil, make(chan svc.ChangeRequest), make(chan svc.Status, 16))
 	if !specific || code == 0 || !errors.Is(h.err, want) {
 		t.Fatalf("service failure = %v, %d, %v", specific, code, h.err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "hrc.log"))
+	data, err := os.ReadFile(filepath.Join(dir, "mirum.log"))
 	if err != nil || len(data) == 0 {
 		t.Fatalf("missing failure diagnostic: %q, %v", data, err)
 	}
@@ -131,7 +131,7 @@ func TestServiceLogFailure(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	h := &handler{ctx: t.Context(), name: "hrc", logDir: path, run: func(context.Context) error {
+	h := &handler{ctx: t.Context(), name: "mirum", logDir: path, run: func(context.Context) error {
 		t.Fatal("application started without logs")
 		return nil
 	}}

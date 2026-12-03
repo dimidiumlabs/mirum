@@ -71,8 +71,8 @@ func TestSecretJWTProvider(t *testing.T) {
 		})
 	}
 	t.Run("expiry overrides ttl", func(t *testing.T) {
-		t.Setenv("HRC_JWT_TEST", valid)
-		secret := &config.Secret{Src: "env", Value: "HRC_JWT_TEST", TTL: "1h"}
+		t.Setenv("MIRUM_JWT_TEST", valid)
+		secret := &config.Secret{Src: "env", Value: "MIRUM_JWT_TEST", TTL: "1h"}
 		if _, err := secret.Take(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -81,11 +81,11 @@ func TestSecretJWTProvider(t *testing.T) {
 			t.Fatal("valid cached JWT rejected")
 		}
 		secret.Invalidate()
-		t.Setenv("HRC_JWT_TEST", testAppJWT(t, key, time.Now().Add(10*time.Second)))
+		t.Setenv("MIRUM_JWT_TEST", testAppJWT(t, key, time.Now().Add(10*time.Second)))
 		if _, err := secret.Take(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("HRC_JWT_TEST", valid)
+		t.Setenv("MIRUM_JWT_TEST", valid)
 		if value, err := provider.Token(context.Background()); err != nil || value != valid {
 			t.Fatalf("JWT refresh failed: %v", err)
 		}
@@ -123,7 +123,7 @@ func TestForgeAuthenticationSelection(t *testing.T) {
 }
 
 func TestLoadConfigJWT(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "hrc.yaml")
+	path := filepath.Join(t.TempDir(), "mirum.yaml")
 	data := "url: https://github.com/org\njwt:\n  installationId: 42\n  token:\n    type: subcommand\n    command: [/usr/local/bin/jwt-helper, --ci]\n    ttl: 5m\n    timeout: 10s\n"
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)

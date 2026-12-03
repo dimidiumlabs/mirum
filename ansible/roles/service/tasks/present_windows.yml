@@ -3,109 +3,109 @@
 
 - name: Set native service command
   ansible.builtin.set_fact:
-    _hrc_service_command: '"{{ _hrc_service_path.bin }}\hrcd.exe" -config "{{ _hrc_service_path.config }}\hrc.json"'
+    _mirum_service_command: '"{{ _mirum_service_path.bin }}\mirum-daemon.exe" -config "{{ _mirum_service_path.config }}\mirum.json"'
 
 - name: Read installed version
   ansible.windows.win_command:
     argv:
-      - '{{ _hrc_service_path.bin }}\hrcd.exe'
+      - '{{ _mirum_service_path.bin }}\mirum-daemon.exe'
       - -version
-  register: _hrc_service_installed
+  register: _mirum_service_installed
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Check registered service
   ansible.windows.win_service_info:
-    name: hrc
-  register: _hrc_service_info
+    name: mirum
+  register: _mirum_service_info
 
 - name: Select final process state
   ansible.builtin.set_fact:
-    _hrc_service_run: "{{ hrc_state == 'started' or (hrc_state == 'present' and _hrc_service_info.exists and _hrc_service_info.services[0].state == 'started') }}"
+    _mirum_service_run: "{{ mirum_state == 'started' or (mirum_state == 'present' and _mirum_service_info.exists and _mirum_service_info.services[0].state == 'started') }}"
 
 - name: Check completed runtime installation
   ansible.windows.win_stat:
-    path: '{{ _hrc_service_path.runtime }}\.hrc-release'
-  register: _hrc_service_runtime
+    path: '{{ _mirum_service_path.runtime }}\.mirum-release'
+  register: _mirum_service_runtime
 
 - name: Decide whether installation is required
   ansible.builtin.set_fact:
-    _hrc_service_install_needed: >-
-      {{ _hrc_service_installed.rc | default(1) != 0
-         or _hrc_service_installed.stdout | default('') | trim != _hrc_service_release_version
-         or not _hrc_service_info.exists
-         or _hrc_service_info.services[0].path | lower != _hrc_service_command | lower
-         or not _hrc_service_runtime.stat.exists
-         or _hrc_service_info.services[0].username | lower != 'nt service\hrc' }}
+    _mirum_service_install_needed: >-
+      {{ _mirum_service_installed.rc | default(1) != 0
+         or _mirum_service_installed.stdout | default('') | trim != _mirum_service_release_version
+         or not _mirum_service_info.exists
+         or _mirum_service_info.services[0].path | lower != _mirum_service_command | lower
+         or not _mirum_service_runtime.stat.exists
+         or _mirum_service_info.services[0].username | lower != 'nt service\mirum' }}
 
 - name: Report installation in check mode
   ansible.builtin.debug:
-    msg: "Would install hrc {{ _hrc_service_release_version }}"
+    msg: "Would install mirum {{ _mirum_service_release_version }}"
   changed_when: true
-  when: ansible_check_mode and _hrc_service_install_needed
+  when: ansible_check_mode and _mirum_service_install_needed
 
 - name: Install pinned release
-  when: _hrc_service_install_needed and not ansible_check_mode
+  when: _mirum_service_install_needed and not ansible_check_mode
   block:
     - name: Create temporary directory
       ansible.windows.win_tempfile:
         state: directory
-        suffix: -hrc
-      register: _hrc_service_download
+        suffix: -mirum
+      register: _mirum_service_download
 
     - name: Download release archive
       ansible.windows.win_get_url:
-        url: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
-        dest: '{{ _hrc_service_download.path }}\hrc.tar.gz'
-        checksum: "{{ _hrc_service_artifact.sha256 }}"
+        url: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: '{{ _mirum_service_download.path }}\mirum.tar.gz'
+        checksum: "{{ _mirum_service_artifact.sha256 }}"
         checksum_algorithm: sha256
-      when: hrc_artifact_source is match('^https?://')
+      when: mirum_artifact_source is match('^https?://')
 
     - name: Copy vendored release archive from controller
       ansible.windows.win_copy:
-        src: "{{ _hrc_service_source }}/{{ _hrc_service_artifact.filename }}"
-        dest: '{{ _hrc_service_download.path }}\hrc.tar.gz'
-      when: hrc_artifact_source is not match('^https?://')
+        src: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: '{{ _mirum_service_download.path }}\mirum.tar.gz'
+      when: mirum_artifact_source is not match('^https?://')
 
     - name: Hash release archive
       ansible.windows.win_stat:
-        path: '{{ _hrc_service_download.path }}\hrc.tar.gz'
+        path: '{{ _mirum_service_download.path }}\mirum.tar.gz'
         checksum_algorithm: sha256
-      register: _hrc_service_archive
+      register: _mirum_service_archive
 
     - name: Verify release archive
       ansible.builtin.assert:
-        that: _hrc_service_archive.stat.checksum == _hrc_service_artifact.sha256
-        fail_msg: hrc archive SHA-256 mismatch.
+        that: _mirum_service_archive.stat.checksum == _mirum_service_artifact.sha256
+        fail_msg: mirum archive SHA-256 mismatch.
 
     - name: Extract release archive
-      ansible.windows.win_command: tar.exe -xzf hrc.tar.gz
+      ansible.windows.win_command: tar.exe -xzf mirum.tar.gz
       args:
-        chdir: "{{ _hrc_service_download.path }}"
+        chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     # SCM can schedule recovery even for a stop that reports a cleanup error.
     # Keep it disabled until all installation files form a complete release.
     - name: Disable automatic startup and recovery before stopping the service
       ansible.windows.win_service:
-        name: hrc
+        name: mirum
         start_mode: disabled
         failure_actions: []
         state: stopped
-      when: _hrc_service_info.exists
+      when: _mirum_service_info.exists
 
     - name: Create installation and data directories
       ansible.windows.win_file:
         path: "{{ item }}"
         state: directory
       loop:
-        - "{{ _hrc_service_path.bin }}"
-        - '{{ _hrc_service_path.bin }}\lib'
-        - "{{ _hrc_service_path.config }}"
-        - '{{ _hrc_service_path.config }}\secrets'
-        - "{{ _hrc_service_path.state }}"
-        - "{{ _hrc_service_path.logs }}"
+        - "{{ _mirum_service_path.bin }}"
+        - '{{ _mirum_service_path.bin }}\lib'
+        - "{{ _mirum_service_path.config }}"
+        - '{{ _mirum_service_path.config }}\secrets'
+        - "{{ _mirum_service_path.state }}"
+        - "{{ _mirum_service_path.logs }}"
 
     # Grant administrative access before removing inherited permissions.
     - name: Set installation and data directory permissions
@@ -116,9 +116,9 @@
         type: allow
         state: present
         inherit: ContainerInherit, ObjectInherit
-      loop: "{{ [_hrc_service_path.bin, _hrc_service_path.config] | product(_hrc_service_windows_acl) | list }}"
+      loop: "{{ [_mirum_service_path.bin, _mirum_service_path.config] | product(_mirum_service_windows_acl) | list }}"
       vars:
-        _hrc_service_windows_acl:
+        _mirum_service_windows_acl:
           - {user: S-1-5-18, rights: FullControl}
           - {user: S-1-5-32-544, rights: FullControl}
 
@@ -128,8 +128,8 @@
         state: absent
         reorganize: false
       loop:
-        - "{{ _hrc_service_path.bin }}"
-        - "{{ _hrc_service_path.config }}"
+        - "{{ _mirum_service_path.bin }}"
+        - "{{ _mirum_service_path.config }}"
 
     - name: Wait for installation processes and file locks to be released
       ansible.windows.win_powershell:
@@ -138,7 +138,7 @@
           $ErrorActionPreference = 'Stop'
           $Ansible.Changed = $false
           $root = [System.IO.Path]::GetFullPath($Bin).TrimEnd('\') + '\'
-          $names = @('hrcd.exe', 'hrcm.exe', 'hrcp-github-queue.exe', 'hrcp-github-worker.exe')
+          $names = @('mirum-daemon.exe', 'mirum-monitor.exe', 'mirum-github-queue.exe', 'mirum-github-worker.exe')
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
           while ($true) {
               $handles = [System.Collections.Generic.List[System.IDisposable]]::new()
@@ -147,11 +147,11 @@
                       if ($_.ExecutablePath) {
                           $_.ExecutablePath.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)
                       } elseif ($_.Name -in $names) {
-                          throw "Cannot determine the executable path of HRC process $($_.ProcessId)."
+                          throw "Cannot determine the executable path of Mirum process $($_.ProcessId)."
                       }
                   })
                   if ($running.Count) {
-                      throw "HRC installation is still in use by process IDs: $($running.ProcessId -join ', ')."
+                      throw "Mirum installation is still in use by process IDs: $($running.ProcessId -join ', ')."
                   }
                   $binaries = @($names | ForEach-Object { Join-Path $Bin $_ } | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop })
                   $files = @($binaries)
@@ -165,7 +165,7 @@
                   break
               } catch {
                   if ($timer.Elapsed.TotalSeconds -ge 60) {
-                      throw "HRC installation files were not replaced: $($_.Exception.Message)"
+                      throw "Mirum installation files were not replaced: $($_.Exception.Message)"
                   }
                   Start-Sleep -Milliseconds 250
               } finally {
@@ -173,48 +173,48 @@
               }
           }
         parameters:
-          Bin: "{{ _hrc_service_path.bin }}"
-          Runtime: "{{ _hrc_service_path.runtime }}"
+          Bin: "{{ _mirum_service_path.bin }}"
+          Runtime: "{{ _mirum_service_path.runtime }}"
 
-    # A failed copy can leave hrcd at the target version. Force a full retry even
-    # while retaining the previous runtime; hrcd -version alone is not sufficient.
+    # A failed copy can leave mirum-daemon at the target version. Force a full retry even
+    # while retaining the previous runtime; mirum-daemon -version alone is not sufficient.
     - name: Invalidate completed installation before replacing files
       ansible.windows.win_file:
-        path: '{{ _hrc_service_path.runtime }}\.hrc-release'
+        path: '{{ _mirum_service_path.runtime }}\.mirum-release'
         state: absent
 
     - name: Install binaries
       ansible.windows.win_copy:
-        src: '{{ _hrc_service_download.path }}\{{ item }}'
-        dest: '{{ _hrc_service_path.bin }}\{{ item }}'
+        src: '{{ _mirum_service_download.path }}\{{ item }}'
+        dest: '{{ _mirum_service_path.bin }}\{{ item }}'
         remote_src: true
-      loop: [hrcd.exe, hrcm.exe, hrcp-github-queue.exe, hrcp-github-worker.exe]
-      notify: hrc service restart
+      loop: [mirum-daemon.exe, mirum-monitor.exe, mirum-github-queue.exe, mirum-github-worker.exe]
+      notify: mirum service restart
 
     - name: Remove previous runtime
       ansible.windows.win_file:
-        path: "{{ _hrc_service_path.runtime }}"
+        path: "{{ _mirum_service_path.runtime }}"
         state: absent
 
     - name: Create runtime directory
       ansible.windows.win_file:
-        path: "{{ _hrc_service_path.runtime }}"
+        path: "{{ _mirum_service_path.runtime }}"
         state: directory
 
     - name: Install runtime
       ansible.windows.win_copy:
-        src: '{{ _hrc_service_download.path }}\runner\'
-        dest: '{{ _hrc_service_path.runtime }}\'
+        src: '{{ _mirum_service_download.path }}\runner\'
+        dest: '{{ _mirum_service_path.runtime }}\'
         remote_src: true
-      notify: hrc service restart
+      notify: mirum service restart
 
     - name: Register native service and configure recovery
       ansible.windows.win_service:
-        name: hrc
-        display_name: hrc
-        description: Hosted Runner Controller
-        path: "{{ _hrc_service_command }}"
-        username: 'NT SERVICE\hrc'
+        name: mirum
+        display_name: mirum
+        description: Mirum
+        path: "{{ _mirum_service_command }}"
+        username: 'NT SERVICE\mirum'
         start_mode: manual
         failure_actions:
           - type: restart
@@ -222,62 +222,62 @@
         failure_reset_period_sec: 86400
         failure_actions_on_non_crash_failure: true
         pre_shutdown_timeout_ms: 60000
-      notify: hrc service restart
+      notify: mirum service restart
 
     # The virtual account can be resolved after the service is registered.
-    - name: Allow hrc to read installation and configuration
+    - name: Allow mirum to read installation and configuration
       ansible.windows.win_acl:
         path: "{{ item }}"
-        user: 'NT SERVICE\hrc'
+        user: 'NT SERVICE\mirum'
         rights: ReadAndExecute
         type: allow
         state: present
         inherit: ContainerInherit, ObjectInherit
       loop:
-        - "{{ _hrc_service_path.bin }}"
-        - "{{ _hrc_service_path.config }}"
+        - "{{ _mirum_service_path.bin }}"
+        - "{{ _mirum_service_path.config }}"
 
-    - name: Allow hrc to write state and logs
+    - name: Allow mirum to write state and logs
       ansible.windows.win_acl:
         path: "{{ item }}"
-        user: 'NT SERVICE\hrc'
+        user: 'NT SERVICE\mirum'
         rights: Modify
         type: allow
         state: present
         inherit: ContainerInherit, ObjectInherit
       loop:
-        - "{{ _hrc_service_path.state }}"
-        - "{{ _hrc_service_path.logs }}"
+        - "{{ _mirum_service_path.state }}"
+        - "{{ _mirum_service_path.logs }}"
 
     - name: Mark completed runtime installation
       ansible.windows.win_copy:
-        content: "{{ _hrc_service_release_version }}\n"
-        dest: '{{ _hrc_service_path.runtime }}\.hrc-release'
+        content: "{{ _mirum_service_release_version }}\n"
+        dest: '{{ _mirum_service_path.runtime }}\.mirum-release'
   rescue:
     - name: Report incomplete Windows installation
       ansible.builtin.fail:
         msg: >-
-          HRC installation failed at {{ ansible_failed_task.name }}.
+          Mirum installation failed at {{ ansible_failed_task.name }}.
           Automatic startup and recovery may remain disabled; complete the
-          installation before starting HRC. No automatic rollback was performed.
+          installation before starting Mirum. No automatic rollback was performed.
   always:
     - name: Remove temporary directory
       ansible.windows.win_file:
-        path: "{{ _hrc_service_download.path }}"
+        path: "{{ _mirum_service_download.path }}"
         state: absent
-      when: _hrc_service_download.path is defined
+      when: _mirum_service_download.path is defined
       diff: false
 
 - name: Prepare service privileges and space execution access
-  when: not (ansible_check_mode and _hrc_service_install_needed)
+  when: not (ansible_check_mode and _mirum_service_install_needed)
   block:
     - name: Grant S4U service privileges
       ansible.windows.win_user_right:
         name: "{{ item }}"
-        users: ["{{ _hrc_windows.service_sid }}"]
+        users: ["{{ _mirum_windows.service_sid }}"]
         action: add
       loop: [SeTcbPrivilege, SeImpersonatePrivilege]
-      notify: hrc service restart
+      notify: mirum service restart
 
     - name: Resolve configured space accounts
       ansible.windows.win_powershell:
@@ -296,8 +296,8 @@
               @{ name = $name; sid = $sid }
           }
         parameters:
-          Users: "{{ _hrc_service_secret_plan.config.spaces | default([]) | selectattr('user', 'defined') | map(attribute='user') | unique | list }}"
-      register: _hrc_service_space_accounts
+          Users: "{{ _mirum_service_secret_plan.config.spaces | default([]) | selectattr('user', 'defined') | map(attribute='user') | unique | list }}"
+      register: _mirum_service_space_accounts
 
     - name: Allow space accounts to run the monitor and Worker
       ansible.windows.win_acl:
@@ -307,25 +307,25 @@
         type: allow
         state: present
         inherit: ContainerInherit, ObjectInherit
-      loop: "{{ [_hrc_service_path.bin, _hrc_service_path.runtime] | product(_hrc_service_space_accounts.output | selectattr('sid') | list) | list }}"
-      notify: hrc service restart
+      loop: "{{ [_mirum_service_path.bin, _mirum_service_path.runtime] | product(_mirum_service_space_accounts.output | selectattr('sid') | list) | list }}"
+      notify: mirum service restart
 
     - name: Report execution access for accounts predicted in check mode
       ansible.builtin.debug:
         msg: "Would grant execution access for space account {{ item.name }} once it exists."
-      loop: "{{ _hrc_service_space_accounts.output | rejectattr('sid') | list }}"
+      loop: "{{ _mirum_service_space_accounts.output | rejectattr('sid') | list }}"
       when: ansible_check_mode
       changed_when: true
 
-- name: Configure hrc
-  when: not (ansible_check_mode and _hrc_service_install_needed)
+- name: Configure mirum
+  when: not (ansible_check_mode and _mirum_service_install_needed)
   block:
     - name: Restart for changed secret bindings
       ansible.builtin.debug:
         msg: Referenced secrets changed.
       changed_when: true
-      when: _hrc_service_secret_plan.changed
-      notify: hrc service restart
+      when: _mirum_service_secret_plan.changed
+      notify: mirum service restart
 
     - name: Validate configuration before replacing the installed file
       when: not ansible_check_mode
@@ -335,54 +335,54 @@
           ansible.windows.win_tempfile:
             state: file
             suffix: .json
-          register: _hrc_service_check_config
+          register: _mirum_service_check_config
           changed_when: false
           no_log: true
 
         - name: Write temporary configuration
           ansible.windows.win_copy:
-            content: "{{ _hrc_service_config_defaults | combine(_hrc_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
-            dest: "{{ _hrc_service_check_config.path }}"
+            content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+            dest: "{{ _mirum_service_check_config.path }}"
           changed_when: false
           no_log: true
 
         - name: Check daemon configuration
           ansible.windows.win_command:
             argv:
-              - '{{ _hrc_service_path.bin }}\hrcd.exe'
+              - '{{ _mirum_service_path.bin }}\mirum-daemon.exe'
               - -config-check
               - -config
-              - "{{ _hrc_service_check_config.path }}"
+              - "{{ _mirum_service_check_config.path }}"
           changed_when: false
           no_log: true
       rescue:
         - name: Report configuration failure without exposing its contents
           ansible.builtin.fail:
-            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.hrc.config_check_message }}"
+            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.mirum.config_check_message }}"
       always:
         - name: Remove temporary configuration
           ansible.windows.win_file:
-            path: "{{ _hrc_service_check_config.path }}"
+            path: "{{ _mirum_service_check_config.path }}"
             state: absent
-          when: _hrc_service_check_config.path is defined
+          when: _mirum_service_check_config.path is defined
           changed_when: false
 
     - name: Write configuration
       ansible.windows.win_copy:
-        content: "{{ _hrc_service_config_defaults | combine(_hrc_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
-        dest: '{{ _hrc_service_path.config }}\hrc.json'
+        content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+        dest: '{{ _mirum_service_path.config }}\mirum.json'
       no_log: true
       diff: false
-      notify: hrc service restart
+      notify: mirum service restart
 
 - name: Apply final service state
-  when: not (ansible_check_mode and _hrc_service_install_needed)
+  when: not (ansible_check_mode and _mirum_service_install_needed)
   block:
     - name: Apply configuration changes
       ansible.builtin.meta: flush_handlers
 
     - name: Set Windows service state and enablement
       ansible.windows.win_service:
-        name: hrc
-        start_mode: "{{ 'auto' if hrc_autostart else 'manual' }}"
-        state: "{{ 'started' if _hrc_service_run else 'stopped' }}"
+        name: mirum
+        start_mode: "{{ 'auto' if mirum_autostart else 'manual' }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"

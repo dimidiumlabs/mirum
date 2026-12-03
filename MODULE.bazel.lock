@@ -342,7 +342,7 @@
     "//tools/rules_msbuild:dependencies.bzl%dependencies": {
       "os:linux,arch:amd64": {
         "bzlTransitiveDigest": "3Eoej/hUK4QlzhyU++2tVmC8x+6GSeh27TLQDId5guQ=",
-        "usagesDigest": "tc5Aewle+nuPhU3BCXiuEUD7RNgO5akRrkfkuhmxkfs=",
+        "usagesDigest": "GONIP1cYRI+mNcQpFjY3Tc5tHHZNraBgGz6eEJXa6Us=",
         "recordedInputs": [
           "REPO_MAPPING:,actions_runner +http_archive+actions_runner"
         ],
@@ -376,7 +376,7 @@
                 "@@+http_archive+actions_runner//:Runner.Worker/Runner.Worker.csproj"
               ],
               "staged_files": {
-                "@@//cmd/provider-github/worker:csharp/Worker.props": "Runner.Worker/Hrc/Worker.props"
+                "@@//cmd/provider-github/worker:csharp/Worker.props": "Runner.Worker/Mirum/Worker.props"
               }
             }
           }

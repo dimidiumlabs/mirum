@@ -146,7 +146,7 @@ func (c *ForgeConfig) NewQueue(id, version string) (provider.Queue, error) {
 		ID: id, Name: string(c.ID), Group: c.Group, Labels: c.Labels,
 		Version: version, RunnerVersion: runnerVersion,
 		NewClient: func() (*scaleset.Client, error) {
-			return c.newClient(scaleset.SystemInfo{System: "hrc", Version: version})
+			return c.newClient(scaleset.SystemInfo{System: "mirum", Version: version})
 		},
 	})
 }

@@ -21,10 +21,10 @@ import (
 // Run the real entry point in a subprocess so exit codes and the absence of
 // service/process startup are covered, not just the config loader.
 func TestCheckConfigProcess(t *testing.T) {
-	if os.Getenv("HRC_TEST_CHECK_CONFIG") != "1" {
+	if os.Getenv("MIRUM_TEST_CHECK_CONFIG") != "1" {
 		return
 	}
-	os.Args = append([]string{"hrcd"}, flag.Args()...)
+	os.Args = append([]string{"mirum-daemon"}, flag.Args()...)
 	main()
 	os.Exit(0)
 }
@@ -39,7 +39,7 @@ func TestCheckConfig(t *testing.T) {
 	}{
 		{"json", ".json", `{"instanceId":"host"}`, "", ""},
 		{"temporary json", "", `{"instanceId":"host"}`, "json", ""},
-		{"missing account", ".json", strings.Replace(poolConfigJSON, `"user":"builder"`, `"user":"hrc_missing_7f4e3d"`, 1), "", "hrc_missing_7f4e3d"},
+		{"missing account", ".json", strings.Replace(poolConfigJSON, `"user":"builder"`, `"user":"mirum_missing_7f4e3d"`, 1), "", "mirum_missing_7f4e3d"},
 		{"invalid reference", ".json", strings.Replace(poolConfigJSON, `"slot":"workers"`, `"slot":"missing"`, 1), "", "unknown slot pool"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestCheckConfig(t *testing.T) {
 				args = append(args, "-config-format", tt.format)
 			}
 			cmd := exec.Command(self, args...)
-			cmd.Env = append(os.Environ(), "HRC_TEST_CHECK_CONFIG=1")
+			cmd.Env = append(os.Environ(), "MIRUM_TEST_CHECK_CONFIG=1")
 			cmd.Dir = dir
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
@@ -67,7 +67,7 @@ func TestCheckConfig(t *testing.T) {
 				if err := json.Unmarshal(stdout, &diagnostic); err != nil {
 					t.Fatalf("identity diagnostic: %v; stdout=%s", err, stdout)
 				}
-				if diagnostic.Kind != "space_identity" || !strings.Contains(diagnostic.Message, "hrc_missing_7f4e3d") {
+				if diagnostic.Kind != "space_identity" || !strings.Contains(diagnostic.Message, "mirum_missing_7f4e3d") {
 					t.Fatalf("identity diagnostic: %+v", diagnostic)
 				}
 			} else if len(stdout) != 0 {
@@ -80,7 +80,7 @@ func TestCheckConfig(t *testing.T) {
 			} else if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || !strings.Contains(string(output), tt.want) {
 				t.Fatalf("config-check: %v, output=%s, want exit 1 and %q", err, output, tt.want)
 			}
-			if _, err := os.Stat(filepath.Join(dir, "hrc")); !os.IsNotExist(err) {
+			if _, err := os.Stat(filepath.Join(dir, "mirum")); !os.IsNotExist(err) {
 				t.Fatalf("config-check created daemon state: %v", err)
 			}
 		})
@@ -100,7 +100,7 @@ func TestSpaceUsesConfiguredAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
-	name := "hrcm"
+	name := "mirum-monitor"
 	if goruntime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -130,7 +130,7 @@ func TestSpaceRejectsMissingAccount(t *testing.T) {
 	if err := json.Unmarshal([]byte(poolConfigJSON), &cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Spaces[0].Base().User = "hrc_missing_7f4e3d"
+	cfg.Spaces[0].Base().User = "mirum_missing_7f4e3d"
 	pool := &runtime.Pool{}
 	defer pool.Close()
 	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, nil, pool)

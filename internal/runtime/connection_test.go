@@ -55,7 +55,7 @@ func TestConnectionDone(t *testing.T) {
 func TestAnonymousChild(t *testing.T) {
 	var pool Pool
 	child, err := pool.Start(t.Context(), ChildSpec{
-		Command: Command{Path: os.Args[0], Args: []string{"hrc-anonymous-child"}, Stderr: os.Stderr},
+		Command: Command{Path: os.Args[0], Args: []string{"mirum-anonymous-child"}, Stderr: os.Stderr},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestAnonymousChildPipeFallback(t *testing.T) {
 	defer input.Close()
 	defer output.Close()
 	child, err := StartChild(t.Context(), Command{
-		Path: os.Args[0], Args: []string{"hrc-anonymous-child"},
+		Path: os.Args[0], Args: []string{"mirum-anonymous-child"},
 		files: []*os.File{input, output}, Stderr: os.Stderr,
 	})
 	if err != nil {
@@ -153,7 +153,7 @@ func TestAnonymousPreservesStdio(t *testing.T) {
 	var pool Pool
 	child, err := pool.Start(t.Context(), ChildSpec{
 		Command: Command{
-			Path: os.Args[0], Args: []string{"hrc-stdio-child"},
+			Path: os.Args[0], Args: []string{"mirum-stdio-child"},
 			Input: true, Stdout: &stdout, Stderr: &stderr,
 		},
 	})

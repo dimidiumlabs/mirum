@@ -12,7 +12,7 @@ import (
 	"os/exec"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 // PipeDirection is relative to the child process.
@@ -125,7 +125,7 @@ func (p *Child) startProcess(ctx context.Context, config Command) error {
 		p.cmd.Env = g.environment(config.Env)
 	}
 	p.cmd.Stdout, p.cmd.Stderr = config.Stdout, config.Stderr
-	p.cmd.WaitDelay = hrcconfig.ProcessWaitDelay
+	p.cmd.WaitDelay = mirumconfig.ProcessWaitDelay
 	var childPipes []*os.File
 	defer func() {
 		for _, f := range childPipes {
@@ -207,7 +207,7 @@ func (p *Child) Kill() error {
 	}
 	// Windows can report access denied for an already exiting process. Use
 	// the same termination confirmation as group cleanup before reporting it.
-	err := p.kill(time.Now().Add(hrcconfig.ProcessExitTimeout))
+	err := p.kill(time.Now().Add(mirumconfig.ProcessExitTimeout))
 	if errors.Is(err, os.ErrProcessDone) {
 		return nil
 	}

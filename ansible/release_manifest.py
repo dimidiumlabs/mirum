@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Generate hrc's release-pinned Ansible variables from the release archives."""
+"""Generate mirum's release-pinned Ansible variables from the release archives."""
 
 import argparse
 import hashlib
@@ -27,7 +27,7 @@ def release_manifest(artifacts: Path) -> tuple[str, dict]:
     manifest = {}
     for platform in PLATFORMS:
         os_name, arch = platform.split("-")
-        filename = f"hrc-{arch}-{os_name}-{version}.tar.gz"
+        filename = f"mirum-{arch}-{os_name}-{version}.tar.gz"
         path = artifacts / filename
         with tarfile.open(path, "r:gz") as archive:
             target = next(
@@ -53,9 +53,9 @@ def write_manifest(artifacts: Path, output: Path):
     with open(output, "w") as f:
         json.dump(
             {
-                "_hrc_service_release_version": version,
-                "_hrc_service_release_source": "@ARTIFACT_SOURCE@",
-                "_hrc_service_release_artifacts": manifest,
+                "_mirum_service_release_version": version,
+                "_mirum_service_release_source": "@ARTIFACT_SOURCE@",
+                "_mirum_service_release_artifacts": manifest,
             },
             f,
         )
@@ -69,7 +69,7 @@ def main():
 
     versions = [file for file in args.artifacts if file.name == "VERSION"]
     if len(versions) != 1:
-        parser.error("Stage VERSION and all six hrc archives in dist/release")
+        parser.error("Stage VERSION and all six mirum archives in dist/release")
 
     write_manifest(versions[0].parent, args.output)
 

@@ -1,7 +1,7 @@
 Changelog
 =========
 
-Notable changes to hrc, in the format of
+Notable changes to Mirum, in the format of
 `Keep a Changelog <https://keepachangelog.com/en/1.1.0/>`__. Versions follow
 `Semantic Versioning <https://semver.org/>`__.
 
@@ -15,8 +15,8 @@ Added
   per call. Deletion retains home/profile data unless explicitly requested;
   service removal retains independently managed identities and secrets.
 - Resolve ``{secret: name}`` from secret role results and restart the service
-  for referenced changes. Explicit HRC sources remain unmanaged.
-- Add ``hrcd -config-check`` and ``-config-format``. Validate space identities
+  for referenced changes. Explicit Mirum sources remain unmanaged.
+- Add ``mirum-daemon -config-check`` and ``-config-format``. Validate space identities
   and Unix home ownership/permissions without starting processes or resolving
   secrets; Ansible displays safe identity errors without exposing configuration.
 - ``subcommand`` secret source, optional cache ``ttl`` for all secret sources,
@@ -28,23 +28,27 @@ Added
 Changed
 ~~~~~~~
 
-- Replace the Ansible ``install``/``remove`` roles with ``dimidiumlabs.hrc.service``.
-  Use ``hrc_state`` (``present``, ``absent``, ``started`` or ``stopped``)
-  and ``hrc_autostart``; no compatibility roles or variable aliases remain.
-- Install hrc on Linux with other init systems without managing a service;
+- Rename the project to Mirum, with the Go module ``dimidiumlabs.io/mirum``,
+  ``mirum-*`` executables and release archives, the ``dimidiumlabs.mirum``
+  Ansible collection, and ``MIRUM_*`` environment variables. Service accounts,
+  configuration and installation directories now use ``mirum``.
+- Replace the Ansible ``install``/``remove`` roles with ``dimidiumlabs.mirum.service``.
+  Use ``mirum_state`` (``present``, ``absent``, ``started`` or ``stopped``)
+  and ``mirum_autostart``; no compatibility roles or variable aliases remain.
+- Install mirum on Linux with other init systems without managing a service;
   leave startup, shutdown and supervision to the operator.
 - Remove legacy installation migrations and obsolete-artifact cleanup from
   the collection and Unix hooks; document only current-layout upgrades.
-- Replace WinSW with native Windows SCM integration in ``hrcd.exe``. Handle
+- Replace WinSW with native Windows SCM integration in ``mirum-daemon.exe``. Handle
   stop and pre-shutdown requests with graceful cleanup; write rotating service
   logs through ``slog``.
-- Run the Windows service as the dedicated virtual account ``NT SERVICE\hrc``
+- Run the Windows service as the dedicated virtual account ``NT SERVICE\mirum``
   instead of ``LocalService``.
 - Reread GitHub credentials on authentication renewal; require exactly one of
   ``app``, ``pat`` or ``jwt``.
 - Re-license the GitHub provider, including its runner integration, tests, build
   files and patches, under MIT. Shared core and tooling remain BSD-3-Clause.
-- Rename the space monitor executable from ``hrcs`` to ``hrcm``.
+- Rename the space monitor executable from ``hrcs`` to ``mirum-monitor``.
 - Use inherited control descriptors instead of filesystem sockets for monitor,
   queue and worker RPC. Pass read/write fd or handle values as two positional
   arguments; keep standard input, output and error independent of the protocol.
@@ -52,15 +56,15 @@ Changed
   command timeouts in ``internal/config``.
 - Reduce the per-message local gRPC limit from 64 MiB to 256 KiB in both
   directions, including serialized protobuf overhead.
-- Isolate GitHub acquisition and execution in ``hrcp-github-queue`` and
-  ``hrcp-github-worker`` provider processes. The ``hrcd`` daemon coordinates
-  acquisition and routes jobs to a separate ``hrcm`` monitor for each space.
+- Isolate GitHub acquisition and execution in ``mirum-github-queue`` and
+  ``mirum-github-worker`` provider processes. The ``mirum-daemon`` daemon coordinates
+  acquisition and routes jobs to a separate ``mirum-monitor`` monitor for each space.
   The worker replaces ``hrcw-github``.
-- Prepare space directories in ``hrcm`` relative to its working directory.
+- Prepare space directories in ``mirum-monitor`` relative to its working directory.
   Give each process slot separate home, cache, temporary and work directories;
   start workers in the work directory and retain slot log directories on cleanup.
   Clear stale slots and space temporary files at startup, reset slot temporary
-  files before each job, and expose storage paths through ``HRC_*`` variables.
+  files before each job, and expose storage paths through ``MIRUM_*`` variables.
 - Pass runner settings and resource paths directly to the worker, without the
   former runner configuration environment variables. Ignore ``.env`` files
   rather than loading them into provider processes.

@@ -61,38 +61,38 @@ func validateSpaceUser(u *User) error {
 	if u.uid == 0 {
 		return fmt.Errorf("space user %q must not be root", u.Name)
 	}
-	if u.Name == "hrc" {
-		return fmt.Errorf("space user must not be the hrc account")
+	if u.Name == "mirum" {
+		return fmt.Errorf("space user must not be the mirum account")
 	}
-	account, err := user.Lookup("hrc")
+	account, err := user.Lookup("mirum")
 	if err == nil {
 		if account.Uid == strconv.FormatUint(uint64(u.uid), 10) {
-			return fmt.Errorf("space user %q must not share the hrc account UID", u.Name)
+			return fmt.Errorf("space user %q must not share the mirum account UID", u.Name)
 		}
 	} else {
 		var missing user.UnknownUserError
 		if !errors.As(err, &missing) {
-			return fmt.Errorf("lookup hrc account: %w", err)
+			return fmt.Errorf("lookup mirum account: %w", err)
 		}
 	}
-	group, err := user.LookupGroup("hrc")
+	group, err := user.LookupGroup("mirum")
 	if err == nil {
 		gid, err := strconv.ParseUint(group.Gid, 10, 32)
 		if err != nil {
-			return fmt.Errorf("hrc group ID: %w", err)
+			return fmt.Errorf("mirum group ID: %w", err)
 		}
 		if u.gid == uint32(gid) {
-			return fmt.Errorf("space user %q must not belong to the hrc group", u.Name)
+			return fmt.Errorf("space user %q must not belong to the mirum group", u.Name)
 		}
 		for _, id := range u.groups {
 			if id == uint32(gid) {
-				return fmt.Errorf("space user %q must not belong to the hrc group", u.Name)
+				return fmt.Errorf("space user %q must not belong to the mirum group", u.Name)
 			}
 		}
 	} else {
 		var missing user.UnknownGroupError
 		if !errors.As(err, &missing) {
-			return fmt.Errorf("lookup hrc group: %w", err)
+			return fmt.Errorf("lookup mirum group: %w", err)
 		}
 	}
 	return validateSpaceHome(u)

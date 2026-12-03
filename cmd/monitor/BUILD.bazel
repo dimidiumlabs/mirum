@@ -7,7 +7,7 @@ load("//tools/check:sources.bzl", "check_sources")
 check_sources()
 
 go_library(
-    name = "hrcm_lib",
+    name = "monitor_lib",
     srcs = glob(
         ["*.go"],
         exclude = ["*_test.go"],
@@ -28,17 +28,18 @@ go_library(
 )
 
 go_binary(
-    name = "hrcm",
-    embed = [":hrcm_lib"],
+    name = "monitor",
+    basename = "mirum-monitor",
+    embed = [":monitor_lib"],
     pure = "on",
     visibility = ["//visibility:public"],
 )
 
 go_test(
-    name = "hrcm_test",
+    name = "monitor_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
-    embed = [":hrcm_lib"],
+    embed = [":monitor_lib"],
     deps = [
         "//internal/config",
         "//internal/provider",

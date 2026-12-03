@@ -61,7 +61,7 @@ resolve_version() (
     return
     ;;
   dev | snapshot) ;;
-  *) fail 'HRC_BUILD_MODE must be release, dev or snapshot' ;;
+  *) fail 'MIRUM_BUILD_MODE must be release, dev or snapshot' ;;
   esac
 
   ref=HEAD
@@ -83,19 +83,19 @@ resolve_version() (
 )
 
 main() (
-  base=${HRC_VERSION:-}
+  base=${MIRUM_VERSION:-}
   if [ -z "$base" ]; then
     base=$(cat "$ROOT/VERSION")
     base="${base#"${base%%[![:space:]]*}"}"
     base="${base%"${base##*[![:space:]]}"}"
   fi
-  mode=${HRC_BUILD_MODE:-$(resolve_mode "$base")}
-  commit=${HRC_COMMIT:-$(git_value rev-parse --short=12 HEAD)}
+  mode=${MIRUM_BUILD_MODE:-$(resolve_mode "$base")}
+  commit=${MIRUM_COMMIT:-$(git_value rev-parse --short=12 HEAD)}
   commit=${commit:-unknown}
   version=$(resolve_version "$base" "$mode" "$commit")
-  printf 'STABLE_HRC_VERSION %s\n' "$version"
+  printf 'STABLE_MIRUM_VERSION %s\n' "$version"
   full_commit=$(git_value rev-parse HEAD)
-  printf 'STABLE_HRC_COMMIT %s\n' "${full_commit:-unknown}"
+  printf 'STABLE_MIRUM_COMMIT %s\n' "${full_commit:-unknown}"
 )
 
 main

@@ -20,7 +20,7 @@ func TestPGroupEnvironment(t *testing.T) {
 		t.Fatal("groups must have distinct, nonempty tracking identities")
 	}
 	t.Setenv(trackingGroupEnv, "inherited")
-	t.Setenv("HRC_PGROUP_INHERITED", "present")
+	t.Setenv("MIRUM_PGROUP_INHERITED", "present")
 	for _, env := range [][]string{nil, {}, {trackingGroupEnv + "=caller", "VALUE=with spaces", trackingGroupEnv + "=duplicate"}} {
 		original := append([]string{}, env...)
 		got := g.environment(env)
@@ -36,7 +36,7 @@ func TestPGroupEnvironment(t *testing.T) {
 					t.Fatalf("wrong tracking identity: %q", entry)
 				}
 			}
-			inherited = inherited || entry == "HRC_PGROUP_INHERITED=present"
+			inherited = inherited || entry == "MIRUM_PGROUP_INHERITED=present"
 		}
 		if count != 1 || inherited != (env == nil) {
 			t.Fatalf("environment(%v) = %v", env, got)

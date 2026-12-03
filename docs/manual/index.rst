@@ -9,7 +9,7 @@ when adding another host or changing an existing installation.
    build tools, and service environment <./host-preparation.rst>`__.
 2. **Set up GitHub access.** Choose repository- or organization-level
    registration and prepare a `GitHub App or PAT <./github-auth.rst>`__.
-3. **Install hrc.** Use `Ansible (recommended) or release archives
+3. **Install mirum.** Use `Ansible (recommended) or release archives
    <./installation.rst>`__, verify the release, supply credentials and
    configuration, and start the service.
 4. **Configure a workflow.** Connect ``runs-on`` to your configured runners and

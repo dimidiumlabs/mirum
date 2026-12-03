@@ -12,9 +12,9 @@ path = [
   ".gitmodules",
   ".mailmap",
 
-  # hrc configs
+  # mirum configs
   "VERSION",
-  "cmd/daemon/pkg/hrc.json",
+  "cmd/daemon/pkg/mirum.json",
   "tools/site/assets/**",
 
   # any lock files

@@ -118,15 +118,15 @@ config_setting(
 )
 
 WORKER_STAGED_FILES = {
-    "//internal/provider:provider.proto": "Runner.Worker/Hrc/provider.proto",
+    "//internal/provider:provider.proto": "Runner.Worker/Mirum/provider.proto",
     "@actions_runner//:build_constants": "Runner.Sdk/BuildConstants.cs",
-} | {source: "Runner.Worker/Hrc/" + source.split("/")[-1] for source in glob(["csharp/*"])}
+} | {source: "Runner.Worker/Mirum/" + source.split("/")[-1] for source in glob(["csharp/*"])}
 
 msbuild_publish(
-    name = "hrcp-github-worker",
+    name = "worker",
     srcs = ["@actions_runner//:msbuild_sources"],
     assembly_name = "Runner.Worker",
-    binary_name = "hrcp-github-worker",
+    binary_name = "mirum-github-worker",
     packages = ["@msbuild_feed//:packages"],
     project = "Runner.Worker/Runner.Worker.csproj",
     properties = select({
@@ -172,8 +172,8 @@ py_test(
     name = "runtime_config_test",
     size = "small",
     srcs = ["runtime_config_test.py"],
-    args = ["$(rootpath :hrcp-github-worker)"],
-    data = [":hrcp-github-worker"],
+    args = ["$(rootpath :worker)"],
+    data = [":worker"],
 )
 
 go_test(
@@ -181,12 +181,12 @@ go_test(
     size = "small",
     srcs = ["rpc_test.go"],
     args = [
-        "-worker=$(rlocationpath :hrcp-github-worker)",
+        "-worker=$(rlocationpath :worker)",
         "-channel-test=$(rlocationpath :channel_test_binary)",
     ],
     data = [
         ":channel_test_binary",
-        ":hrcp-github-worker",
+        ":worker",
     ],
     deps = [
         "//internal/config",
@@ -200,11 +200,11 @@ go_test(
 
 pkg_files(
     name = "worker_files",
-    srcs = [":hrcp-github-worker"],
+    srcs = [":worker"],
     attributes = pkg_attributes(mode = "0755"),
     renames = select({
-        "@platforms//os:windows": {":hrcp-github-worker": "hrcp-github-worker.exe"},
-        "//conditions:default": {":hrcp-github-worker": "hrcp-github-worker"},
+        "@platforms//os:windows": {":worker": "mirum-github-worker.exe"},
+        "//conditions:default": {":worker": "mirum-github-worker"},
     }),
     strip_prefix = strip_prefix.files_only(),
 )

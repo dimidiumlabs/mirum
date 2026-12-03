@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -47,11 +47,11 @@ func launchQueue(ctx context.Context, command []string, pool *runtime.Pool, user
 	if len(command) == 0 {
 		return nil, errors.New("queue command is required")
 	}
-	startup, stop := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+	startup, stop := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer stop()
 	lifetime, cancel := context.WithCancel(context.Background())
 	p := &queueProcess{ctx: lifetime, cancel: cancel, ready: make(chan struct{}),
-		server: grpc.NewServer(grpc.MaxRecvMsgSize(hrcconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(hrcconfig.GRPCMaxMessageSize))}
+		server: grpc.NewServer(grpc.MaxRecvMsgSize(mirumconfig.GRPCMaxMessageSize), grpc.MaxSendMsgSize(mirumconfig.GRPCMaxMessageSize))}
 	RegisterQueueServiceServer(p.server, p)
 	context.AfterFunc(lifetime, p.server.Stop)
 	var err error
@@ -110,7 +110,7 @@ func (p *queueProcess) Close() {
 	p.once.Do(func() {
 		p.cancel()
 		p.server.Stop()
-		p.child.Close(hrcconfig.ProcessExitTimeout)
+		p.child.Close(mirumconfig.ProcessExitTimeout)
 	})
 }
 
@@ -121,7 +121,7 @@ func (q *ProcessQueue) Serve(ctx context.Context, demand Demand) <-chan Handle {
 		pool = &runtime.Pool{}
 	}
 	go func() {
-		startup, stop := context.WithTimeout(ctx, hrcconfig.ProcessStartTimeout)
+		startup, stop := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 		defer stop()
 		child, err := launchQueue(startup, q.Command, pool, q.User)
 		if err != nil {
@@ -171,7 +171,7 @@ func (q *ProcessQueue) Serve(ctx context.Context, demand Demand) <-chan Handle {
 			select {
 			case <-ctx.Done():
 				// A wedged child must not hold daemon shutdown forever.
-				shutdown, cancel := context.WithTimeout(context.Background(), hrcconfig.QueueStopTimeout)
+				shutdown, cancel := context.WithTimeout(context.Background(), mirumconfig.QueueStopTimeout)
 				abort := context.AfterFunc(shutdown, c.cancel)
 				defer func() { abort(); cancel() }()
 				c.send(&QueueInput{Command: &QueueInput_StopAcquisition{StopAcquisition: true}})
@@ -256,7 +256,7 @@ func (q *ProcessQueue) Serve(ctx context.Context, demand Demand) <-chan Handle {
 							cancel()
 						}
 					case <-acquisition.Done():
-						cleanup, cancel := context.WithTimeout(context.Background(), hrcconfig.JobCleanupTimeout)
+						cleanup, cancel := context.WithTimeout(context.Background(), mirumconfig.JobCleanupTimeout)
 						defer cancel()
 						h.Finish(cleanup, Canceled, nil)
 						h.Close(cleanup)

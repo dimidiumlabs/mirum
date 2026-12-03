@@ -19,12 +19,12 @@ from release_manifest import PLATFORMS, release_manifest, write_manifest
 
 SOURCE = Path(sys.argv.pop(1)).resolve().parent
 WINDOWS = Path(sys.argv.pop(1)).resolve()
-HRCD = Path(sys.argv.pop(1)).resolve()
+MIRUM_DAEMON = Path(sys.argv.pop(1)).resolve()
 VERSION = "0.4.0-dev.12+abc01"
 ARTIFACT_SOURCE = "https://artifacts.example.test/release"
 CONFIG = yaml.safe_load("""
 instanceId: check
-spaces: [{id: build, type: host, user: hrc_missing_7f4e3d}]
+spaces: [{id: build, type: host, user: mirum_missing_7f4e3d}]
 slots: [{id: workers, space: build, type: pgroup}]
 forges:
   - id: github
@@ -56,7 +56,7 @@ class CollectionTest(unittest.TestCase):
             os_name, arch = platform.split("-")
             content = f"{arch}-{os_name}".encode()
             with tarfile.open(
-                self.artifacts / f"hrc-{arch}-{os_name}-{VERSION}.tar.gz", "w:gz"
+                self.artifacts / f"mirum-{arch}-{os_name}-{VERSION}.tar.gz", "w:gz"
             ) as archive:
                 member = tarfile.TarInfo("./TARGET")
                 member.size = len(content)
@@ -73,7 +73,9 @@ class CollectionTest(unittest.TestCase):
         tasks = yaml.safe_load(
             (SOURCE / "roles/service/tasks/present_unix.yml").read_text()
         )
-        self.configure = next(t["block"] for t in tasks if t["name"] == "Configure hrc")
+        self.configure = next(
+            t["block"] for t in tasks if t["name"] == "Configure mirum"
+        )
 
     def cli(self, module, *args, expected=0):
         result = subprocess.run(
@@ -107,7 +109,7 @@ class CollectionTest(unittest.TestCase):
         )
 
     def source_collection(self):
-        path = self.root / "collections/ansible_collections/dimidiumlabs/hrc"
+        path = self.root / "collections/ansible_collections/dimidiumlabs/mirum"
         path.parent.mkdir(parents=True)
         path.symlink_to(SOURCE, target_is_directory=True)
 
@@ -160,7 +162,7 @@ class CollectionTest(unittest.TestCase):
         for platform, artifact in manifest.items():
             os_name, arch = platform.split("-")
             self.assertEqual(
-                artifact["filename"], f"hrc-{arch}-{os_name}-{VERSION}.tar.gz"
+                artifact["filename"], f"mirum-{arch}-{os_name}-{VERSION}.tar.gz"
             )
             self.assertEqual(
                 artifact["sha256"],
@@ -175,9 +177,19 @@ class CollectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "semantic version"):
             release_manifest(self.artifacts)
 
+    def test_windows_service_sid(self):
+        # Windows derives virtual service account SIDs from the upper-case name.
+        digest = hashlib.sha1("mirum".upper().encode("utf-16-le")).digest()
+        expected = "S-1-5-80-" + "-".join(
+            str(int.from_bytes(digest[offset : offset + 4], "little"))
+            for offset in range(0, len(digest), 4)
+        )
+        variables = yaml.safe_load((SOURCE / "vars/windows.yml").read_text())
+        self.assertEqual(variables["service_sid"], expected)
+
     def test_filters(self):
         plugin = filter_plugin("secret")
-        source = {"type": "file", "value": "/etc/hrc/secrets/token"}
+        source = {"type": "file", "value": "/etc/mirum/secrets/token"}
         results = {
             "token": {"state": "present", "source": source, "changed": True},
             "unused": {"state": "present", "changed": True},
@@ -212,8 +224,12 @@ class CollectionTest(unittest.TestCase):
             metadata = json.load(collection.extractfile("MANIFEST.json"))[
                 "collection_info"
             ]
+            self.assertEqual(metadata["namespace"], "dimidiumlabs")
+            self.assertEqual(metadata["name"], "mirum")
             self.assertEqual(metadata["version"], VERSION)
-            url = f"https://dimidiumlabs.io/hrc/doc/{VERSION}/manual/installation.html"
+            url = (
+                f"https://dimidiumlabs.io/mirum/doc/{VERSION}/manual/installation.html"
+            )
             self.assertEqual(metadata["documentation"], url)
             self.assertIn(
                 url + "#ansible-collection",
@@ -222,11 +238,11 @@ class CollectionTest(unittest.TestCase):
             self.assertEqual(
                 json.load(collection.extractfile("roles/service/vars/release.yml")),
                 {
-                    "_hrc_service_release_version": VERSION,
-                    "_hrc_service_release_source": ARTIFACT_SOURCE,
-                    "_hrc_service_release_artifacts": release_manifest(self.artifacts)[
-                        1
-                    ],
+                    "_mirum_service_release_version": VERSION,
+                    "_mirum_service_release_source": ARTIFACT_SOURCE,
+                    "_mirum_service_release_artifacts": release_manifest(
+                        self.artifacts
+                    )[1],
                 },
             )
             tasks = yaml.safe_load(
@@ -251,7 +267,7 @@ class CollectionTest(unittest.TestCase):
             self.assertEqual(
                 by_name[order[0]]["ansible.windows.win_service"],
                 {
-                    "name": "hrc",
+                    "name": "mirum",
                     "start_mode": "disabled",
                     "failure_actions": [],
                     "state": "stopped",
@@ -259,14 +275,14 @@ class CollectionTest(unittest.TestCase):
             )
             self.assertEqual(
                 by_name[order[2]]["ansible.windows.win_file"]["path"],
-                r"{{ _hrc_service_path.runtime }}\.hrc-release",
+                r"{{ _mirum_service_path.runtime }}\.mirum-release",
             )
             gate = by_name[order[1]]["ansible.windows.win_powershell"]
             self.assertEqual(
                 gate["parameters"],
                 {
-                    "Bin": "{{ _hrc_service_path.bin }}",
-                    "Runtime": "{{ _hrc_service_path.runtime }}",
+                    "Bin": "{{ _mirum_service_path.bin }}",
+                    "Runtime": "{{ _mirum_service_path.runtime }}",
                 },
             )
             self.assertIn(
@@ -280,8 +296,8 @@ class CollectionTest(unittest.TestCase):
                 for t in install
                 if t["name"] == "Register native service and configure recovery"
             )
-            self.assertEqual(service["username"], r"NT SERVICE\hrc")
-            self.assertEqual(service["path"], "{{ _hrc_service_command }}")
+            self.assertEqual(service["username"], r"NT SERVICE\mirum")
+            self.assertEqual(service["path"], "{{ _mirum_service_command }}")
             self.assertTrue(service["failure_actions_on_non_crash_failure"])
             self.assertEqual(service["pre_shutdown_timeout_ms"], 60000)
             self.assertEqual(
@@ -291,7 +307,7 @@ class CollectionTest(unittest.TestCase):
         imports = [
             {
                 "ansible.builtin.import_role": {
-                    "name": f"dimidiumlabs.hrc.{role}",
+                    "name": f"dimidiumlabs.mirum.{role}",
                     "tasks_from": task.name,
                 }
             }
@@ -308,26 +324,26 @@ class CollectionTest(unittest.TestCase):
             t for t in tasks if t["name"] == "Decide whether installation is required"
         )
         command = (
-            r'"C:\Program Files\hrc\hrcd.exe" '
-            r'-config "C:\ProgramData\hrc\hrc.json"'
+            r'"C:\Program Files\mirum\mirum-daemon.exe" '
+            r'-config "C:\ProgramData\mirum\mirum.json"'
         )
-        service = {"path": command, "username": r"NT SERVICE\hrc"}
+        service = {"path": command, "username": r"NT SERVICE\mirum"}
         variables = {
-            "_hrc_service_command": command,
-            "_hrc_service_release_version": VERSION,
-            "_hrc_service_installed": {"rc": 0, "stdout": VERSION + "\r\n"},
-            "_hrc_service_info": {"exists": True, "services": [service]},
-            "_hrc_service_runtime": {"stat": {"exists": True}},
+            "_mirum_service_command": command,
+            "_mirum_service_release_version": VERSION,
+            "_mirum_service_installed": {"rc": 0, "stdout": VERSION + "\r\n"},
+            "_mirum_service_info": {"exists": True, "services": [service]},
+            "_mirum_service_runtime": {"stat": {"exists": True}},
         }
         cases = [
             ("Current installation", {}, False),
             (
                 "Case-insensitive service identity and command",
                 {
-                    "_hrc_service_info": {
+                    "_mirum_service_info": {
                         "exists": True,
                         "services": [
-                            {"path": command.upper(), "username": r"nt service\HRC"}
+                            {"path": command.upper(), "username": r"nt service\Mirum"}
                         ],
                     }
                 },
@@ -336,7 +352,7 @@ class CollectionTest(unittest.TestCase):
             (
                 "Wrong service identity",
                 {
-                    "_hrc_service_info": {
+                    "_mirum_service_info": {
                         "exists": True,
                         "services": [{**service, "username": "LocalSystem"}],
                     }
@@ -345,25 +361,25 @@ class CollectionTest(unittest.TestCase):
             ),
             (
                 "Missing service",
-                {"_hrc_service_info": {"exists": False, "services": []}},
+                {"_mirum_service_info": {"exists": False, "services": []}},
                 True,
             ),
             (
                 "Missing runtime marker",
-                {"_hrc_service_runtime": {"stat": {"exists": False}}},
+                {"_mirum_service_runtime": {"stat": {"exists": False}}},
                 True,
             ),
             (
                 "Different release",
-                {"_hrc_service_installed": {"rc": 0, "stdout": "older release"}},
+                {"_mirum_service_installed": {"rc": 0, "stdout": "older release"}},
                 True,
             ),
             (
                 "Missing executable",
-                {"_hrc_service_installed": {}},
+                {"_mirum_service_installed": {}},
                 True,
             ),
-            ("Different command", {"_hrc_service_command": "other"}, True),
+            ("Different command", {"_mirum_service_command": "other"}, True),
         ]
         self.play(
             {
@@ -375,7 +391,7 @@ class CollectionTest(unittest.TestCase):
                             decide,
                             {
                                 "ansible.builtin.assert": {
-                                    "that": f"_hrc_service_install_needed == {str(expected).lower()}"
+                                    "that": f"_mirum_service_install_needed == {str(expected).lower()}"
                                 }
                             },
                         ],
@@ -394,26 +410,29 @@ class CollectionTest(unittest.TestCase):
             copy["ansible.builtin.copy"].pop(key)
         config_dir = self.root / "config"
         config_dir.mkdir()
-        dest = config_dir / "hrc.json"
+        dest = config_dir / "mirum.json"
         dest.write_text("working configuration")
         variables = {
-            "_hrc_service_path": {"bin": str(HRCD.parent), "config": str(config_dir)},
-            "_hrc_service_config_defaults": {},
+            "_mirum_service_path": {
+                "bin": str(MIRUM_DAEMON.parent),
+                "config": str(config_dir),
+            },
+            "_mirum_service_config_defaults": {},
         }
         for config, message in (
             (
                 {"instanceId": "host", "typo": "must-not-leak"},
                 "Detailed output is hidden",
             ),
-            (CONFIG, "hrc_missing_7f4e3d"),
+            (CONFIG, "mirum_missing_7f4e3d"),
         ):
             with self.subTest(message=message):
-                variables["_hrc_service_secret_plan"] = {"config": config}
+                variables["_mirum_service_secret_plan"] = {"config": config}
                 output = self.play({"tasks": [task]}, variables, "--diff", expected=2)
                 self.assertIn(message, output)
                 self.assertNotIn("must-not-leak", output)
                 self.assertEqual(dest.read_text(), "working configuration")
-        variables["_hrc_service_secret_plan"] = {"config": {"instanceId": "host"}}
+        variables["_mirum_service_secret_plan"] = {"config": {"instanceId": "host"}}
         self.play({"tasks": [task]}, variables)
         self.assertEqual(json.loads(dest.read_text()), {"instanceId": "host"})
         self.assertRegex(self.play({"tasks": [task]}, variables), r"\bchanged=0\b")
@@ -422,26 +441,26 @@ class CollectionTest(unittest.TestCase):
         self.source_collection()
         play = yaml.safe_load("""
 roles:
-  - role: dimidiumlabs.hrc.identity
-    vars: {hrc_identity_name: hrc-test-space}
-  - role: dimidiumlabs.hrc.identity
-    vars: {hrc_identity_name: hrc-test-retired, hrc_identity_state: absent}
-  - role: dimidiumlabs.hrc.secret
-    vars: {hrc_secret_name: test-key, hrc_secret_value: must-not-leak}
-  - role: dimidiumlabs.hrc.secret
-    vars: {hrc_secret_name: retired-key, hrc_secret_state: absent}
+  - role: dimidiumlabs.mirum.identity
+    vars: {mirum_identity_name: mirum-test-space}
+  - role: dimidiumlabs.mirum.identity
+    vars: {mirum_identity_name: mirum-test-retired, mirum_identity_state: absent}
+  - role: dimidiumlabs.mirum.secret
+    vars: {mirum_secret_name: test-key, mirum_secret_value: must-not-leak}
+  - role: dimidiumlabs.mirum.secret
+    vars: {mirum_secret_name: retired-key, mirum_secret_state: absent}
 tasks:
   - ansible.builtin.assert:
       that:
-        - "'value' not in hrc_secret_results['test-key']"
-        - hrc_secret_results['test-key'].state == 'present'
-        - hrc_secret_results['retired-key'].state == 'absent'
-        - not hrc_secret_results['retired-key'].changed
+        - "'value' not in mirum_secret_results['test-key']"
+        - mirum_secret_results['test-key'].state == 'present'
+        - mirum_secret_results['retired-key'].state == 'absent'
+        - not mirum_secret_results['retired-key'].changed
   - ansible.builtin.set_fact:
-      _hrc_service_secret_plan: "{{ {'pat': {'secret': 'test-key'}} | dimidiumlabs.hrc.secret_plan(hrc_secret_results) }}"
+      _mirum_service_secret_plan: "{{ {'pat': {'secret': 'test-key'}} | dimidiumlabs.mirum.secret_plan(mirum_secret_results) }}"
 handlers:
   - name: Record managed secret changes
-    listen: hrc service restart
+    listen: mirum service restart
     ansible.builtin.debug: {msg: managed secret changed}
 """)
         # Older controllers do not reject append=true without groups themselves.
@@ -456,7 +475,7 @@ handlers:
             )
         }
         play["tasks"][0]["ansible.builtin.assert"]["that"].append(
-            "_test_identity_append == (hrc_identity_groups | length > 0)"
+            "_test_identity_append == (mirum_identity_groups | length > 0)"
         )
         play["tasks"].append(
             next(
@@ -491,27 +510,27 @@ handlers:
                 "distribution_major_version": "12",
             },
             # Validate the real package selection without managing host packages.
-            "_hrc_service_packages": [],
-            "_hrc_service_paths": {
+            "_mirum_service_packages": [],
+            "_mirum_service_paths": {
                 "linux": {
                     key: str(root / key)
                     for key in ("config", "state", "logs", "bin", "runtime", "service")
                 }
             },
-            "hrc_config": CONFIG,
-            "hrc_artifact_source": str(self.artifacts),
+            "mirum_config": CONFIG,
+            "mirum_artifact_source": str(self.artifacts),
         }
-        play = {"roles": ["dimidiumlabs.hrc.service"]}
+        play = {"roles": ["dimidiumlabs.mirum.service"]}
         output = self.play(play, variables, "--check", "--diff")
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
         # A bad archive must never be extracted or installed.
-        with (self.artifacts / f"hrc-amd64-linux-{VERSION}.tar.gz").open(
+        with (self.artifacts / f"mirum-amd64-linux-{VERSION}.tar.gz").open(
             "ab"
         ) as stream:
             stream.write(b"tampered")
         output = self.play(play, variables, expected=2)
-        self.assertIn("hrc archive SHA-256 mismatch", output)
+        self.assertIn("mirum archive SHA-256 mismatch", output)
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
         for manager, state, expected in (
@@ -524,25 +543,30 @@ handlers:
                 variables["ansible_facts"].pop("service_mgr", None)
                 if manager:
                     variables["ansible_facts"]["service_mgr"] = manager
-                variables["hrc_state"] = state
+                variables["mirum_state"] = state
                 output = self.play(play, variables, "--check", expected=expected)
                 message = (
                     "started/stopped require systemd or OpenRC"
                     if expected
-                    else "Would install hrc"
+                    else "Would install mirum"
                 )
                 self.assertIn(message, output)
                 self.assertFalse(root.exists())
         variables.update(
-            hrc_state="absent", hrc_config=None, hrc_artifact_source="unused"
+            mirum_state="absent", mirum_config=None, mirum_artifact_source="unused"
         )
-        names = {"hrcd", "hrcm", "hrcp-github-queue", "hrcp-github-worker"}
+        names = {
+            "mirum-daemon",
+            "mirum-monitor",
+            "mirum-github-queue",
+            "mirum-github-worker",
+        }
         files = {f"bin/{name}": name for name in names | {"custom"}}
         files.update(
             {
-                "runtime/.hrc-release": VERSION,
+                "runtime/.mirum-release": VERSION,
                 "service": "unmanaged service",
-                "config/hrc.json": "{}",
+                "config/mirum.json": "{}",
                 "config/secrets/token": "retained credential",
             }
         )
@@ -551,17 +575,17 @@ handlers:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(contents)
         self.play(play, variables, "--check")
-        self.assertTrue((root / "bin/hrcd").exists())
+        self.assertTrue((root / "bin/mirum-daemon").exists())
         self.assertTrue((root / "runtime").exists())
         self.play(play, variables)
         self.assertEqual({p.name for p in (root / "bin").iterdir()}, {"custom"})
         self.assertFalse((root / "runtime").exists())
         self.assertEqual((root / "service").read_text(), "unmanaged service")
-        self.assertTrue((root / "config/hrc.json").exists())
+        self.assertTrue((root / "config/mirum.json").exists())
         self.assertRegex(self.play(play, variables), r"\bchanged=0\b")
-        variables["hrc_remove_data"] = True
+        variables["mirum_remove_data"] = True
         self.play(play, variables)
-        self.assertFalse((root / "config/hrc.json").exists())
+        self.assertFalse((root / "config/mirum.json").exists())
         self.assertEqual(
             (root / "config/secrets/token").read_text(), "retained credential"
         )

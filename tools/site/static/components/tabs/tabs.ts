@@ -18,7 +18,7 @@ function savedChoice(group: string): string | null {
   if (!group) return null;
   if (choices.has(group)) return choices.get(group)!;
   try {
-    return localStorage.getItem(`hrc:tabs:${group}`);
+    return localStorage.getItem(`mirum:tabs:${group}`);
   } catch {
     // Storage can be disabled; the component still works within this page.
     return null;
@@ -46,7 +46,7 @@ function choose(tabs: TabSet, index: number): void {
     }
   }
   try {
-    localStorage.setItem(`hrc:tabs:${tabs.group}`, label);
+    localStorage.setItem(`mirum:tabs:${tabs.group}`, label);
   } catch {
     // Remembering a preference must never be required to switch tabs.
   }
