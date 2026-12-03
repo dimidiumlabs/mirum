@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 syntax = "proto3";
 package hrc.space.v1;
-option go_package = "dimidiumlabs.io/hrc/internal/space";
+option go_package = "dimidiumlabs.io/mirum/internal/space";
 
 service Monitor {
   rpc Init(InitRequest) returns (InitResponse);

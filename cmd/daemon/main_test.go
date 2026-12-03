@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 // Run the real entry point in a subprocess so exit codes and the absence of

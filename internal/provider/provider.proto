@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 syntax = "proto3";
 package hrc.provider;
-option go_package = "dimidiumlabs.io/hrc/internal/provider";
+option go_package = "dimidiumlabs.io/mirum/internal/provider";
 
 message Failure {
   string message = 1;

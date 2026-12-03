@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/resource"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 // Controller implements the daemon's fanout and owns active jobs, routing

@@ -119,9 +119,9 @@ filegroup(
     visibility = ["//ansible:__pkg__"],
 )
 
-# gazelle:prefix dimidiumlabs.io/hrc
-# gazelle:resolve go dimidiumlabs.io/hrc/internal/provider //internal/provider
-# gazelle:resolve go dimidiumlabs.io/hrc/internal/space //internal/space
+# gazelle:prefix dimidiumlabs.io/mirum
+# gazelle:resolve go dimidiumlabs.io/mirum/internal/provider //internal/provider
+# gazelle:resolve go dimidiumlabs.io/mirum/internal/space //internal/space
 # gazelle:exclude dist
 
 gazelle(name = "gazelle")

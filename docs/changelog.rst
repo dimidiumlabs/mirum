@@ -249,10 +249,10 @@ Builds for ``amd64`` and ``arm64`` on Linux, macOS and Windows, bundling GitHub
 Actions runner 2.338.0, with checksums in ``SHASUMS256.txt`` and build provenance
 attestations.
 
-.. _Unreleased: https://github.com/dimidiumlabs/hrc/compare/v0.5.0...HEAD
-.. _0.5.0: https://github.com/dimidiumlabs/hrc/compare/v0.4.0...v0.5.0
-.. _0.4.0: https://github.com/dimidiumlabs/hrc/compare/v0.3.0...v0.4.0
-.. _0.3.0: https://github.com/dimidiumlabs/hrc/compare/v0.2.0...v0.3.0
-.. _0.2.0: https://github.com/dimidiumlabs/hrc/compare/v0.1.1...v0.2.0
-.. _0.1.1: https://github.com/dimidiumlabs/hrc/compare/v0.1.0...v0.1.1
-.. _0.1.0: https://github.com/dimidiumlabs/hrc/releases/tag/v0.1.0
+.. _Unreleased: https://github.com/dimidiumlabs/mirum/compare/v0.5.0...HEAD
+.. _0.5.0: https://github.com/dimidiumlabs/mirum/compare/v0.4.0...v0.5.0
+.. _0.4.0: https://github.com/dimidiumlabs/mirum/compare/v0.3.0...v0.4.0
+.. _0.3.0: https://github.com/dimidiumlabs/mirum/compare/v0.2.0...v0.3.0
+.. _0.2.0: https://github.com/dimidiumlabs/mirum/compare/v0.1.1...v0.2.0
+.. _0.1.1: https://github.com/dimidiumlabs/mirum/compare/v0.1.0...v0.1.1
+.. _0.1.0: https://github.com/dimidiumlabs/mirum/releases/tag/v0.1.0

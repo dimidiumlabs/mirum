@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 	"errors"
 	"math"
 	"os"

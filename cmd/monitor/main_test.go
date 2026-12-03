@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/runtime"
-	"dimidiumlabs.io/hrc/internal/space"
+	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestMain(m *testing.M) {

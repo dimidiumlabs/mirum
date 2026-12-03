@@ -12,7 +12,7 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/listener",
+    importpath = "dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/listener",
     visibility = ["//cmd/provider-github/queue:__subpackages__"],  # keep
     deps = [
         "@org_golang_x_oauth2//:oauth2",

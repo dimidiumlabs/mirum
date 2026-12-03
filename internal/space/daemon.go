@@ -12,9 +12,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
 )
 

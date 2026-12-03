@@ -11,8 +11,8 @@ import (
 	"os"
 	"testing"
 
-	"dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/listener"
-	"dimidiumlabs.io/hrc/internal/provider"
+	"dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/listener"
+	"dimidiumlabs.io/mirum/internal/provider"
 )
 
 func TestRunPayloadDoesNotCarryListenerCredentials(t *testing.T) {

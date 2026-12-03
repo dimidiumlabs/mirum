@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
-	"dimidiumlabs.io/hrc/internal/slot"
-	"dimidiumlabs.io/hrc/internal/space"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/slot"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 type testRequest struct{ Mode string }

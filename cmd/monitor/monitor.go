@@ -12,12 +12,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
-	"dimidiumlabs.io/hrc/internal/slot"
-	slotpgroup "dimidiumlabs.io/hrc/internal/slot-pgroup"
-	"dimidiumlabs.io/hrc/internal/space"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/slot"
+	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 // allocation grants exclusive use of a slot until release.

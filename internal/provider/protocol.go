@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 )
 
 func EncodeFailure(err error) *Failure {

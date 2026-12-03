@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"dimidiumlabs.io/hrc/internal/provider"
+	"dimidiumlabs.io/mirum/internal/provider"
 )
 
 // ErrUnavailable is a terminal loss of this monitor generation. Its Runs

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 )
 
 func checkError(t *testing.T, err error, want string) {

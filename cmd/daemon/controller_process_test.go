@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/resource"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 func TestControllerHeapProcessPeer(t *testing.T) {

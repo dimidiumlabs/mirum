@@ -8,9 +8,9 @@ import (
 	"errors"
 	"log/slog"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/resource"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 // runtime.Pool remains the low-level child membership mechanism inside each

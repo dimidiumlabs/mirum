@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

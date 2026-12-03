@@ -6,7 +6,7 @@ package spacehost
 import (
 	"fmt"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 )
 
 // Config describes a host space.

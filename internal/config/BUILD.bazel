@@ -12,9 +12,9 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),  # keep
-    importpath = "dimidiumlabs.io/hrc/internal/config",
+    importpath = "dimidiumlabs.io/mirum/internal/config",
     visibility = ["//:__subpackages__"],
-    x_defs = {"dimidiumlabs.io/hrc/internal/config.Version": "{STABLE_HRC_VERSION}"},
+    x_defs = {"dimidiumlabs.io/mirum/internal/config.Version": "{STABLE_HRC_VERSION}"},
     deps = [
         "@in_yaml_go_yaml_v4//:yaml",
     ],

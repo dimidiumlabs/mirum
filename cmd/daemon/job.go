@@ -10,10 +10,10 @@ import (
 	"log/slog"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/resource"
-	"dimidiumlabs.io/hrc/internal/space"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func (v *Controller) Failed() <-chan struct{} { return v.failed }

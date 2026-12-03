@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	jobdata "dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/job"
-	"dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/listener"
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
+	jobdata "dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/job"
+	"dimidiumlabs.io/mirum/cmd/provider-github/queue/internal/listener"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
 
 	"github.com/actions/scaleset"
 )

@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 	"github.com/actions/scaleset"
 	"github.com/golang-jwt/jwt/v5"
 )

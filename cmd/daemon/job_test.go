@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/space"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestRunJobCompletesWithProviderResult(t *testing.T) {

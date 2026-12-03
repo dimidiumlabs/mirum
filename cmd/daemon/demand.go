@@ -11,10 +11,10 @@ import (
 	"os"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
-	"dimidiumlabs.io/hrc/internal/space"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 // Demands binds space IDs to acquisition budgets without exposing spaces.

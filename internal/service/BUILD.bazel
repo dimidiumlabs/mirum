@@ -12,7 +12,7 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/hrc/internal/service",
+    importpath = "dimidiumlabs.io/mirum/internal/service",
     visibility = ["//cmd/daemon:__pkg__"],
     deps = ["//internal/runtime"] + select({
         "@rules_go//go/platform:windows": [

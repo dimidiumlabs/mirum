@@ -11,7 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/provider"
+	"dimidiumlabs.io/mirum/internal/provider"
 )
 
 func TestControllerDrainsWhenAllQueuesClose(t *testing.T) {

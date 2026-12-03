@@ -15,7 +15,7 @@ import (
 	"time"
 	"unsafe"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 	"golang.org/x/sys/windows"
 )
 

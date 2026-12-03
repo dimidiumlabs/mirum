@@ -5,7 +5,7 @@
 package job
 
 import (
-	"dimidiumlabs.io/hrc/internal/provider"
+	"dimidiumlabs.io/mirum/internal/provider"
 	"encoding/json"
 	"errors"
 	"fmt"

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/resource"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/resource"
 )
 
 func TestFinalizerBoundsWaitingForRunCleanup(t *testing.T) {

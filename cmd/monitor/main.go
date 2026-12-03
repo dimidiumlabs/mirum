@@ -14,8 +14,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 var (

@@ -7,8 +7,8 @@ import (
 	"context"
 	"sync/atomic"
 
-	"dimidiumlabs.io/hrc/internal/resource"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 // managedQueue keeps the provider's process membership alive until all jobs

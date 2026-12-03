@@ -247,7 +247,7 @@ class SiteTest(unittest.TestCase):
                         "".join(page.title_text).endswith(" · Hosted Runner Controller")
                     )
                     self.assertIn(
-                        "https://github.com/dimidiumlabs/hrc", page.header_links
+                        "https://github.com/dimidiumlabs/mirum", page.header_links
                     )
                     self.assertEqual(len(page.header_links), 2)
                     self.assertNotIn("site-sidebar__title", html)

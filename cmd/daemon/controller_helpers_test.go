@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/space"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 type fakeSpace struct {

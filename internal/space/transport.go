@@ -8,7 +8,7 @@ import (
 	"net"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

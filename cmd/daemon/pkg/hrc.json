@@ -27,7 +27,7 @@
     {
       "id": "hrc-builds",
       "type": "github",
-      "url": "https://github.com/dimidiumlabs/hrc",
+      "url": "https://github.com/dimidiumlabs/mirum",
       "group": "default",
       "labels": [
         "linux",

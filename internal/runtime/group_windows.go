@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 type pgroupPlatform struct {

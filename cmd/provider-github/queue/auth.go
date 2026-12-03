@@ -12,7 +12,7 @@ import (
 	"github.com/actions/scaleset"
 	"github.com/golang-jwt/jwt/v5"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 )
 
 func (c *ForgeConfig) newClient(info scaleset.SystemInfo) (*scaleset.Client, error) {

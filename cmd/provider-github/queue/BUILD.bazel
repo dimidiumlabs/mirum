@@ -21,7 +21,7 @@ go_library(
         exclude = ["*_test.go"],
     ),
     embedsrcs = ["runner-version.txt"],
-    importpath = "dimidiumlabs.io/hrc/cmd/provider-github/queue",
+    importpath = "dimidiumlabs.io/mirum/cmd/provider-github/queue",
     visibility = ["//visibility:private"],
     deps = [
         "//cmd/provider-github/queue/internal/job",

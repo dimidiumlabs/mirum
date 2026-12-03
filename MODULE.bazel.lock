@@ -342,7 +342,7 @@
     "//tools/rules_msbuild:dependencies.bzl%dependencies": {
       "os:linux,arch:amd64": {
         "bzlTransitiveDigest": "3Eoej/hUK4QlzhyU++2tVmC8x+6GSeh27TLQDId5guQ=",
-        "usagesDigest": "wuICdyGHYPHPV9BblBKkuDRRE2tOyGFVSf63JTanqDU=",
+        "usagesDigest": "tc5Aewle+nuPhU3BCXiuEUD7RNgO5akRrkfkuhmxkfs=",
         "recordedInputs": [
           "REPO_MAPPING:,actions_runner +http_archive+actions_runner"
         ],
@@ -581,7 +581,7 @@
     "@@rules_dotnet+//dotnet:extensions.bzl%dotnet": {
       "general": {
         "bzlTransitiveDigest": "uEHkcHo+qz0mZXMqN4Q7wBRkPontx/Bonzh6vyzfwyM=",
-        "usagesDigest": "doPO6iNPl+Mlsu6lgVWXto46xXPH0hDqftbvQ7LZ4DE=",
+        "usagesDigest": "dETzxGY0EDsU9toTEICdsQ6kpWw8ZO06m8d5gstRg5s=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "dotnet_x86_64-apple-darwin": {

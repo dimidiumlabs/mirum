@@ -12,7 +12,7 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),  # keep
-    importpath = "dimidiumlabs.io/hrc/cmd/monitor",
+    importpath = "dimidiumlabs.io/mirum/cmd/monitor",
     visibility = ["//visibility:private"],
     deps = [
         "//internal/config",

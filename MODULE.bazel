@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-module(name = "hrc")
+module(name = "mirum")
 
 bazel_dep(name = "aspect_rules_lint", version = "2.9.1")
 bazel_dep(name = "buildifier_prebuilt", version = "10.2.0")
@@ -130,7 +130,7 @@ http_archive(
     urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
     sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
     strip_prefix = "runner-%s/src" % RUNNER_VERSION,
-    build_file_content = 'load("@hrc//cmd/provider-github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
+    build_file_content = 'load("@mirum//cmd/provider-github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
     patches = [
         "//cmd/provider-github/worker:patch/runtime-config.patch",
         "//cmd/provider-github/worker:patch/grpc.patch",

@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 // Pool owns direct children, not OS groups, provider state or restart policy.

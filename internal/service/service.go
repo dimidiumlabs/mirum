@@ -8,7 +8,7 @@ import (
 	"context"
 	"os/signal"
 
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 // Run starts the application and waits for its shutdown, including cleanup.

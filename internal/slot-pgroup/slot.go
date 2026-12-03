@@ -10,9 +10,9 @@ import (
 	"os"
 	"sync"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
-	"dimidiumlabs.io/hrc/internal/slot"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/slot"
 )
 
 // Environment supplies a prepared workspace and its storage lifecycle.

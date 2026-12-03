@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/space"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestControllerInvalidConfigurationIsFatal(t *testing.T) {

@@ -1,4 +1,4 @@
-module dimidiumlabs.io/hrc
+module dimidiumlabs.io/mirum
 
 go 1.27.3
 

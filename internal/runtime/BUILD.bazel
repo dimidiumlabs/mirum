@@ -12,7 +12,7 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/hrc/internal/runtime",
+    importpath = "dimidiumlabs.io/mirum/internal/runtime",
     visibility = ["//visibility:public"],
     deps = ["//internal/config"] + select({
         "@rules_go//go/platform:darwin": [

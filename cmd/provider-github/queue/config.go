@@ -10,8 +10,8 @@ import (
 	"net/url"
 	"strings"
 
-	"dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
+	"dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
 	"github.com/actions/scaleset"
 )
 

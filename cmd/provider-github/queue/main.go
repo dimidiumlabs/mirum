@@ -12,8 +12,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 func main() {

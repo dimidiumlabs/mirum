@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 type Directories struct {

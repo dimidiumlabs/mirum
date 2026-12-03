@@ -4,7 +4,7 @@
 package slotpgroup
 
 import (
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 	"fmt"
 )
 

@@ -12,7 +12,7 @@ import (
 	"os/exec"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 // PipeDirection is relative to the child process.

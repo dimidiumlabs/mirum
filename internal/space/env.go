@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"dimidiumlabs.io/hrc/internal/config"
+	"dimidiumlabs.io/mirum/internal/config"
 )
 
 // EnvSpace owns the space layout and storage lifetimes. Its root is hrcm's cwd.

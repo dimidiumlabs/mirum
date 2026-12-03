@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
 
 	"github.com/actions/scaleset"
 )

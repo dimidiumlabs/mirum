@@ -17,7 +17,7 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/hrc/cmd/daemon",
+    importpath = "dimidiumlabs.io/mirum/cmd/daemon",
     visibility = ["//:__pkg__"],  # keep
     deps = [
         "//internal/config",

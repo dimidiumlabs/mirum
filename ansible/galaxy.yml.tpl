@@ -7,7 +7,7 @@ namespace: dimidiumlabs
 version: '@VERSION@'
 authors: [Nikolay Govorov]
 license: [BSD-3-Clause, MIT]
-repository: https://github.com/dimidiumlabs/hrc
+repository: https://github.com/dimidiumlabs/mirum
 
 readme: README.md
 description: Manage Hosted Runner Controller services, space identities and secrets

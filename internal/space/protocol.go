@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/slot"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/slot"
 )
 
 const Version = 1

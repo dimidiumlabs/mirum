@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	hrcconfig "dimidiumlabs.io/hrc/internal/config"
+	hrcconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 const trackingGroupEnv = "RUNNER_TRACKING_GROUP"

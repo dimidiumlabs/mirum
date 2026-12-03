@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
 func TestDrainSignal(t *testing.T) {

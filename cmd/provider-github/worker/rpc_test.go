@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/hrc/internal/config"
-	"dimidiumlabs.io/hrc/internal/provider"
-	"dimidiumlabs.io/hrc/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/config"
+	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/runtime"
 	"github.com/bazelbuild/rules_go/go/runfiles"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
