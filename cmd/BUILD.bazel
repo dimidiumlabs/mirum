@@ -14,19 +14,19 @@ service(
     deps = [
         "//:docs_sources",
         "//:licenses",
-        "//cmd/hrcm",
-        "//cmd/hrcp-github",
+        "//cmd/monitor:hrcm",
+        "//cmd/provider-github:hrcp-github",
     ],
     os = OS,
     arch = ARCH,
-    bin = "//cmd/hrcd:hrcd",
+    bin = "//cmd/daemon:hrcd",
     executable = "hrcd",
     privileged = True,
     args = [
         "-config",
         "{config}",
     ],
-    config = "//cmd/hrcd:pkg/hrc.json",
+    config = "//cmd/daemon:pkg/hrc.json",
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

@@ -11,7 +11,7 @@ import (
 	"os"
 	"testing"
 
-	"dimidiumlabs.io/hrc/cmd/hrcp-github/queue/internal/listener"
+	"dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/listener"
 	"dimidiumlabs.io/hrc/internal/provider"
 )
 

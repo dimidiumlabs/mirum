@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: MIT
+
+load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup")
+load("//tools/check:sources.bzl", "check_sources")
+
+check_sources(
+    deps = [
+        "//cmd/provider-github/queue",
+        "//cmd/provider-github/queue/internal/job",
+        "//cmd/provider-github/queue/internal/listener",
+        "//cmd/provider-github/worker",
+    ],
+)
+
+# The release consumes the provider as one unit: queue, worker and resources.
+pkg_filegroup(
+    name = "hrcp-github",
+    srcs = [
+        "//cmd/provider-github/queue:queue_files",
+        "//cmd/provider-github/worker:runner",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//cmd/provider-github/queue:queue_test",
+        "//cmd/provider-github/queue/internal/listener:listener_test",
+        "//cmd/provider-github/worker:runtime_config_test",
+        "//cmd/provider-github/worker:worker_test",
+    ],
+)

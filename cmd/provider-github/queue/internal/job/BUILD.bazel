@@ -9,7 +9,7 @@ check_sources()
 go_library(
     name = "job",
     srcs = ["job.go"],
-    importpath = "dimidiumlabs.io/hrc/cmd/hrcp-github/queue/internal/job",
-    visibility = ["//cmd/hrcp-github/queue:__subpackages__"],
+    importpath = "dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/job",
+    visibility = ["//cmd/provider-github/queue:__subpackages__"],
     deps = ["//internal/provider"],
 )

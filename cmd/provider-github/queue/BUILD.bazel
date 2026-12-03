@@ -21,11 +21,11 @@ go_library(
         exclude = ["*_test.go"],
     ),
     embedsrcs = ["runner-version.txt"],
-    importpath = "dimidiumlabs.io/hrc/cmd/hrcp-github/queue",
+    importpath = "dimidiumlabs.io/hrc/cmd/provider-github/queue",
     visibility = ["//visibility:private"],
     deps = [
-        "//cmd/hrcp-github/queue/internal/job",
-        "//cmd/hrcp-github/queue/internal/listener",
+        "//cmd/provider-github/queue/internal/job",
+        "//cmd/provider-github/queue/internal/listener",
         "//internal/config",
         "//internal/provider",
         "//internal/runtime",
@@ -46,7 +46,7 @@ go_test(
     srcs = glob(["*_test.go"]),
     embed = [":queue_lib"],
     deps = [
-        "//cmd/hrcp-github/queue/internal/listener",
+        "//cmd/provider-github/queue/internal/listener",
         "//internal/config",
         "//internal/provider",
         "@com_github_actions_scaleset//:scaleset",
@@ -59,5 +59,5 @@ pkg_files(
     srcs = [":hrcp-github-queue"],
     attributes = pkg_attributes(mode = "0755"),
     strip_prefix = strip_prefix.files_only(),
-    visibility = ["//cmd/hrcp-github:__pkg__"],
+    visibility = ["//cmd/provider-github:__pkg__"],
 )

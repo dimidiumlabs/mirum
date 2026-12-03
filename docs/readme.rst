@@ -177,7 +177,7 @@ The shared hrc core and tooling are licensed under
 
 For convenience, providers are licensed under the license of the main runner:
 
-- The GitHub provider in ``cmd/hrcp-github/`` is licensed under
+- The GitHub provider in ``cmd/provider-github/`` is licensed under
   `MIT <../LICENSES/MIT.txt>`__. This covers the queue, Worker adapter,
   and upstream runner patches.
 

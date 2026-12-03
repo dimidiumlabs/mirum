@@ -14,7 +14,7 @@ path = [
 
   # hrc configs
   "VERSION",
-  "cmd/hrcd/pkg/hrc.json",
+  "cmd/daemon/pkg/hrc.json",
   "tools/site/assets/**",
 
   # any lock files

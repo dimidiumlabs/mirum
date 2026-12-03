@@ -16,9 +16,9 @@ check_sources(
     deps = [
         "//ansible",
         "//cmd",
-        "//cmd/hrcd",
-        "//cmd/hrcm",
-        "//cmd/hrcp-github",
+        "//cmd/daemon",
+        "//cmd/monitor",
+        "//cmd/provider-github",
         "//internal/config",
         "//internal/provider",
         "//internal/resource",
@@ -130,9 +130,9 @@ test_suite(
     name = "tests",
     tests = [
         "//ansible:collection_test",
-        "//cmd/hrcd:hrcd_test",
-        "//cmd/hrcm:hrcm_test",
-        "//cmd/hrcp-github:test",
+        "//cmd/daemon:hrcd_test",
+        "//cmd/monitor:hrcm_test",
+        "//cmd/provider-github:test",
         "//internal/config:config_test",
         "//internal/provider:provider_test",
         "//internal/resource:resource_test",
@@ -151,18 +151,18 @@ test_suite(
 
 alias(
     name = "runner",
-    actual = "//cmd/hrcp-github/worker:runner",
+    actual = "//cmd/provider-github/worker:runner",
     tags = ["manual"],
 )
 
 alias(
     name = "hrcd",
-    actual = "//cmd/hrcd:hrcd",
+    actual = "//cmd/daemon:hrcd",
     visibility = ["//visibility:public"],
 )
 
 alias(
     name = "hrcm",
-    actual = "//cmd/hrcm:hrcm",
+    actual = "//cmd/monitor:hrcm",
     visibility = ["//visibility:public"],
 )

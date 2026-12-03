@@ -13,7 +13,7 @@ go_library(
         exclude = ["*_test.go"],
     ),
     importpath = "dimidiumlabs.io/hrc/internal/service",
-    visibility = ["//cmd/hrcd:__pkg__"],
+    visibility = ["//cmd/daemon:__pkg__"],
     deps = ["//internal/runtime"] + select({
         "@rules_go//go/platform:windows": [
             "@org_golang_x_sys//windows",

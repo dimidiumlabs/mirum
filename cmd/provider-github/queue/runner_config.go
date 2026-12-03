@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dimidiumlabs.io/hrc/cmd/hrcp-github/queue/internal/listener"
+	"dimidiumlabs.io/hrc/cmd/provider-github/queue/internal/listener"
 )
 
 type runnerRegistration struct {
