@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Stage declared inputs and publish without network package sources."""
+"""Stage and publish the GitHub worker using an offline NuGet feed."""
 
 import argparse
 import os
@@ -18,13 +18,10 @@ def main():
         "output",
         "rid",
         "self_contained",
-        "project",
-        "assembly_name",
         "version",
     ):
         parser.add_argument(name)
-    parser.add_argument("--property", action="append", default=[])
-    parser.add_argument("--staged", nargs=2, action="append", default=[])
+    parser.add_argument("--channel-test", action="store_true")
     parser.add_argument("--source", nargs=2, action="append", default=[])
     parser.add_argument("--package", action="append", default=[])
     args = parser.parse_args()
@@ -35,10 +32,6 @@ def main():
         # the same canonical project paths to resolve transitive references.
         root = Path(temporary).resolve()
         for source, relative in args.source:
-            destination = root / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, destination)
-        for source, relative in args.staged:
             destination = root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
@@ -72,8 +65,13 @@ def main():
             for name, directory in windows_directories.items():
                 directory.mkdir(parents=True, exist_ok=True)
                 environment[name] = str(directory)
-        project = root / args.project
+        assembly = "Channel.Tests" if args.channel_test else "Runner.Worker"
+        project = root / assembly / (assembly + ".csproj")
+        os_name = args.rid.split("-")[0]
         properties = [
+            "-p:BUILD_OS="
+            + {"linux": "Linux", "osx": "OSX", "win": "Windows"}[os_name],
+            f"-p:PackageRuntime={args.rid}",
             f"-p:RuntimeIdentifier={args.rid}",
             "-p:RuntimeIdentifiers=",
             f"-p:SelfContained={args.self_contained}",
@@ -87,7 +85,7 @@ def main():
             "-p:EnableSingleFileAnalyzer=false",
             "-p:DebugType=None",
             f"-p:Version={version}",
-        ] + ["-p:" + value for value in args.property]
+        ]
         subprocess.run(
             [
                 str(sdk),
@@ -117,7 +115,7 @@ def main():
             check=True,
         )
         executable = publish / (
-            args.assembly_name + (".exe" if args.rid.startswith("win-") else "")
+            assembly + (".exe" if args.rid.startswith("win-") else "")
         )
         # Never silently discard dependencies that were not bundled.
         extras = [path.name for path in publish.iterdir() if path != executable]

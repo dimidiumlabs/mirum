@@ -9,6 +9,12 @@ load("//tools/check:sources.bzl", "check_sources")
 load(":tools.bzl", "export_tool")
 
 check_sources(
+    bazel = [
+        "BUILD.bazel",
+        "*.bzl",
+        "*.MODULE.bazel",
+        "site/*.MODULE.bazel",
+    ],
     sh = ["*.sh"],
     py = [
         "*.py",
@@ -17,8 +23,6 @@ check_sources(
     deps = [
         "//tools/check",
         "//tools/renovate",
-        "//tools/rules_ansible",
-        "//tools/rules_msbuild",
         "//tools/rules_service",
     ],
 )

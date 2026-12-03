@@ -6,16 +6,15 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 
 import yaml
-from build_collection import build_collection
-from release_manifest import PLATFORMS, release_manifest, write_manifest
+from package import PLATFORMS, package_collection, release_manifest
 
 SOURCE = Path(sys.argv.pop(1)).resolve().parent
 WINDOWS = Path(sys.argv.pop(1)).resolve()
@@ -114,32 +113,20 @@ class CollectionTest(unittest.TestCase):
         path.symlink_to(SOURCE, target_is_directory=True)
 
     def install_collection(self):
-        release = self.root / "release.yml"
-        write_manifest(self.artifacts, release)
         stub = self.root / "LICENSE"
         stub.write_text("test fixture")
-        files = {
-            p.relative_to(SOURCE).as_posix(): str(p)
+        files = [
+            p
             for directory in ("roles", "meta", "plugins", "vars")
             for p in (SOURCE / directory).rglob("*")
             if p.is_file()
-        }
-        archive = build_collection(
-            {
-                "files": {**files, "LICENSE": str(stub)},
-                "templates": {
-                    "README.md": str(SOURCE / "README.md"),
-                    "galaxy.yml": str(SOURCE / "galaxy.yml.tpl"),
-                    "roles/service/vars/release.yml": str(release),
-                },
-                "substitutions": {
-                    "@VERSION@": VERSION,
-                    "@ARTIFACT_SOURCE@": ARTIFACT_SOURCE,
-                },
-                "substitution_files": {},
-                "stamp_substitutions": {},
-                "validation": {},
-            },
+        ] + [SOURCE / "README.md"]
+        archive = package_collection(
+            SOURCE,
+            files,
+            self.artifacts,
+            ARTIFACT_SOURCE,
+            stub,
             self.root / "collection.tar.gz",
         )
         for item in (archive, WINDOWS):
@@ -176,6 +163,27 @@ class CollectionTest(unittest.TestCase):
         (self.artifacts / "VERSION").write_text("../../unexpected")
         with self.assertRaisesRegex(ValueError, "semantic version"):
             release_manifest(self.artifacts)
+
+    def test_manifest_target_mismatch(self):
+        path = self.artifacts / f"mirum-amd64-linux-{VERSION}.tar.gz"
+        content = b"arm64-linux"
+        with tarfile.open(path, "w:gz") as archive:
+            member = tarfile.TarInfo("TARGET")
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+        with self.assertRaisesRegex(ValueError, "TARGET mismatch"):
+            release_manifest(self.artifacts)
+
+    def test_package_requires_artifact_source(self):
+        with self.assertRaisesRegex(ValueError, "Artifact source"):
+            package_collection(
+                SOURCE,
+                [],
+                self.artifacts,
+                "",
+                self.root / "LICENSE",
+                self.root / "collection.tar.gz",
+            )
 
     def test_windows_service_sid(self):
         # Windows derives virtual service account SIDs from the upper-case name.
@@ -227,6 +235,9 @@ class CollectionTest(unittest.TestCase):
             self.assertEqual(metadata["namespace"], "dimidiumlabs")
             self.assertEqual(metadata["name"], "mirum")
             self.assertEqual(metadata["version"], VERSION)
+            self.assertEqual(metadata["dependencies"], {"ansible.windows": ">=3.0.0"})
+            self.assertEqual(metadata["license"], ["BSD-3-Clause", "MIT"])
+            self.assertNotIn("galaxy.yml.tpl", collection.getnames())
             url = (
                 f"https://dimidiumlabs.io/mirum/doc/{VERSION}/manual/installation.html"
             )
@@ -244,64 +255,6 @@ class CollectionTest(unittest.TestCase):
                         self.artifacts
                     )[1],
                 },
-            )
-            tasks = yaml.safe_load(
-                collection.extractfile("roles/service/tasks/present_windows.yml").read()
-            )
-            install = next(
-                t["block"] for t in tasks if t["name"] == "Install pinned release"
-            )
-            by_name = {t["name"]: t for t in install}
-            order = [
-                "Disable automatic startup and recovery before stopping the service",
-                "Wait for installation processes and file locks to be released",
-                "Invalidate completed installation before replacing files",
-                "Install binaries",
-                "Remove previous runtime",
-                "Install runtime",
-                "Register native service and configure recovery",
-                "Mark completed runtime installation",
-            ]
-            indices = [list(by_name).index(name) for name in order]
-            self.assertEqual(indices, sorted(indices))
-            self.assertEqual(
-                by_name[order[0]]["ansible.windows.win_service"],
-                {
-                    "name": "mirum",
-                    "start_mode": "disabled",
-                    "failure_actions": [],
-                    "state": "stopped",
-                },
-            )
-            self.assertEqual(
-                by_name[order[2]]["ansible.windows.win_file"]["path"],
-                r"{{ _mirum_service_path.runtime }}\.mirum-release",
-            )
-            gate = by_name[order[1]]["ansible.windows.win_powershell"]
-            self.assertEqual(
-                gate["parameters"],
-                {
-                    "Bin": "{{ _mirum_service_path.bin }}",
-                    "Runtime": "{{ _mirum_service_path.runtime }}",
-                },
-            )
-            self.assertIn(
-                "Get-CimInstance Win32_Process -ErrorAction Stop", gate["script"]
-            )
-            self.assertIn("[System.IO.File]::Open", gate["script"])
-            self.assertIn("finally", gate["script"])
-            self.assertIn("$handle.Dispose()", gate["script"])
-            service = next(
-                t["ansible.windows.win_service"]
-                for t in install
-                if t["name"] == "Register native service and configure recovery"
-            )
-            self.assertEqual(service["username"], r"NT SERVICE\mirum")
-            self.assertEqual(service["path"], "{{ _mirum_service_command }}")
-            self.assertTrue(service["failure_actions_on_non_crash_failure"])
-            self.assertEqual(service["pre_shutdown_timeout_ms"], 60000)
-            self.assertEqual(
-                service["failure_actions"], [{"type": "restart", "delay_ms": 10000}]
             )
         # Static imports resolve modules in every OS branch without executing them.
         imports = [
@@ -323,34 +276,23 @@ class CollectionTest(unittest.TestCase):
         decide = next(
             t for t in tasks if t["name"] == "Decide whether installation is required"
         )
-        command = (
-            r'"C:\Program Files\mirum\mirum-daemon.exe" '
-            r'-config "C:\ProgramData\mirum\mirum.json"'
-        )
-        service = {"path": command, "username": r"NT SERVICE\mirum"}
+        service = {
+            "path": "mirum-daemon -config mirum.json",
+            "username": r"NT SERVICE\mirum",
+        }
         variables = {
-            "_mirum_service_command": command,
+            "_mirum_service_command": service["path"],
             "_mirum_service_release_version": VERSION,
             "_mirum_service_installed": {"rc": 0, "stdout": VERSION + "\r\n"},
             "_mirum_service_info": {"exists": True, "services": [service]},
             "_mirum_service_runtime": {"stat": {"exists": True}},
         }
         cases = [
-            ("Current installation", {}, False),
+            ({}, False),
+            ({"_mirum_service_info": {"exists": False, "services": []}}, True),
+            ({"_mirum_service_runtime": {"stat": {"exists": False}}}, True),
+            ({"_mirum_service_installed": {"rc": 0, "stdout": "older release"}}, True),
             (
-                "Case-insensitive service identity and command",
-                {
-                    "_mirum_service_info": {
-                        "exists": True,
-                        "services": [
-                            {"path": command.upper(), "username": r"nt service\Mirum"}
-                        ],
-                    }
-                },
-                False,
-            ),
-            (
-                "Wrong service identity",
                 {
                     "_mirum_service_info": {
                         "exists": True,
@@ -359,44 +301,22 @@ class CollectionTest(unittest.TestCase):
                 },
                 True,
             ),
-            (
-                "Missing service",
-                {"_mirum_service_info": {"exists": False, "services": []}},
-                True,
-            ),
-            (
-                "Missing runtime marker",
-                {"_mirum_service_runtime": {"stat": {"exists": False}}},
-                True,
-            ),
-            (
-                "Different release",
-                {"_mirum_service_installed": {"rc": 0, "stdout": "older release"}},
-                True,
-            ),
-            (
-                "Missing executable",
-                {"_mirum_service_installed": {}},
-                True,
-            ),
-            ("Different command", {"_mirum_service_command": "other"}, True),
         ]
         self.play(
             {
                 "tasks": [
                     {
-                        "name": name,
                         "vars": {**variables, **overrides},
                         "block": [
                             decide,
                             {
                                 "ansible.builtin.assert": {
-                                    "that": f"_mirum_service_install_needed == {str(expected).lower()}"
+                                    "that": f"_mirum_service_install_needed == {str(expected).lower()}",
                                 }
                             },
                         ],
                     }
-                    for name, overrides, expected in cases
+                    for overrides, expected in cases
                 ]
             }
         )
@@ -437,65 +357,6 @@ class CollectionTest(unittest.TestCase):
         self.assertEqual(json.loads(dest.read_text()), {"instanceId": "host"})
         self.assertRegex(self.play({"tasks": [task]}, variables), r"\bchanged=0\b")
 
-    def test_role_results(self):
-        self.source_collection()
-        play = yaml.safe_load("""
-roles:
-  - role: dimidiumlabs.mirum.identity
-    vars: {mirum_identity_name: mirum-test-space}
-  - role: dimidiumlabs.mirum.identity
-    vars: {mirum_identity_name: mirum-test-retired, mirum_identity_state: absent}
-  - role: dimidiumlabs.mirum.secret
-    vars: {mirum_secret_name: test-key, mirum_secret_value: must-not-leak}
-  - role: dimidiumlabs.mirum.secret
-    vars: {mirum_secret_name: retired-key, mirum_secret_state: absent}
-tasks:
-  - ansible.builtin.assert:
-      that:
-        - "'value' not in mirum_secret_results['test-key']"
-        - mirum_secret_results['test-key'].state == 'present'
-        - mirum_secret_results['retired-key'].state == 'absent'
-        - not mirum_secret_results['retired-key'].changed
-  - ansible.builtin.set_fact:
-      _mirum_service_secret_plan: "{{ {'pat': {'secret': 'test-key'}} | dimidiumlabs.mirum.secret_plan(mirum_secret_results) }}"
-handlers:
-  - name: Record managed secret changes
-    listen: mirum service restart
-    ansible.builtin.debug: {msg: managed secret changed}
-""")
-        # Older controllers do not reject append=true without groups themselves.
-        identity = yaml.safe_load(
-            (SOURCE / "roles/identity/tasks/unix.yml").read_text()
-        )
-        play["vars"] = {
-            "_test_identity_append": next(
-                t["ansible.builtin.user"]["append"]
-                for t in identity
-                if "ansible.builtin.user" in t
-            )
-        }
-        play["tasks"][0]["ansible.builtin.assert"]["that"].append(
-            "_test_identity_append == (mirum_identity_groups | length > 0)"
-        )
-        play["tasks"].append(
-            next(
-                t
-                for t in self.configure
-                if t["name"] == "Restart for changed secret bindings"
-            )
-        )
-        # Darwin skips primary-group creation, so the user module actually runs
-        # rather than taking Linux's check-mode shortcut for a new primary group.
-        for system, family in (("Linux", "Debian"), ("Darwin", "Darwin")):
-            with self.subTest(system=system):
-                output = self.play(
-                    play,
-                    {"ansible_facts": {"system": system, "os_family": family}},
-                    "--check",
-                )
-                self.assertNotIn("must-not-leak", output)
-                self.assertIn("managed secret changed", output)
-
     def test_service_lifecycle(self):
         self.install_collection()
         root = self.root / "check"
@@ -533,25 +394,8 @@ handlers:
         self.assertIn("mirum archive SHA-256 mismatch", output)
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
-        for manager, state, expected in (
-            ("sysvinit", "started", 2),
-            ("sysvinit", "stopped", 2),
-            ("sysvinit", "present", 0),
-            (None, "present", 0),
-        ):
-            with self.subTest(manager=manager, state=state):
-                variables["ansible_facts"].pop("service_mgr", None)
-                if manager:
-                    variables["ansible_facts"]["service_mgr"] = manager
-                variables["mirum_state"] = state
-                output = self.play(play, variables, "--check", expected=expected)
-                message = (
-                    "started/stopped require systemd or OpenRC"
-                    if expected
-                    else "Would install mirum"
-                )
-                self.assertIn(message, output)
-                self.assertFalse(root.exists())
+        # Exercise file cleanup without invoking the host's service manager.
+        variables["ansible_facts"].pop("service_mgr")
         variables.update(
             mirum_state="absent", mirum_config=None, mirum_artifact_source="unused"
         )

@@ -2,42 +2,65 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@rules_python//python:pip.bzl", "compile_pip_requirements")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_test.bzl", "py_test")
+load("@rules_python//python/entry_points:py_console_script_binary.bzl", "py_console_script_binary")
 load("//tools/check:sources.bzl", "check_sources")
-load("//tools/rules_ansible:collection.bzl", "collection")
+load(":package.bzl", "collection")
 
-check_sources()
+check_sources(bazel = [
+    "*.bzl",
+    "*.bazel",
+])
+
+exports_files(["requirements.txt"])
+
+compile_pip_requirements(
+    name = "requirements",
+    requirements_in = "requirements.in",
+    requirements_txt = "requirements.txt",
+)
+
+py_console_script_binary(
+    name = "galaxy",
+    pkg = "@ansible_deps//ansible_core",
+    script = "ansible-galaxy",
+    visibility = ["//visibility:public"],
+)
 
 py_binary(
-    name = "release_manifest",
-    srcs = ["release_manifest.py"],
-    main = "release_manifest.py",
+    name = "package",
+    srcs = ["package.py"],
     legacy_create_init = False,
+    deps = [
+        "@ansible_deps//ansible_core",
+        "@ansible_deps//pyyaml",
+    ],
 )
 
 py_test(
     name = "collection_test",
     srcs = [
         "collection_test.py",
-        "release_manifest.py",
+        "package.py",
     ],
     main = "collection_test.py",
     imports = ["."],
     legacy_create_init = False,
     args = [
-        "$(rootpath :galaxy.yml.tpl)",
+        "$(rootpath :README.md)",
         "$(rootpath @ansible_windows_test//file)",
         "$(rootpath //cmd/daemon:daemon)",
     ],
     data = [
-        ":galaxy.yml.tpl",
+        ":README.md",
         ":sources",
         "//cmd/daemon",
         "@ansible_windows_test//file",
     ],
     deps = [
-        "//tools/rules_ansible:builder",
+        "@ansible_deps//ansible_core",
         "@ansible_deps//pyyaml",
     ],
     target_compatible_with = select({
@@ -53,10 +76,7 @@ string_flag(
 
 filegroup(
     name = "sources",
-    srcs = [
-        "README.md",
-        "galaxy.yml.tpl",
-    ] + glob([
+    srcs = ["README.md"] + glob([
         "meta/*.yml",
         "plugins/**/*.py",
         "roles/**/*.yml",
@@ -64,27 +84,8 @@ filegroup(
     ]),
 )
 
-genrule(
-    name = "release_vars",
-    srcs = ["//:ansible_release_artifacts"],
-    outs = ["release.yml"],
-    cmd = "$(execpath :release_manifest) --artifacts $(execpaths //:ansible_release_artifacts) --output $@",
-    tools = [":release_manifest"],
-    tags = ["manual"],
-)
-
 collection(
     name = "collection",
     srcs = [":sources"],
-    files = {
-        "//:LICENSE": "LICENSE",
-    },
-    templates = {
-        ":release_vars": "roles/service/vars/release.yml",
-        "README.md": "README.md",
-        "galaxy.yml.tpl": "galaxy.yml",
-    },
-    settings = {":artifact_source": "@ARTIFACT_SOURCE@"},
-    substitution_files = {"//:dist/release/VERSION": "@VERSION@"},
     tags = ["manual"],
 )

@@ -31,7 +31,7 @@
   separateMajorMinor: true,
 
   // Only edit the input; Bazel regenerates the hashed transitive lockfile.
-  pip_requirements: { managerFilePatterns: ["/^tools/requirements\\.in$/"] },
+  pip_requirements: { managerFilePatterns: ["/^(tools|ansible)/requirements\\.in$/"] },
 
   customManagers: [
     {
@@ -42,7 +42,7 @@
       depNameTemplate: "actions/runner",
       versioningTemplate: "semver",
       extractVersionTemplate: "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
-      managerFilePatterns: ["/^MODULE\\.bazel$/"],
+      managerFilePatterns: ["/^cmd/provider-github/worker/DEPS\\.MODULE\\.bazel$/"],
       matchStrings: ['RUNNER_VERSION = "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
     },
     {
@@ -53,7 +53,7 @@
       depNameTemplate: "node{{{runtimeMajor}}}",
       packageNameTemplate: "node",
       versioningTemplate: "node",
-      managerFilePatterns: ["/^MODULE\\.bazel$/"],
+      managerFilePatterns: ["/^cmd/provider-github/worker/DEPS\\.MODULE\\.bazel$/"],
       matchStrings: [
         '"(?<runtimeMajor>\\d+)": \\("(?<currentValue>\\d+\\.\\d+\\.\\d+)", "[a-f0-9]{64}", "[a-f0-9]{64}"\\)',
       ],
@@ -62,43 +62,13 @@
       customType: "regex",
       description: "Update annotated toolchain versions in Bazel modules",
       depTypeTemplate: "bazel-toolchain",
-      managerFilePatterns: ["/(^|/)MODULE\\.bazel$/"],
+      managerFilePatterns: ["/(^|/)([^/]+\\.)?MODULE\\.bazel$/"],
       // The version must be the first double-quoted string on the next line.
       matchStrings: [
         '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)[ \\t]*\\r?\\n[^"\\r\\n]*"(?<currentValue>[^"\\r\\n]+)"',
       ],
     },
-    {
-      customType: "regex",
-      description: "Update .NET SDKs supported by the pinned rules_dotnet release",
-      depTypeTemplate: "bazel-toolchain",
-      datasourceTemplate: "custom.rules-dotnet-sdk",
-      depNameTemplate: "dotnet-sdk",
-      versioningTemplate: "semver",
-      registryUrlTemplate: "https://raw.githubusercontent.com/bazel-contrib/rules_dotnet/v{{{rulesVersion}}}/dotnet/private/sdk/versions.bzl",
-      managerFilePatterns: ["/(^|/)MODULE\\.bazel$/"],
-      matchStringsStrategy: "recursive",
-      // Carry the BCR module version into the SDK's registry URL, but replace
-      // only the inner SDK declaration. New ruleset support follows its merge.
-      matchStrings: [
-        'bazel_dep\\(name = "rules_dotnet", version = "(?<rulesVersion>[^"\\r\\n]+)"\\)[\\s\\S]*',
-        'dotnet\\.toolchain\\(dotnet_version = "(?<currentValue>[^"\\r\\n]+)"\\)',
-      ],
-    },
   ],
-  customDatasources: {
-    "rules-dotnet-sdk": {
-      format: "plain",
-      transformTemplates: [
-        // Plain datasource input is one release.version per trimmed text line.
-        '$match($join(releases.version, "\\n"), /"(\\d+\\.\\d+\\.\\d+)": \\{([\\s\\S]*?)\\n\\},/)',
-        // Keep only version blocks containing all six project platforms.
-        '($platforms := ["aarch64-apple-darwin", "x86_64-apple-darwin", "arm64-pc-windows-msvc", "x86_64-pc-windows-msvc", "arm64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]; $filter($, function($block) { $count($filter($platforms, function($platform) { $contains($block.groups[1], "\\\"" & $platform & "\\\": {") })) = $count($platforms) }))',
-        // Major SDK migrations remain deliberate, independent of the ruleset.
-        '{"releases": [$[$split(groups[0], ".")[0] = $split("{{{currentValue}}}", ".")[0]].{"version": groups[0]}]}',
-      ],
-    },
-  },
   packageRules: [
     {
       matchManagers: ["npm"],
@@ -150,17 +120,17 @@
     {
       // managerFilePatterns adds to defaults; do not edit the generated lock.
       matchManagers: ["pip_requirements"],
-      matchFileNames: ["!tools/requirements.in"],
+      matchFileNames: ["!{tools,ansible}/requirements.in"],
       enabled: false,
     },
     {
       matchManagers: ["pip_requirements"],
-      matchFileNames: ["tools/requirements.in"],
+      matchFileNames: ["{tools,ansible}/requirements.in"],
       skipArtifactsUpdate: true,
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh python-lock", "tools/renovate/cmd.sh bazel-lock"],
         executionMode: "branch",
-        fileFilters: ["tools/requirements.txt", "MODULE.bazel.lock"],
+        fileFilters: ["tools/requirements.txt", "ansible/requirements.txt", "MODULE.bazel.lock"],
       },
     },
 
@@ -196,9 +166,11 @@
       minimumReleaseAgeBehaviour: "timestamp-optional",
     },
     {
-      matchDatasources: ["custom.rules-dotnet-sdk"],
-      // The support table has no release dates; do not block SDKs indefinitely.
-      minimumReleaseAgeBehaviour: "timestamp-optional",
+      // SDK major migrations remain deliberate, independent of rules_dotnet.
+      matchDatasources: ["dotnet-version"],
+      matchDepNames: ["dotnet-sdk"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
     },
     {
       matchManagers: ["bazelisk", "bazel-module", "custom.regex"],
@@ -226,7 +198,7 @@
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh python-refresh", "tools/renovate/cmd.sh bazel-refresh"],
         executionMode: "branch",
-        fileFilters: ["tools/requirements.txt", "MODULE.bazel.lock"],
+        fileFilters: ["tools/requirements.txt", "ansible/requirements.txt", "MODULE.bazel.lock"],
       },
     },
 
@@ -252,7 +224,7 @@
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh node-lock"],
         executionMode: "branch",
-        fileFilters: ["MODULE.bazel", "MODULE.bazel.lock"],
+        fileFilters: ["cmd/provider-github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
       },
     },
 
@@ -264,13 +236,13 @@
       // Prepare the draft immediately; compatibility is reviewed by hand.
       minimumReleaseAge: "0 days",
       prBodyNotes: [
-        "Manual review required: compare upstream changes with `internal/provider-github/listener`, verify the semantics of `internal/provider-github/worker/patch/`, and check Node runtime requirements before marking this draft ready.",
+        "Manual review required: compare upstream changes with `cmd/provider-github/queue/internal/listener`, verify the semantics of `cmd/provider-github/worker/patch/`, and check Node runtime requirements before marking this draft ready.",
       ],
       skipArtifactsUpdate: true,
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh runner-lock"],
         executionMode: "branch",
-        fileFilters: ["MODULE.bazel", "MODULE.bazel.lock"],
+        fileFilters: ["cmd/provider-github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
       },
     },
   ],

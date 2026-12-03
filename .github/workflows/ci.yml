@@ -207,9 +207,9 @@ jobs:
           galaxy_token=$ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
           unset ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
 
-          bazel build //tools/rules_ansible:galaxy
+          bazel build //ansible:galaxy
           ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN=$galaxy_token \
-            bazel-bin/tools/rules_ansible/galaxy collection publish \
+            bazel-bin/ansible/galaxy collection publish \
               "$PWD/dist/release/ansible-collection-$MIRUM_VERSION.tar.gz" \
               --server galaxy
           unset galaxy_token

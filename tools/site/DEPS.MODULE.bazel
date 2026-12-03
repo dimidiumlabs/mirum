@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Native esbuild CLI: no npm installation or system Node.js required.
+# renovate: datasource=npm depName=esbuild
+ESBUILD_VERSION = "0.28.2"
+
+ESBUILD_PLATFORMS = {
+    "darwin_arm64": "1980cde09749094452b20d36ff267585ccb3f72749c7bc97291cd9996ccf5a2a",
+    "darwin_x64": "abb6a7a895aaf2cc0df36fecc3bf0042479ffec51a643a056d54e9109f27db55",
+    "linux_arm64": "a96dbfa41d3ef5dbd1ef22b1c10d5187be9267e86093a870f06402a7ec931596",
+    "linux_x64": "9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6",
+    "win32_arm64": "b3cffeaa165134f7da679c8619266953afd5f41641a254615a57e757f67c7336",
+    "win32_x64": "7286c3611b6f1f4c4d9ec90adcbc478407ff0d28ead96567f361d53e67613e19",
+}
+
+[
+    http_archive(
+        name = "esbuild_" + platform,
+        urls = ["https://registry.npmjs.org/@esbuild/%s/-/%s-%s.tgz" % (
+            platform.replace("_", "-"),
+            platform.replace("_", "-"),
+            ESBUILD_VERSION,
+        )],
+        sha256 = checksum,
+        strip_prefix = "package",
+        build_file_content = 'exports_files(["%s"])' % ("esbuild.exe" if platform.startswith("win32") else "bin/esbuild"),
+    )
+    for platform, checksum in ESBUILD_PLATFORMS.items()
+]

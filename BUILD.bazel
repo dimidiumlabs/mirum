@@ -130,6 +130,7 @@ test_suite(
     name = "tests",
     tests = [
         "//ansible:collection_test",
+        "//ansible:requirements.test",
         "//cmd/daemon:daemon_test",
         "//cmd/monitor:monitor_test",
         "//cmd/provider-github:test",
@@ -143,16 +144,8 @@ test_suite(
         "//internal/space-host:space-host_test",
         "//tools:requirements.test",
         "//tools:site_test",
-        "//tools/rules_ansible:collection_test",
-        "//tools/rules_ansible:requirements.test",
         "//tools/rules_service:scripts_test",
     ],
-)
-
-alias(
-    name = "runner",
-    actual = "//cmd/provider-github/worker:runner",
-    tags = ["manual"],
 )
 
 alias(
@@ -165,4 +158,10 @@ alias(
     name = "monitor",
     actual = "//cmd/monitor:monitor",
     visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "provider-github",
+    actual = "//cmd/provider-github:provider-github",
+    tags = ["manual"],
 )

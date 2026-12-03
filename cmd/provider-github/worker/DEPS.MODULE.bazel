@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+RUNNER_VERSION = "2.338.2"
+
+http_file(
+    name = "actions_runner_license",
+    urls = ["https://raw.githubusercontent.com/actions/runner/v%s/LICENSE" % RUNNER_VERSION],
+    sha256 = "621a1e0b6163b9d63fe780b9d6f5a7f775a5781065024a1ebf8010726c44cec1",
+    downloaded_file_path = "LICENSE",
+)
+
+http_archive(
+    name = "actions_runner",
+    urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
+    sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
+    strip_prefix = "runner-%s/src" % RUNNER_VERSION,
+    build_file_content = 'load("@mirum//cmd/provider-github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
+    patches = [
+        "//cmd/provider-github/worker:patch/runtime-config.patch",
+        "//cmd/provider-github/worker:patch/grpc.patch",
+    ],
+    patch_args = ["-p2"],
+)
+
+msbuild_deps = use_extension("//cmd/provider-github/worker:runner.bzl", "dependencies")
+use_repo(msbuild_deps, "msbuild_feed")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+
+# Majors follow actions/runner manually; Renovate updates within each major.
+# musl builds come from actions/alpine_nodejs (x64) and unofficial-builds.nodejs.org (arm64).
+NODE = {
+    "20": ("20.20.2", "f21a2253025a5d1a14332a0b1ed48871689c5ca9aa37a6141428944b75de7d91", "7549872a8d1be4670d5219f39dc0aed6e6432c976f3cd25543bc249aa850f041"),
+    "24": ("24.22.1", "8fcd43dd6fd73cd450fc6a077d0d62d816cadcf28d85cca51ff85c65587ca707", "8254125825a3e5e834bd8a260dab4c8303f720464a741506ec27989b9ba1769b"),
+}
+
+[
+    node.toolchain(
+        name = "node" + major,
+        node_version = version,
+    )
+    for major, (version, _, _) in NODE.items()
+]
+
+[
+    node.toolchain(
+        name = "node" + major + "_musl",
+        node_version = version,
+        node_urls = ["{filename}"],
+        node_repositories = {
+            version + "-linux_amd64": [
+                "https://github.com/actions/alpine_nodejs/releases/download/v%s/node-v%s-alpine-x64.tar.gz" % (version, version),
+                "",
+                x64_hash,
+            ],
+            version + "-linux_arm64": [
+                "https://unofficial-builds.nodejs.org/download/release/v%s/node-v%s-linux-arm64-musl.tar.gz" % (version, version),
+                "node-v%s-linux-arm64-musl" % version,
+                arm64_hash,
+            ],
+        },
+    )
+    for major, (version, x64_hash, arm64_hash) in NODE.items()
+]
+
+[
+    use_repo(
+        node,
+        **{
+            version + "_win_" + arch: version + "_windows_" + ("amd64" if arch == "x64" else arch),
+            version + "_darwin_" + arch: version + "_darwin_" + ("amd64" if arch == "x64" else arch),
+            version + "_linux_glibc_" + arch: version + "_linux_" + ("amd64" if arch == "x64" else arch),
+            version + "_linux_musl_" + arch: version + "_musl_linux_" + ("amd64" if arch == "x64" else arch),
+        }
+    )
+    for version in [
+        "node20",
+        "node24",
+    ]
+    for arch in [
+        "x64",
+        "arm64",
+    ]
+]

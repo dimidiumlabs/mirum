@@ -25,7 +25,7 @@ path = [
   "tools/mise.lock",
   "tools/renovate/*.json",
   "tools/requirements.txt",
-  "tools/rules_ansible/requirements.txt",
+  "ansible/requirements.txt",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nikolay Govorov"

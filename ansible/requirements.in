@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 ansible-core==2.19.8
+pyyaml==6.0.3

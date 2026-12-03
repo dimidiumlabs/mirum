@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "python_tools",
+    python_version = "3.13",
+    requirements_lock = "//tools:requirements.txt",
+    target_platforms = [
+        "linux_x86_64",
+        "linux_aarch64",
+        "osx_x86_64",
+        "osx_aarch64",
+        "windows_x86_64",
+        "windows_aarch64",
+    ],
+    download_only = True,
+    experimental_index_url = "https://pypi.org/simple",
+)
+use_repo(pip, "python_tools")
+
+include("//tools:site/DEPS.MODULE.bazel")

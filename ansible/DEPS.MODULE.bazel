@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "ansible_deps",
+    python_version = "3.13",
+    requirements_lock = "//ansible:requirements.txt",
+)
+use_repo(pip, "ansible_deps")
+
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "ansible_windows_test",
+    urls = ["https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/ansible-windows-3.3.0.tar.gz"],
+    sha256 = "1d5793991e342dcbbcd8377e62e3f8443d39c3e625272118dae895ed43f5539c",
+    downloaded_file_path = "ansible-windows-3.3.0.tar.gz",
+)

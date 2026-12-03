@@ -26,7 +26,7 @@ catalog)
   releases=$(jq -Rn '
             [inputs | capture("^    \"(?<major>[0-9]+)\": \\(\"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\", \"(?<x64>[a-f0-9]{64})\", \"(?<arm64>[a-f0-9]{64})\"\\),$")?]
             | map({key: .version, value: {major, x64, arm64}}) | from_entries
-        ' MODULE.bazel)
+        ' cmd/provider-github/worker/DEPS.MODULE.bazel)
   rules_version=$(jq -Rr 'capture("^bazel_dep\\(name = \"rules_nodejs\", version = \"(?<version>[0-9.]+)\"\\)$")? | .version' MODULE.bazel)
   [ -n "$rules_version" ] && [ "$releases" != '{}' ] || {
     echo 'Cannot read Node pins' >&2
@@ -115,8 +115,8 @@ lock)
                       end
                   end
             ) | join("\n")
-        ' MODULE.bazel)
-  printf '%s\n' "$updated" >MODULE.bazel
+        ' cmd/provider-github/worker/DEPS.MODULE.bazel)
+  printf '%s\n' "$updated" >cmd/provider-github/worker/DEPS.MODULE.bazel
   ;;
 *)
   printf 'Usage: %s <catalog|lock>\n' "$0" >&2

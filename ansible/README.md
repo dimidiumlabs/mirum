@@ -1,14 +1,12 @@
 # Mirum Ansible collection
 
-Manage Mirum with the `dimidiumlabs.mirum.service` role on
-Linux, macOS and Windows. Create each space account with an explicit
-`dimidiumlabs.mirum.identity` call, or use existing externally managed accounts.
-The service role installs native runtime dependencies and grants Windows
-service privileges and execution access; it does not create space accounts.
-Explicitly call `dimidiumlabs.mirum.secret` once per
-credential before the service role, which resolves logical references from the
-published source bindings and tracks their change results.
-See the
-[installation guide][installation] for requirements, configuration and examples.
+Ansible roles for managing Mirum on Linux, macOS and Windows.
+
+- `dimidiumlabs.mirum.identity` — manage space accounts.
+- `dimidiumlabs.mirum.secret` — manage credentials and publish their source bindings.
+- `dimidiumlabs.mirum.service` — install and configure Mirum, its runtime dependencies
+  and system service on Linux, macOS and Windows.
+
+See the [installation guide][installation] for requirements, configuration and examples.
 
 [installation]: https://dimidiumlabs.io/mirum/doc/@VERSION@/manual/installation.html#ansible-collection

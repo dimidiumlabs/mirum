@@ -4,11 +4,16 @@
 load("@bazel_skylib//rules:select_file.bzl", "select_file")
 load("@rules_go//go:def.bzl", "go_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
+load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_test.bzl", "py_test")
 load("//tools/check:sources.bzl", "check_sources")
-load("//tools/rules_msbuild:msbuild.bzl", "msbuild_publish")
+load(":runner.bzl", "worker_binary")
 
-check_sources()
+check_sources(bazel = [
+    "BUILD.bazel",
+    "*.bzl",
+    "*.MODULE.bazel",
+])
 
 exports_files([
     "BUILD.bazel",
@@ -117,52 +122,35 @@ config_setting(
     flag_values = {"//:bundled-dotnet": "true"},
 )
 
-WORKER_STAGED_FILES = {
-    "//internal/provider:provider.proto": "Runner.Worker/Mirum/provider.proto",
-    "@actions_runner//:build_constants": "Runner.Sdk/BuildConstants.cs",
-} | {source: "Runner.Worker/Mirum/" + source.split("/")[-1] for source in glob(["csharp/*"])}
+py_binary(
+    name = "publish",
+    srcs = ["publish.py"],
+    legacy_create_init = False,
+)
 
-msbuild_publish(
+filegroup(
+    name = "worker_sources",
+    srcs = glob(["csharp/*"]),
+)
+
+filegroup(
+    name = "channel_test_sources",
+    srcs = glob(["csharp-test/*"]),
+)
+
+worker_binary(
     name = "worker",
-    srcs = ["@actions_runner//:msbuild_sources"],
-    assembly_name = "Runner.Worker",
-    binary_name = "mirum-github-worker",
-    packages = ["@msbuild_feed//:packages"],
-    project = "Runner.Worker/Runner.Worker.csproj",
-    properties = select({
-        ":externals_files_" + platform: {
-            "BUILD_OS": {
-                "darwin": "OSX",
-                "linux": "Linux",
-                "win": "Windows",
-            }[os],
-            "PackageRuntime": {
-                "darwin": "osx",
-                "linux": "linux",
-                "win": "win",
-            }[os] + "-" + arch,
-        }
-        for platform, (os, arch) in NODE_PLATFORMS.items()
-    }),
     rid = RID,
     self_contained = select({
         ":bundled_dotnet": True,
         "//conditions:default": False,
     }),
-    staged_files = WORKER_STAGED_FILES,
-    version = "@actions_runner//:runnerversion",
     visibility = ["//visibility:public"],
 )
 
-msbuild_publish(
+worker_binary(
     name = "channel_test_binary",
-    srcs = ["@actions_runner//:msbuild_sources"],
-    packages = ["@msbuild_feed//:packages"],
-    project = "Channel.Tests/Channel.Tests.csproj",
-    assembly_name = "Channel.Tests",
-    binary_name = "channel-test",
-    staged_files = WORKER_STAGED_FILES | {source: "Channel.Tests/" + source.split("/")[-1] for source in glob(["csharp-test/*"])},
-    version = "@actions_runner//:runnerversion",
+    channel_test = True,
     rid = RID,
     tags = ["manual"],
     testonly = True,
