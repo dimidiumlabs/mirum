@@ -41,9 +41,8 @@ def service_contents(ctx, outputs, executable):
             _add(files, file, "services/" + file.basename, "0755" if kind == "openrc" else "0644")
     for file in outputs["scripts"].to_list():
         _add(files, file, "scripts/" + file.basename, "0755")
-    target = ctx.actions.declare_file(ctx.label.name + "/TARGET")
-    ctx.actions.write(target, ctx.attr.arch + "-" + ctx.attr.os + "\n")
-    _add(files, target, "TARGET", "0644")
+    if ctx.file.manifest:
+        _add(files, ctx.file.manifest, "manifest.json", "0644")
     mappings = []
     directories = []
     symlinks = []

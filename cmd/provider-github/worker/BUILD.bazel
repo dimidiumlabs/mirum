@@ -60,7 +60,7 @@ NODE_DISTRIBUTIONS = [
         "node" + major + "_" + platform + variant,
         platform,
         "@node" + major + "_" + (("linux_musl" if variant else "linux_glibc") if os == "linux" else os) + "_" + arch,
-        "runner/externals/node" + major + variant,
+        "externals/node" + major + variant,
     )
     for platform, (os, arch) in NODE_PLATFORMS.items()
     for major in [
@@ -203,7 +203,7 @@ pkg_files(
         "@actions_runner//:Misc/layoutbin/hashFiles/index.js",
         "@actions_runner//:Misc/layoutbin/macos-run-invoker.js",
     ],
-    prefix = "runner/scripts",
+    prefix = "scripts",
     renames = {
         "@actions_runner//:Misc/layoutbin/hashFiles/index.js": "hashFiles.js",
         "@actions_runner//:Misc/layoutbin/macos-run-invoker.js": "macosRunInvoker.js",
@@ -217,7 +217,6 @@ pkg_files(
         "@actions_runner//:runnerversion",
         "@actions_runner_license//file",
     ],
-    prefix = "runner",
     renames = {"@actions_runner//:runnerversion": "VERSION"},
     strip_prefix = strip_prefix.files_only(),
 )

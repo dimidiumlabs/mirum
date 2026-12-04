@@ -1,8 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
+load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools/check:sources.bzl", "check_sources")
+load(":component.bzl", "component", "component_manifest", "release")
 load(":service.bzl", "service")
 
 check_sources(
@@ -11,9 +16,40 @@ check_sources(
 
 exports_files([
     "archive.bzl",
+    "component.bzl",
     "scripts.bzl",
     "service.bzl",
 ] + glob(["templates/*.tpl"]))
+
+py_binary(
+    name = "manifest",
+    srcs = ["manifest.py"],
+    legacy_create_init = False,
+    visibility = ["//visibility:public"],
+)
+
+# Component manifest helpers shared with release tooling.
+py_library(
+    name = "components",
+    srcs = [
+        "manifest.py",
+        "release.py",
+    ],
+    imports = ["."],
+    visibility = ["//tools:__pkg__"],
+)
+
+py_binary(
+    name = "release",
+    srcs = [
+        "manifest.py",
+        "release.py",
+    ],
+    main = "release.py",
+    imports = ["."],
+    legacy_create_init = False,
+    visibility = ["//visibility:public"],
+)
 
 filegroup(
     name = "linux_script_templates",
@@ -73,6 +109,15 @@ service(
     tags = ["manual"],
 )
 
+component_manifest(
+    name = "fixture_windows_amd64_manifest",
+    kind = "controller",
+    os = "windows",
+    arch = "amd64",
+    abi = "any",
+    tags = ["manual"],
+)
+
 # Package a native Windows service without wrapper definitions or Unix hooks.
 service(
     name = "fixture_windows_amd64",
@@ -81,6 +126,41 @@ service(
     os = "windows",
     arch = "amd64",
     bin = "templates/systemd.tpl",
+    manifest = ":fixture_windows_amd64_manifest",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "fixture_queue_files",
+    srcs = ["templates/systemd.tpl"],
+    attributes = pkg_attributes(mode = "0755"),
+    renames = {"templates/systemd.tpl": "fixture-queue"},
+    tags = ["manual"],
+)
+
+# A provider component for the target platform with one part.
+component(
+    name = "fixture_component",
+    kind = "provider",
+    component = "fixture",
+    parts = {
+        "queue": (
+            [":fixture_queue_files"],
+            [
+                "queue/fixture-queue",
+                "--flag",
+            ],
+        ),
+    },
+    license = "templates/launchd.tpl",
+    tags = ["manual"],
+)
+
+release(
+    name = "fixture_release",
+    os = OS,
+    arch = ARCH,
+    components = [":fixture_component"],
     tags = ["manual"],
 )
 
@@ -111,19 +191,30 @@ filegroup(
 py_test(
     name = "scripts_test",
     size = "small",
-    srcs = ["scripts_test.py"],
+    srcs = [
+        "manifest.py",
+        "release.py",
+        "scripts_test.py",
+    ],
+    main = "scripts_test.py",
+    imports = ["."],
+    legacy_create_init = False,
     args = [
         "$(rootpath :fixture_windows_amd64)",
+        "$(rootpath :fixture_component)",
+        "$(rootpath :fixture_release)",
         "linux-amd64=$(rootpaths :fixture_linux_amd64_scripts)",
         "linux-arm64=$(rootpaths :fixture_linux_arm64_scripts)",
         "darwin-amd64=$(rootpaths :fixture_darwin_amd64_scripts)",
         "darwin-arm64=$(rootpaths :fixture_darwin_arm64_scripts)",
     ],
     data = [
+        ":fixture_component",
         ":fixture_darwin_amd64_scripts",
         ":fixture_darwin_arm64_scripts",
         ":fixture_linux_amd64_scripts",
         ":fixture_linux_arm64_scripts",
+        ":fixture_release",
         ":fixture_windows_amd64",
     ],
     visibility = ["//visibility:public"],

@@ -4,14 +4,12 @@
 """Build Mirum's release-pinned Ansible collection."""
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from pathlib import Path
 
@@ -24,48 +22,46 @@ PLATFORMS = tuple(
 )
 
 
-def release_manifest(artifacts: Path) -> tuple[str, dict]:
-    version = (artifacts / "VERSION").read_text().strip()
+REQUIRED_KINDS = ("controller", "monitor")
+
+
+def release_manifest(path: Path) -> tuple[str, list[dict]]:
+    """Read the build manifest the collection pins its component archives to."""
+    manifest = json.loads(path.read_text())
+    if manifest.get("schemaVersion") != 2 or manifest.get("product") != "mirum":
+        raise ValueError("Unsupported release manifest")
+    version = manifest.get("version", "")
     if not re.fullmatch(
         r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version
     ):
-        raise ValueError("VERSION must contain a semantic version")
+        raise ValueError("Release manifest must contain a semantic version")
 
-    manifest = {}
+    components = manifest["artifacts"]
     for platform in PLATFORMS:
         os_name, arch = platform.split("-")
-        filename = f"mirum-{arch}-{os_name}-{version}.tar.gz"
-        path = artifacts / filename
-        with tarfile.open(path, "r:gz") as archive:
-            target = next(
-                member
-                for member in archive
-                if member.name.removeprefix("./") == "TARGET"
-            )
+        for kind in REQUIRED_KINDS:
+            if not any(
+                component["kind"] == kind
+                and component["os"] == os_name
+                and component["arch"] == arch
+                for component in components
+            ):
+                raise FileNotFoundError(f"Missing {kind} archive for {platform}")
 
-            with archive.extractfile(target) as stream:
-                if stream.read().decode().strip() != f"{arch}-{os_name}":
-                    raise ValueError(f"TARGET mismatch in {filename}")
-
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-
-        manifest[platform] = {"filename": filename, "sha256": digest}
-
-    return version, manifest
+    return version, components
 
 
 def package_collection(
     source: Path,
     files: list[Path],
-    artifacts: Path,
+    manifest_file: Path,
     artifact_source: str,
     license_file: Path,
     output: Path,
 ) -> Path:
     if not artifact_source:
         raise ValueError("Artifact source is required")
-    version, manifest = release_manifest(artifacts)
+    version, manifest = release_manifest(manifest_file)
     with tempfile.TemporaryDirectory(prefix="mirum-collection-") as directory:
         root = Path(directory)
         stage = root / "source"
@@ -137,7 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--files", type=Path, nargs="+", required=True)
-    parser.add_argument("--artifacts", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--artifact-source", required=True)
     parser.add_argument("--license", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -145,7 +141,7 @@ def main():
     package_collection(
         args.source,
         args.files,
-        args.artifacts,
+        args.manifest,
         args.artifact_source,
         args.license,
         args.output,

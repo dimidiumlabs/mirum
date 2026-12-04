@@ -72,6 +72,15 @@ Changed
 - Build ``mirum-github-queue`` without cgo, like ``mirum-daemon`` and
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
   ``//cmd/provider-github:bundled-dotnet``.
+- Release each platform as separate component archives instead of one bundle:
+  ``mirum-controller-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
+  definitions, hooks and documentation), ``mirum-monitor-…`` and
+  ``mirum-provider-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
+  Each archive carries a ``manifest.json`` with its identity and part commands,
+  replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
+  and lists every component with its kind, name, OS, architecture and ABI. The
+  installed layout is unchanged. ``//cmd:release`` builds a directory with the
+  platform's named archives and ``VERSION``.
 
 Fixed
 ~~~~~

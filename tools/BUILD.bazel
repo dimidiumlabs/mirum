@@ -165,11 +165,22 @@ py_test(
 )
 
 py_binary(
+    name = "distribution",
+    srcs = ["distribution.py"],
+    legacy_create_init = False,
+    deps = ["//tools/rules_service:components"],
+)
+
+# Run bazel-bin/tools/publish directly in CI: bazel run would pass the
+# publishing credentials through Bazel's client environment.
+py_binary(
     name = "publish",
     srcs = ["publish.py"],
+    data = ["//ansible:galaxy"],
     deps = [
         "@python_tools//boto3",
         "@python_tools//botocore",
+        "@rules_python//python/runfiles",
     ],
 )
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@gazelle//:def.bzl", "gazelle")
-load("//tools:tools.bzl", "docs_archive")
+load("//tools:tools.bzl", "distribution", "docs_archive", "manifest")
 load("//tools/check:formatters.bzl", "repository_format")
 load("//tools/check:linter.bzl", "buildifier_test", "shellcheck_test")
 load("//tools/check:sources.bzl", "check_sources")
@@ -31,12 +31,10 @@ check_sources(
     ],
 )
 
-exports_files(["LICENSE"])
-
-exports_files(
-    ["dist/release/VERSION"],
-    visibility = ["//ansible:__pkg__"],
-)
+exports_files([
+    "LICENSE",
+    "LICENSES/MIT.txt",
+])
 
 filegroup(
     name = "docs_sources",
@@ -109,7 +107,25 @@ filegroup(
         exclude = ["dist/release/mirum-docs-*.tar.gz"],
         allow_empty = True,
     ),
+)
+
+# The build manifest of the staged component archives. The Ansible collection
+# pins it, and distribution completes it with the collection and docs.
+manifest(
+    name = "manifest",
+    components = [":ansible_release_artifacts"],
+    tags = ["manual"],
     visibility = ["//ansible:__pkg__"],
+)
+
+# Release-wide files for the archives staged in dist/release: the Ansible
+# collection, documentation, manifest.json and SHASUMS256 to be signed.
+distribution(
+    name = "distribution",
+    collection = "//ansible:collection",
+    docs = ":docs",
+    manifest = ":manifest",
+    tags = ["manual"],
 )
 
 # gazelle:prefix dimidiumlabs.io/mirum
@@ -155,6 +171,6 @@ alias(
 
 alias(
     name = "provider-github",
-    actual = "//cmd/provider-github:provider-github",
+    actual = "//cmd/provider-github:component",
     tags = ["manual"],
 )

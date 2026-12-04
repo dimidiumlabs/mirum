@@ -8,6 +8,7 @@ paths; generated files and directory trees use their basenames. rules_pkg mappin
 retain their explicit destinations and attributes. Only declared
 outputs of deps are included, never their transitive build inputs or runfiles.
 
+An optional manifest is placed at the archive root as manifest.json.
 Unix archives contain OS-specific standalone package hooks. Configurations and
 hooks remain available on the private <name>_files target through
 systemd/openrc/launchd/scripts output groups. Windows runs the binary natively.
@@ -130,6 +131,7 @@ _service_files = rule(
         "description": attr.string(mandatory = True, doc = "Human-readable service description."),
         "executable": attr.string(doc = "Binary basename, without .exe; defaults to service."),
         "group": attr.string(doc = "Unix service group; defaults to user."),
+        "manifest": attr.label(allow_single_file = True, doc = "Optional component manifest, installed as manifest.json."),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
         "prefix": attr.string(default = "/usr/local", doc = "Unix installation prefix for the binary and macOS configuration."),
         "privileged": attr.bool(doc = "Run the Unix daemon as root; user/group still provision the unprivileged child account."),
@@ -147,7 +149,7 @@ _service_files = rule(
 def service(name, bin, os, arch, deps = [], config = None, tags = [], visibility = None, **kwargs):
     """Build a service archive from a binary, optional config and deps.
 
-    The archive includes TARGET and the selected OS's service definitions. Unix
+    The archive includes the selected OS's service definitions. Unix
     archives also include OS-specific lifecycle hooks. Source deps keep their
     package-relative paths, generated outputs use basenames, and directory trees
     keep their contents under their basename. Executables and trees use mode 0755;
@@ -157,13 +159,13 @@ def service(name, bin, os, arch, deps = [], config = None, tags = [], visibility
         name: Archive target name, also the default service ID and binary basename.
         bin: Target producing a single main executable; no runfiles are included.
         os: Target OS: linux, darwin or windows.
-        arch: Target architecture: amd64 or arm64; substituted into hooks and TARGET.
+        arch: Target architecture: amd64 or arm64; substituted into hooks.
         deps: Explicit additional targets or files to include in the archive.
         config: Optional configuration file, placed at the archive root.
         tags: Tags applied to the archive and its private contents target.
         visibility: Visibility of the archive target.
         **kwargs: Service description settings: required description and optional
-            service, executable, args, prefix, user, group and privileged.
+            service, executable, args, prefix, user, group, privileged and manifest.
     """
     _service_files(
         name = name + "_files",

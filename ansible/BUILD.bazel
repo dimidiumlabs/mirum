@@ -88,4 +88,5 @@ collection(
     name = "collection",
     srcs = [":sources"],
     tags = ["manual"],
+    visibility = ["//:__pkg__"],
 )

@@ -319,16 +319,14 @@ class SiteTest(unittest.TestCase):
                             self.assertIn(
                                 f'archive="ansible-collection-{version}.tar.gz"', text
                             )
-                            self.assertIn(
-                                f'$archive = "mirum-$arch-windows-{version}.tar.gz"',
-                                text,
-                            )
-                            self.assertIn(
-                                f'archive="mirum-$arch-darwin-{version}.tar.gz"', text
-                            )
-                            self.assertIn(
-                                f'archive="mirum-$arch-linux-{version}.tar.gz"', text
-                            )
+                            for line in (
+                                f'$controller = "mirum-controller-windows-$arch-any-{version}.tar.gz"',
+                                f'$provider = "mirum-provider-github-windows-$arch-any-{version}.tar.gz"',
+                                f'controller="mirum-controller-darwin-$arch-any-{version}.tar.gz"',
+                                f'monitor="mirum-monitor-darwin-$arch-any-{version}.tar.gz"',
+                                f'provider="mirum-provider-github-linux-$arch-gnu-{version}.tar.gz"',
+                            ):
+                                self.assertIn(line, text)
                             self.assertNotIn("Git Bash", text)
                             self.assertNotIn("MINGW", text)
                     self.assertNotIn("basic.css", html)

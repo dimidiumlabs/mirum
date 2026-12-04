@@ -1,9 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Publish immutable mirum builds and maintain their shared S3 index."""
+"""Publish a packaged mirum release staged in dist/release.
+
+Each command publishes the release to one destination and derives the channel
+from GITHUB_REF: main publishes the rolling dev build, a v<version> tag the
+stable release. Run the built binary from the repository root, not through
+bazel run, so that credentials never reach Bazel.
+
+  s3      upload immutable build files to the mirror and promote the channel
+  github  publish the dev prerelease or the stable GitHub release
+  galaxy  publish the stable Ansible collection to Ansible Galaxy
+
+Publish to S3 first: on retries it keeps the mirror's existing signature and
+writes it back, so every destination receives the same SHASUMS256.asc.
+"""
 
 import argparse
+import contextlib
 import hashlib
 import json
 import mimetypes
@@ -11,14 +25,27 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
+from python.runfiles import runfiles
 
 IMMUTABLE = "public, max-age=31536000, immutable"
 INDEX = "mirum/index.json"
 INDEX_CACHE = "public, max-age=60, must-revalidate"
+RESERVED = {"manifest.json", "SHASUMS256", "SHASUMS256.asc", "VERSION"}
+SIGNED = ["SHASUMS256", "SHASUMS256.asc", "manifest.json"]
+GALAXY_URL = "https://galaxy.ansible.com/"
+
+
+def require(name):
+    value = os.environ.get(name)
+    if not value:
+        raise ValueError(f"{name} is required")
+    return value
 
 
 def digest(data):
@@ -46,12 +73,12 @@ def version_key(version):
 
 class Storage:
     def __init__(self):
-        self.bucket = os.environ["S3_BUCKET"]
+        self.bucket = require("S3_BUCKET")
         self.client = boto3.client(
             "s3",
-            endpoint_url=os.environ["S3_ENDPOINT"],
-            aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
-            aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
+            endpoint_url=require("S3_ENDPOINT"),
+            aws_access_key_id=require("S3_ACCESS_KEY_ID"),
+            aws_secret_access_key=require("S3_SECRET_ACCESS_KEY"),
             region_name="auto",
         )
 
@@ -100,12 +127,36 @@ class Storage:
 
 def parse_manifest(raw):
     manifest = json.loads(raw)
-    if manifest["schemaVersion"] != 1 or manifest["product"] != "mirum":
+    if manifest["schemaVersion"] != 2 or manifest["product"] != "mirum":
         raise ValueError("Unsupported build manifest")
     version_key(manifest["version"])
     if not re.fullmatch(r"[0-9a-fA-F]{40}", manifest["commit"]):
         raise ValueError("Manifest must contain the full source commit")
+    artifact_names(manifest)
     return manifest
+
+
+def artifact_names(manifest):
+    names = []
+    for artifact in manifest["artifacts"]:
+        name = artifact["filename"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", name):
+            raise ValueError(f"Invalid artifact filename: {name}")
+        if name in names or name in RESERVED:
+            raise ValueError(f"Duplicate or reserved artifact filename: {name}")
+        names.append(name)
+    if not names:
+        raise ValueError("Manifest has no artifacts")
+    return names
+
+
+def release_ref(version, ref):
+    """Return the channel and GitHub release tag a Git ref publishes."""
+    if ref == "refs/heads/main":
+        return "dev", "dev"
+    if ref == f"refs/tags/v{version}":
+        return "stable", f"v{version}"
+    raise ValueError(f"Ref {ref or '(none)'} does not publish version {version}")
 
 
 def read_index(storage):
@@ -194,24 +245,12 @@ def publish(storage, directory, manifest, keyring):
     if keyring is None:
         raise ValueError("--keyring is required when uploading a build")
     prefix = f"mirum/builds/{manifest['version']}"
-    names = []
+    names = artifact_names(manifest)
     for artifact in manifest["artifacts"]:
         name = artifact["filename"]
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", name):
-            raise ValueError(f"Invalid artifact filename: {name}")
-        if name in names or name in {
-            "manifest.json",
-            "SHASUMS256",
-            "SHASUMS256.asc",
-            "VERSION",
-        }:
-            raise ValueError(f"Duplicate or reserved artifact filename: {name}")
         data = (directory / name).read_bytes()
         if len(data) != artifact["size"] or digest(data) != artifact["sha256"]:
             raise ValueError(f"Artifact does not match manifest: {name}")
-        names.append(name)
-    if not names:
-        raise ValueError("Manifest has no artifacts")
     names.append("manifest.json")
     expected_sums = "".join(
         f"{digest((directory / name).read_bytes())}  {name}\n" for name in sorted(names)
@@ -270,29 +309,250 @@ def promote(storage, channel, manifest, raw_manifest):
     print(f"Channel {channel}: {index['channels'][channel]}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--keyring", type=Path)
-    parser.add_argument("--channel", required=True, choices=("dev", "stable"))
-    parser.add_argument("--promote", action="store_true")
-    args = parser.parse_args()
-    raw_manifest = (args.input / "manifest.json").read_bytes()
-    manifest = parse_manifest(raw_manifest)
+@contextlib.contextmanager
+def signing_keyring(public_url, key_id):
+    """Yield an isolated GnuPG home holding the published signing key."""
+    with tempfile.TemporaryDirectory(prefix="mirum-keyring-") as home:
+        env = {"PATH": os.environ["PATH"]}
+        try:
+            url = f"{public_url.rstrip('/')}/packages.gpg"
+            with urllib.request.urlopen(url, timeout=60) as response:
+                key = response.read()
+            gpg = ["gpg", "--homedir", home, "--batch"]
+            subprocess.run([*gpg, "--import"], input=key, check=True, env=env)
+            listed = subprocess.run(
+                [*gpg, "--list-keys", key_id],
+                stdout=subprocess.DEVNULL,
+                check=False,
+                env=env,
+            )
+            if listed.returncode != 0:
+                raise ValueError(f"Published signing key is not {key_id}")
+            yield Path(home)
+        finally:
+            subprocess.run(
+                ["gpgconf", "--homedir", home, "--kill", "gpg-agent"],
+                check=False,
+                env=env,
+            )
+
+
+def publish_s3(directory, manifest, raw_manifest, channel):
     storage = Storage()
     index, _ = read_index(storage)
-    if args.promote:
-        promote(storage, args.channel, manifest, raw_manifest)
+    if channel == "dev":
+        current = index["channels"].get("dev")
+        if current is not None:
+            old, new = version_key(current), version_key(manifest["version"])
+            if old > new or (old == new and current != manifest["version"]):
+                raise ValueError(
+                    "Refusing to replace a newer or conflicting dev publication"
+                )
+    with signing_keyring(require("S3_PUBLIC_URL"), require("GPG_KEY_ID")) as keyring:
+        publish(storage, directory, manifest, keyring)
+    promote(storage, channel, manifest, raw_manifest)
+
+
+def changelog_notes(changelog, section):
+    """Return a changelog section as Markdown, without its title."""
+    lines = []
+    inside = False
+    for line in changelog.splitlines():
+        if not inside:
+            inside = line.startswith(f"`{section}`_")
+            continue
+        if re.match(r"`.*`_", line) or line.startswith(".. _"):
+            break
+        if re.fullmatch(r"-+", line):
+            continue
+        if re.fullmatch(r"~+", line):
+            if lines:
+                lines[-1] = "### " + lines[-1]
+            continue
+        lines.append(line)
+    return "\n".join(lines).replace("``", "`").strip()
+
+
+def gh(*args, cwd=None):
+    return subprocess.run(
+        ["gh", *args], check=True, cwd=cwd, stdout=subprocess.PIPE, text=True
+    ).stdout
+
+
+def gh_json(*args):
+    """Return gh's JSON output, or None when the queried object does not exist."""
+    result = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+    return json.loads(result.stdout) if result.returncode == 0 else None
+
+
+def release_notes(repo, tag, changes):
+    generated = gh(
+        "api",
+        "--method",
+        "POST",
+        f"repos/{repo}/releases/generate-notes",
+        "-f",
+        f"tag_name={tag}",
+        "--jq",
+        ".body",
+    )
+    commits = next(
+        (
+            line
+            for line in generated.splitlines()
+            if line.startswith("**Full Changelog**")
+        ),
+        "",
+    )
+    return "\n\n".join(part for part in (changes, commits) if part)
+
+
+def verify_published(directory, tag):
+    with tempfile.TemporaryDirectory(prefix="mirum-release-") as published:
+        patterns = [arg for name in SIGNED for arg in ("--pattern", name)]
+        gh("release", "download", tag, "--dir", published, *patterns)
+        for name in SIGNED:
+            if (Path(published) / name).read_bytes() != (directory / name).read_bytes():
+                raise ValueError(f"Published release {tag} differs: {name}")
+
+
+def publish_github(directory, manifest, channel, tag, changelog):
+    repo, commit = require("GH_REPO"), require("GITHUB_SHA")
+    version = manifest["version"]
+    if not (directory / "SHASUMS256.asc").stat().st_size:
+        raise ValueError("Missing SHASUMS256.asc")
+    files = [*artifact_names(manifest), *SIGNED]
+    mirror = f"{require('S3_PUBLIC_URL').rstrip('/')}/mirum/builds/{version}"
+    link = f"**Public mirror:** [Build manifest]({mirror}/manifest.json)"
+
+    if channel == "dev":
+        if gh_json("api", f"repos/{repo}/git/ref/tags/{tag}") is not None:
+            gh(
+                "api",
+                "--method",
+                "PATCH",
+                f"repos/{repo}/git/refs/tags/{tag}",
+                "-f",
+                f"sha={commit}",
+                "-F",
+                "force=true",
+            )
+        else:
+            gh(
+                "api",
+                "--method",
+                "POST",
+                f"repos/{repo}/git/refs",
+                "-f",
+                f"ref=refs/tags/{tag}",
+                "-f",
+                f"sha={commit}",
+            )
+        changes = release_notes(repo, tag, changelog_notes(changelog, "Unreleased"))
+        summary = f"Development build {version} from commit {commit}."
+        body = "\n\n".join(part for part in (summary, changes, link) if part)
+        action = (
+            "edit" if gh_json("release", "view", tag, "--json", "isDraft") else "create"
+        )
+        options = ["--verify-tag"] if action == "create" else []
+        gh(
+            "release",
+            action,
+            tag,
+            *options,
+            "--title",
+            tag,
+            "--notes",
+            body,
+            "--prerelease",
+            "--latest=false",
+        )
     else:
-        if args.channel == "dev":
-            current = index["channels"].get("dev")
-            if current is not None:
-                old, new = version_key(current), version_key(manifest["version"])
-                if old > new or (old == new and current != manifest["version"]):
-                    raise ValueError(
-                        "Refusing to replace a newer or conflicting dev publication"
-                    )
-        publish(storage, args.input, manifest, args.keyring)
+        changes = changelog_notes(changelog, version)
+        if not changes:
+            raise ValueError(f"docs/changelog.rst has no notes under {version}")
+        body = f"{release_notes(repo, tag, changes)}\n\n{link}"
+        existing = gh_json("release", "view", tag, "--json", "isDraft")
+        if existing is not None and not existing["isDraft"]:
+            # Never overwrite a published stable release; a retry only confirms
+            # that it holds the same build.
+            verify_published(directory, tag)
+            print(f"GitHub release {tag} is already published")
+            return
+        if existing is None:
+            gh(
+                "release",
+                "create",
+                tag,
+                "--verify-tag",
+                "--draft",
+                "--title",
+                version,
+                "--notes",
+                body,
+            )
+
+    gh("release", "upload", tag, *files, "--clobber", cwd=directory)
+    if channel == "dev":
+        assets = gh_json("release", "view", tag, "--json", "assets")["assets"]
+        for asset in assets:
+            if asset["name"] not in files:
+                gh("release", "delete-asset", tag, asset["name"], "--yes")
+    else:
+        gh("release", "edit", tag, "--draft=false", "--notes", body)
+    print(f"GitHub release {tag}: {version}")
+
+
+def publish_galaxy(directory, manifest, channel):
+    if channel != "stable":
+        raise ValueError("Only stable releases are published to Ansible Galaxy")
+    token = require("ANSIBLE_GALAXY_TOKEN")
+    name = f"ansible-collection-{manifest['version']}.tar.gz"
+    artifact = next((a for a in manifest["artifacts"] if a["filename"] == name), None)
+    collection = directory / name
+    if artifact is None or digest(collection.read_bytes()) != artifact["sha256"]:
+        raise ValueError(f"Ansible collection does not match manifest: {name}")
+    files = runfiles.Create()
+    env = {
+        **os.environ,
+        **files.EnvVars(),
+        "ANSIBLE_GALAXY_SERVER_LIST": "galaxy",
+        "ANSIBLE_GALAXY_SERVER_GALAXY_URL": GALAXY_URL,
+        "ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN": token,
+    }
+    env.pop("ANSIBLE_GALAXY_TOKEN")
+    subprocess.run(
+        [
+            files.Rlocation("_main/ansible/galaxy"),
+            "collection",
+            "publish",
+            str(collection),
+            "--server",
+            "galaxy",
+        ],
+        check=True,
+        env=env,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--input", type=Path, default=Path("dist/release"))
+    parser.add_argument("command", choices=("s3", "github", "galaxy"))
+    args = parser.parse_args()
+    directory = args.input.resolve()
+    raw_manifest = (directory / "manifest.json").read_bytes()
+    manifest = parse_manifest(raw_manifest)
+    channel, tag = release_ref(manifest["version"], os.environ.get("GITHUB_REF", ""))
+    if args.command == "s3":
+        publish_s3(directory, manifest, raw_manifest, channel)
+    elif args.command == "github":
+        changelog = Path("docs/changelog.rst").read_text()
+        publish_github(directory, manifest, channel, tag, changelog)
+    else:
+        publish_galaxy(directory, manifest, channel)
 
 
 if __name__ == "__main__":
