@@ -16,13 +16,14 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestWindowsQueueKeepsServiceIdentity(t *testing.T) {
-	c := ForgeConfig{}
+	c := ForgeConfig{placement: mirumconfig.Provider{Type: "github"}}
 	queue, err := c.NewQueue("test", "test", &runtime.Pool{}, nil)
 	if err != nil {
 		t.Fatal(err)

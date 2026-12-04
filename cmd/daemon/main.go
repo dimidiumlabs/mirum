@@ -50,7 +50,7 @@ func (c *ForgeConfig) Base() *mirumconfig.Provider { return &c.placement }
 
 func (c *ForgeConfig) Validate() error {
 	if c.placement.Type == "" {
-		c.placement.Type = "github"
+		return fmt.Errorf("%w: configuration type is required", provider.ErrInvalidConfig)
 	}
 	if c.placement.Type != "github" {
 		return fmt.Errorf("%w: unknown configuration type %q", provider.ErrInvalidConfig, c.placement.Type)

@@ -95,7 +95,7 @@ forges:
 		{"unknown slot", ".json", strings.Replace(poolConfigJSON, `"type":"pgroup"`, `"type":"other"`, 1), "unknown configuration type"},
 		{"unknown slot field", ".json", strings.Replace(poolConfigJSON, `"type":"pgroup"`, `"type":"pgroup","image":"x"`, 1), "unknown"},
 		{"opaque forge field", ".json", strings.Replace(poolConfigJSON, `"type":"github"`, `"type":"github","future_field":"x"`, 1), ""},
-		{"default forge type", ".json", strings.Replace(poolConfigJSON, `"type":"github",`, ``, 1), ""},
+		{"missing forge type", ".json", strings.Replace(poolConfigJSON, `"type":"github",`, ``, 1), "type is required"},
 		{"null forge", ".json", strings.Replace(poolConfigJSON, `"forges":[`, `"forges":[null,`, 1), "object"},
 		{"no public provider registry", ".json", strings.Replace(poolConfigJSON, `"instanceId"`, `"providers":{},"instanceId"`, 1), "unknown"},
 		{"old nested slot", ".json", strings.Replace(poolConfigJSON, `"type":"host"`, `"type":"host","slot":{}`, 1), "unknown"},

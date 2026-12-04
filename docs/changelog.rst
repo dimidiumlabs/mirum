@@ -68,6 +68,10 @@ Changed
 - Pass runner settings and resource paths directly to the worker, without the
   former runner configuration environment variables. Ignore ``.env`` files
   rather than loading them into provider processes.
+- Require an explicit ``type`` for each forge; ``github`` is no longer implied.
+- Build ``mirum-github-queue`` without cgo, like ``mirum-daemon`` and
+  ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
+  ``//cmd/provider-github:bundled-dotnet``.
 
 Fixed
 ~~~~~

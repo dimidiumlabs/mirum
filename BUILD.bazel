@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@gazelle//:def.bzl", "gazelle")
 load("//tools:tools.bzl", "docs_archive")
 load("//tools/check:formatters.bzl", "repository_format")
@@ -37,12 +36,6 @@ exports_files(["LICENSE"])
 exports_files(
     ["dist/release/VERSION"],
     visibility = ["//ansible:__pkg__"],
-)
-
-bool_flag(
-    name = "bundled-dotnet",
-    build_setting_default = True,
-    visibility = ["//visibility:public"],
 )
 
 filegroup(

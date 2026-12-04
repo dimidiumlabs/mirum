@@ -38,6 +38,7 @@ go_binary(
     name = "queue",
     basename = "mirum-github-queue",
     embed = [":queue_lib"],
+    pure = "on",
     visibility = ["//visibility:public"],
 )
 

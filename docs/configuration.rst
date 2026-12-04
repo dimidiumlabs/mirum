@@ -142,8 +142,9 @@ absolute paths in ``MIRUM_SPACE_DIR_CACHE``, ``MIRUM_SPACE_DIR_LOG``,
 destroy each slot after its Run. The current space type is ``host`` and slot
 type is ``pgroup``; these are also the defaults when omitted.
 
-Each forge has a unique ``id``, a ``slot`` reference, a provider ``type``,
-and provider-specific fields at the same level. Currently ``github`` is supported.
+Each forge has a unique ``id``, a ``slot`` reference, a required provider
+``type``, and provider-specific fields at the same level. Currently ``github``
+is supported.
 Reusable slots can pass between forges sharing a pool. Use separate spaces
 to keep their workspaces separate.
 
