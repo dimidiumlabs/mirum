@@ -3,8 +3,8 @@
 
 """Describe and assemble the release-wide files published beside the archives.
 
-manifest: list the platform archives, named by the build jobs after their
-TARGET, in the build manifest; the Ansible collection pins this list.
+manifest: list the component archives, checked when //cmd:release named them,
+in the build manifest; the Ansible collection pins this list.
 assemble: add the Ansible collection and documentation under their release
 names, completing manifest.json, and write SHASUMS256 covering the artifacts
 and the manifest, ready to be signed.
@@ -17,13 +17,8 @@ from pathlib import Path
 import re
 import shutil
 
-
-def read_status(path: Path) -> dict[str, str]:
-    status = {}
-    for line in path.read_text().splitlines():
-        key, _, value = line.partition(" ")
-        status[key] = value
-    return status
+from manifest import read_status
+from release import read_component
 
 
 def describe(path: Path, identity: dict) -> dict:
@@ -54,11 +49,13 @@ def manifest(status: dict[str, str], version_file: Path, archives: list[Path]) -
 
     artifacts = []
     for path in archives:
-        # mirum-<arch>-<os>-<version>.tar.gz
-        arch, os, _ = path.name.removeprefix("mirum-").split("-", 2)
-        artifacts.append(describe(path, {"kind": "archive", "os": os, "arch": arch}))
+        component = read_component(path)
+        identity = {
+            key: component[key] for key in ("kind", "name", "os", "arch", "abi")
+        }
+        artifacts.append(describe(path, identity))
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "product": "mirum",
         "version": version,
         "commit": commit,

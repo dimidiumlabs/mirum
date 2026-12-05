@@ -32,7 +32,10 @@ check_sources(
     ],
 )
 
-exports_files(["LICENSE"])
+exports_files([
+    "LICENSE",
+    "LICENSES/MIT.txt",
+])
 
 filegroup(
     name = "docs_sources",
@@ -107,11 +110,11 @@ filegroup(
     ),
 )
 
-# The build manifest of the staged platform archives. The Ansible collection
+# The build manifest of the staged component archives. The Ansible collection
 # pins it, and distribution completes it with the collection and docs.
 manifest(
     name = "manifest",
-    archives = [":ansible_release_artifacts"],
+    components = [":ansible_release_artifacts"],
     tags = ["manual"],
     visibility = ["//ansible:__pkg__"],
 )
@@ -176,6 +179,6 @@ alias(
 
 alias(
     name = "provider-github",
-    actual = "//cmd/provider-github:provider-github",
+    actual = "//cmd/provider-github:component",
     tags = ["manual"],
 )

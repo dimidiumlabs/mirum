@@ -168,6 +168,7 @@ py_binary(
     name = "distribution",
     srcs = ["distribution.py"],
     legacy_create_init = False,
+    deps = ["//tools/rules_service:components"],
 )
 
 # Run bazel-bin/tools/publish directly in CI: bazel run would pass the

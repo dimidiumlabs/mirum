@@ -50,26 +50,18 @@ class CollectionTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.artifacts = self.root / "artifacts"
         self.artifacts.mkdir()
-        self.archives = []
+        self.components = []
         for platform in PLATFORMS:
             os_name, arch = platform.split("-")
-            content = f"{arch}-{os_name}".encode()
-            path = self.artifacts / f"mirum-{arch}-{os_name}-{VERSION}.tar.gz"
-            with tarfile.open(path, "w:gz") as archive:
-                member = tarfile.TarInfo("./TARGET")
-                member.size = len(content)
-                archive.addfile(member, io.BytesIO(content))
-            data = path.read_bytes()
-            self.archives.append(
-                {
-                    "filename": path.name,
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                    "size": len(data),
-                    "kind": "archive",
-                    "os": os_name,
-                    "arch": arch,
-                }
-            )
+            abi = "gnu" if os_name == "linux" else "any"
+            for kind, name, component_abi in (
+                ("controller", "controller", "any"),
+                ("monitor", "monitor", "any"),
+                ("provider", "github", abi),
+            ):
+                self.write_component(
+                    kind=kind, name=name, os=os_name, arch=arch, abi=component_abi
+                )
         self.manifest = self.root / "manifest.json"
         self.write_manifest()
         self.env = dict(
@@ -86,15 +78,44 @@ class CollectionTest(unittest.TestCase):
             t["block"] for t in tasks if t["name"] == "Configure mirum"
         )
 
+    def write_component(self, **identity):
+        document = {
+            "schemaVersion": 1,
+            "product": "mirum",
+            "version": VERSION,
+            "commit": "0" * 40,
+            **identity,
+        }
+        kind, name = identity["kind"], identity["name"]
+        slug = kind if name == kind else f"{kind}-{name}"
+        path = self.artifacts / (
+            f"mirum-{slug}-{identity['os']}-{identity['arch']}-"
+            f"{identity['abi']}-{VERSION}.tar.gz"
+        )
+        content = json.dumps(document).encode()
+        with tarfile.open(path, "w:gz") as archive:
+            member = tarfile.TarInfo("./manifest.json")
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+        data = path.read_bytes()
+        self.components.append(
+            {
+                "filename": path.name,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "size": len(data),
+                **identity,
+            }
+        )
+
     def write_manifest(self, **fields):
         self.manifest.write_text(
             json.dumps(
                 {
-                    "schemaVersion": 1,
+                    "schemaVersion": 2,
                     "product": "mirum",
                     "version": VERSION,
                     "commit": "0" * 40,
-                    "artifacts": self.archives,
+                    "artifacts": self.components,
                     **fields,
                 }
             )
@@ -167,29 +188,24 @@ class CollectionTest(unittest.TestCase):
         return archive
 
     def test_manifest(self):
-        self.assertEqual(
-            release_manifest(self.manifest),
-            (
-                VERSION,
-                {
-                    f"{archive['os']}-{archive['arch']}": {
-                        "filename": archive["filename"],
-                        "sha256": archive["sha256"],
-                    }
-                    for archive in self.archives
-                },
-            ),
-        )
+        self.assertEqual(release_manifest(self.manifest), (VERSION, self.components))
         for fields, error in (
-            ({"schemaVersion": 2}, "Unsupported release manifest"),
+            ({"schemaVersion": 1}, "Unsupported release manifest"),
             ({"version": "../../unexpected"}, "semantic version"),
         ):
             with self.subTest(fields=fields):
                 self.write_manifest(**fields)
                 with self.assertRaisesRegex(ValueError, error):
                     release_manifest(self.manifest)
-        self.write_manifest(artifacts=self.archives[1:])
-        with self.assertRaisesRegex(FileNotFoundError, "linux-amd64"):
+        self.write_manifest(
+            artifacts=[
+                component
+                for component in self.components
+                if (component["kind"], component["os"], component["arch"])
+                != ("controller", "linux", "amd64")
+            ]
+        )
+        with self.assertRaisesRegex(FileNotFoundError, "controller.*linux-amd64"):
             release_manifest(self.manifest)
 
     def test_package_requires_artifact_source(self):
@@ -269,9 +285,7 @@ class CollectionTest(unittest.TestCase):
                 {
                     "_mirum_service_release_version": VERSION,
                     "_mirum_service_release_source": ARTIFACT_SOURCE,
-                    "_mirum_service_release_artifacts": release_manifest(self.manifest)[
-                        1
-                    ],
+                    "_mirum_service_release_artifacts": self.components,
                 },
             )
         # Static imports resolve modules in every OS branch without executing them.
@@ -482,7 +496,7 @@ class CollectionTest(unittest.TestCase):
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
         # A bad archive must never be extracted or installed.
-        with (self.artifacts / f"mirum-amd64-linux-{VERSION}.tar.gz").open(
+        with (self.artifacts / f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz").open(
             "ab"
         ) as stream:
             stream.write(b"tampered")

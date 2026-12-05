@@ -127,7 +127,7 @@ class Storage:
 
 def parse_manifest(raw):
     manifest = json.loads(raw)
-    if manifest["schemaVersion"] != 1 or manifest["product"] != "mirum":
+    if manifest["schemaVersion"] != 2 or manifest["product"] != "mirum":
         raise ValueError("Unsupported build manifest")
     version_key(manifest["version"])
     if not re.fullmatch(r"[0-9a-fA-F]{40}", manifest["commit"]):

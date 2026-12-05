@@ -50,35 +50,65 @@
         suffix: -mirum
       register: _mirum_service_download
 
-    - name: Download release archive
+    - name: Download release archives
       ansible.windows.win_get_url:
-        url: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
-        dest: '{{ _mirum_service_download.path }}\mirum.tar.gz'
-        checksum: "{{ _mirum_service_artifact.sha256 }}"
+        url: "{{ _mirum_service_source }}/{{ item.filename }}"
+        dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
+        checksum: "{{ item.sha256 }}"
         checksum_algorithm: sha256
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       when: mirum_artifact_source is match('^https?://')
 
-    - name: Copy vendored release archive from controller
+    - name: Copy vendored release archives from controller
       ansible.windows.win_copy:
-        src: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
-        dest: '{{ _mirum_service_download.path }}\mirum.tar.gz'
+        src: "{{ _mirum_service_source }}/{{ item.filename }}"
+        dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       when: mirum_artifact_source is not match('^https?://')
 
-    - name: Hash release archive
+    - name: Hash release archives
       ansible.windows.win_stat:
-        path: '{{ _mirum_service_download.path }}\mirum.tar.gz'
+        path: '{{ _mirum_service_download.path }}\{{ item.filename }}'
         checksum_algorithm: sha256
-      register: _mirum_service_archive
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
+      register: _mirum_service_archives
 
-    - name: Verify release archive
+    - name: Verify release archives
       ansible.builtin.assert:
-        that: _mirum_service_archive.stat.checksum == _mirum_service_artifact.sha256
+        that: item.stat.checksum == item.item.sha256
         fail_msg: mirum archive SHA-256 mismatch.
+        quiet: true
+      loop: "{{ _mirum_service_archives.results }}"
+      loop_control:
+        label: "{{ item.item.filename }}"
 
-    - name: Extract release archive
-      ansible.windows.win_command: tar.exe -xzf mirum.tar.gz
-      args:
+    # Each component is extracted into a directory named after it.
+    - name: Create component directories
+      ansible.windows.win_file:
+        path: '{{ _mirum_service_download.path }}\{{ item.kind if item.name == item.kind else item.kind ~ "-" ~ item.name }}'
+        state: directory
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
+
+    - name: Extract release archives
+      ansible.windows.win_command:
+        argv:
+          - tar.exe
+          - -xzf
+          - "{{ item.filename }}"
+          - -C
+          - "{{ item.kind if item.name == item.kind else item.kind ~ '-' ~ item.name }}"
         chdir: "{{ _mirum_service_download.path }}"
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       changed_when: true
 
     # SCM can schedule recovery even for a stop that reports a cleanup error.
@@ -182,9 +212,14 @@
     - name: Install binaries
       ansible.windows.win_copy:
         src: '{{ _mirum_service_download.path }}\{{ item }}'
-        dest: '{{ _mirum_service_path.bin }}\{{ item }}'
+        dest: '{{ _mirum_service_path.bin }}\{{ item | win_basename }}'
         remote_src: true
-      loop: [mirum.exe, mirum-daemon.exe, mirum-monitor.exe, mirum-github-queue.exe, mirum-github-worker.exe]
+      loop:
+        - controller\mirum.exe
+        - controller\mirum-daemon.exe
+        - monitor\monitor\mirum-monitor.exe
+        - provider-github\queue\mirum-github-queue.exe
+        - provider-github\worker\mirum-github-worker.exe
 
     - name: Remove previous runtime
       ansible.windows.win_file:
@@ -198,9 +233,14 @@
 
     - name: Install runtime
       ansible.windows.win_copy:
-        src: '{{ _mirum_service_download.path }}\runner\'
+        src: '{{ _mirum_service_download.path }}\provider-github\worker\'
         dest: '{{ _mirum_service_path.runtime }}\'
         remote_src: true
+
+    - name: Keep the worker executable only in the installation directory
+      ansible.windows.win_file:
+        path: '{{ _mirum_service_path.runtime }}\mirum-github-worker.exe'
+        state: absent
 
     - name: Register native service without startup or recovery
       ansible.windows.win_service:
