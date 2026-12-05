@@ -12,7 +12,7 @@ def _collection_impl(ctx):
     archive = ctx.actions.declare_file(ctx.label.name + ".tar.gz")
     args = ctx.actions.args()
     args.add("--source", ctx.file._readme.dirname)
-    args.add("--artifacts", ctx.file._version.dirname)
+    args.add("--manifest", ctx.file._manifest)
     args.add("--artifact-source", source)
     args.add("--license", ctx.file._license)
     args.add("--output", archive)
@@ -20,9 +20,9 @@ def _collection_impl(ctx):
     ctx.actions.run(
         executable = ctx.attr._packager[DefaultInfo].files_to_run,
         arguments = [args],
-        inputs = depset(ctx.files.srcs + ctx.files._artifacts + [
+        inputs = depset(ctx.files.srcs + [
             ctx.file._readme,
-            ctx.file._version,
+            ctx.file._manifest,
             ctx.file._license,
         ]),
         outputs = [archive],
@@ -36,10 +36,9 @@ collection = rule(
     attrs = {
         "srcs": attr.label_list(allow_files = True),
         "_artifact_source": attr.label(default = Label("//ansible:artifact_source")),
-        "_artifacts": attr.label(default = Label("//:ansible_release_artifacts")),
         "_license": attr.label(default = Label("//:LICENSE"), allow_single_file = True),
+        "_manifest": attr.label(default = Label("//:manifest"), allow_single_file = [".json"]),
         "_packager": attr.label(default = Label("//ansible:package"), executable = True, cfg = "exec"),
         "_readme": attr.label(default = Label("//ansible:README.md"), allow_single_file = True),
-        "_version": attr.label(default = Label("//:dist/release/VERSION"), allow_single_file = True),
     },
 )

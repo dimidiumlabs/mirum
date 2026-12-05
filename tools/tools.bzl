@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Build tools and the documentation archive."""
+"""Build tools, the documentation archive, the release manifest and distribution files."""
 
 def _export_tool_impl(ctx):
     tool = ctx.file.src
@@ -71,6 +71,76 @@ docs_archive = rule(
         "_esbuild": attr.label(default = Label("//tools:esbuild"), allow_single_file = True, cfg = "exec"),
         "_helper": attr.label(default = Label("//tools:site_dev"), executable = True, cfg = "exec"),
         "_sphinx": attr.label(default = Label("//tools:sphinx"), executable = True, cfg = "exec"),
+    },
+)
+
+def _manifest_impl(ctx):
+    output = ctx.actions.declare_file(ctx.label.name + ".json")
+    version = [file for file in ctx.files.archives if file.basename == "VERSION"]
+    archives = [file for file in ctx.files.archives if file.basename != "VERSION"]
+    if len(version) != 1:
+        fail("archives must include exactly one VERSION file")
+    args = ctx.actions.args()
+    args.add("manifest")
+    args.add("--status", ctx.info_file)
+    args.add("--version", version[0])
+    args.add("--output", output)
+    args.add_all(archives)
+    ctx.actions.run(
+        executable = ctx.executable._tool,
+        arguments = [args],
+        inputs = ctx.files.archives + [ctx.info_file],
+        outputs = [output],
+        mnemonic = "ReleaseManifest",
+        progress_message = "Writing release manifest %{label}",
+    )
+    return [DefaultInfo(files = depset([output]))]
+
+manifest = rule(
+    implementation = _manifest_impl,
+    doc = """Describe the platform archives of a release.
+
+    The output is the build manifest listing each archive's name, checksum,
+    size and platform. The Ansible collection pins it, and distribution
+    completes it with the collection and documentation.
+    """,
+    attrs = {
+        "archives": attr.label_list(allow_files = True, mandatory = True, doc = "Platform archives and their VERSION file."),
+        "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
+    },
+)
+
+def _distribution_impl(ctx):
+    output = ctx.actions.declare_directory(ctx.label.name)
+    args = ctx.actions.args()
+    args.add("assemble")
+    args.add("--manifest", ctx.file.manifest)
+    args.add("--collection", ctx.file.collection)
+    args.add("--docs", ctx.file.docs.path)
+    args.add("--output", output.path)
+    ctx.actions.run(
+        executable = ctx.executable._tool,
+        arguments = [args],
+        inputs = [ctx.file.manifest, ctx.file.collection, ctx.file.docs],
+        outputs = [output],
+        mnemonic = "ReleaseDistribution",
+        progress_message = "Assembling release distribution %{label}",
+    )
+    return [DefaultInfo(files = depset([output]))]
+
+distribution = rule(
+    implementation = _distribution_impl,
+    doc = """Assemble the release-wide files published beside the platform archives.
+
+    The output directory holds the Ansible collection and documentation under
+    their release names, manifest.json completed with them, and SHASUMS256 for
+    signing.
+    """,
+    attrs = {
+        "collection": attr.label(allow_single_file = [".tar.gz"], mandatory = True),
+        "docs": attr.label(allow_single_file = True, mandatory = True, doc = "Directory holding mirum-docs-<version>.tar.gz."),
+        "manifest": attr.label(allow_single_file = [".json"], mandatory = True, doc = "The release manifest of the platform archives."),
+        "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
     },
 )
 
