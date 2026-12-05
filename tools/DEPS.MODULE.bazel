@@ -19,4 +19,15 @@ pip.parse(
 )
 use_repo(pip, "python_tools")
 
+# protobuf releases no protoc for Windows arm64; run the x64 one under emulation
+# there instead of compiling protoc from source. The repository is protobuf's
+# own, so the binary follows the protobuf module version.
+prebuilt_protoc = use_extension(
+    "@com_google_protobuf//bazel/private/oss/toolchains/prebuilt:protoc_extension.bzl",
+    "protoc",
+)
+use_repo(prebuilt_protoc, "prebuilt_protoc.win64")
+
+register_toolchains("//tools:protoc_windows_arm64")
+
 include("//tools:site/DEPS.MODULE.bazel")
