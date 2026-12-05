@@ -4,4 +4,4 @@
 # CI tools only. Project runtimes and build toolchains remain managed by Bazel.
 [tools]
 jactionlint = "2.6.0"
-"github:github/gh-actions-lock" = { version = "0.5.0", asset_pattern = "linux-amd64", bin = "gh-actions-lock" }
+"github:github/gh-actions-lock" = { version = "v0.5.1", asset_pattern = "linux-amd64", bin = "gh-actions-lock" }
