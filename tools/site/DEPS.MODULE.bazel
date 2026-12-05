@@ -19,14 +19,14 @@ ESBUILD_PLATFORMS = {
 [
     http_archive(
         name = "esbuild_" + platform,
+        build_file_content = 'exports_files(["%s"])' % ("esbuild.exe" if platform.startswith("win32") else "bin/esbuild"),
+        sha256 = checksum,
+        strip_prefix = "package",
         urls = ["https://registry.npmjs.org/@esbuild/%s/-/%s-%s.tgz" % (
             platform.replace("_", "-"),
             platform.replace("_", "-"),
             ESBUILD_VERSION,
         )],
-        sha256 = checksum,
-        strip_prefix = "package",
-        build_file_content = 'exports_files(["%s"])' % ("esbuild.exe" if platform.startswith("win32") else "bin/esbuild"),
     )
     for platform, checksum in ESBUILD_PLATFORMS.items()
 ]

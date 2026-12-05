@@ -9,22 +9,22 @@ RUNNER_VERSION = "2.338.2"
 
 http_file(
     name = "actions_runner_license",
-    urls = ["https://raw.githubusercontent.com/actions/runner/v%s/LICENSE" % RUNNER_VERSION],
-    sha256 = "621a1e0b6163b9d63fe780b9d6f5a7f775a5781065024a1ebf8010726c44cec1",
     downloaded_file_path = "LICENSE",
+    sha256 = "621a1e0b6163b9d63fe780b9d6f5a7f775a5781065024a1ebf8010726c44cec1",
+    urls = ["https://raw.githubusercontent.com/actions/runner/v%s/LICENSE" % RUNNER_VERSION],
 )
 
 http_archive(
     name = "actions_runner",
-    urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
-    sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
-    strip_prefix = "runner-%s/src" % RUNNER_VERSION,
     build_file_content = 'load("@mirum//cmd/provider-github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
+    patch_args = ["-p2"],
     patches = [
         "//cmd/provider-github/worker:patch/runtime-config.patch",
         "//cmd/provider-github/worker:patch/grpc.patch",
     ],
-    patch_args = ["-p2"],
+    sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
+    strip_prefix = "runner-%s/src" % RUNNER_VERSION,
+    urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
 )
 
 msbuild_deps = use_extension("//cmd/provider-github/worker:runner.bzl", "dependencies")
@@ -50,8 +50,6 @@ NODE = {
 [
     node.toolchain(
         name = "node" + major + "_musl",
-        node_version = version,
-        node_urls = ["{filename}"],
         node_repositories = {
             version + "-linux_amd64": [
                 "https://github.com/actions/alpine_nodejs/releases/download/v%s/node-v%s-alpine-x64.tar.gz" % (version, version),
@@ -64,6 +62,8 @@ NODE = {
                 arm64_hash,
             ],
         },
+        node_urls = ["{filename}"],
+        node_version = version,
     )
     for major, (version, x64_hash, arm64_hash) in NODE.items()
 ]

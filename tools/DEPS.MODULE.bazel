@@ -3,6 +3,8 @@
 
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 pip.parse(
+    download_only = True,
+    experimental_index_url = "https://pypi.org/simple",
     hub_name = "python_tools",
     python_version = "3.13",
     requirements_lock = "//tools:requirements.txt",
@@ -14,8 +16,6 @@ pip.parse(
         "windows_x86_64",
         "windows_aarch64",
     ],
-    download_only = True,
-    experimental_index_url = "https://pypi.org/simple",
 )
 use_repo(pip, "python_tools")
 
@@ -26,7 +26,7 @@ prebuilt_protoc = use_extension(
     "@com_google_protobuf//bazel/private/oss/toolchains/prebuilt:protoc_extension.bzl",
     "protoc",
 )
-use_repo(prebuilt_protoc, "prebuilt_protoc.win64")
+use_repo(prebuilt_protoc, "prebuilt_protoc.linux_aarch_64", "prebuilt_protoc.linux_ppcle_64", "prebuilt_protoc.linux_s390_64", "prebuilt_protoc.linux_x86_32", "prebuilt_protoc.linux_x86_64", "prebuilt_protoc.osx_aarch_64", "prebuilt_protoc.osx_x86_64", "prebuilt_protoc.win32", "prebuilt_protoc.win64")
 
 register_toolchains("//tools:protoc_windows_arm64")
 
