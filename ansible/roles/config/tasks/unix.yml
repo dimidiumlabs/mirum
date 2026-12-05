@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Configure mirum
+  when: not (ansible_check_mode and not _mirum_service_ready)
+  block:
+    - name: Restart for changed secret bindings
+      ansible.builtin.debug:
+        msg: Referenced secrets changed.
+      changed_when: true
+      when: _mirum_service_secret_plan.changed
+      notify: mirum service restart
+
+    - name: Write configuration
+      block:
+        - name: Validate and install configuration
+          ansible.builtin.copy:
+            content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+            dest: "{{ _mirum_service_path.config }}/mirum.json"
+            validate: '"{{ _mirum_service_path.bin }}/mirum-daemon" -config-check -config-format json -config %s'
+            owner: root
+            group: mirum
+            mode: '0640'
+          no_log: true
+          diff: false
+          notify: mirum service restart
+      rescue:
+        - name: Report configuration failure without exposing its contents
+          ansible.builtin.fail:
+            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.mirum.config_check_message }}"
+
+- name: Apply final service state
+  when: _mirum_service_managed and not (ansible_check_mode and not _mirum_service_ready)
+  block:
+    - name: Apply configuration changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Set systemd service state and enablement
+      ansible.builtin.systemd_service:
+        name: mirum
+        enabled: "{{ mirum_autostart }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"
+        daemon_reload: true
+      when: _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'systemd'
+
+    - name: Set OpenRC service state and enablement
+      ansible.builtin.service:
+        name: mirum
+        enabled: "{{ mirum_autostart }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"
+        use: openrc
+      when: _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc'
+
+    - name: Set launch daemon state and enablement
+      when: _mirum_service_os == 'darwin'
+      block:
+        - name: Read launch daemon enablement
+          ansible.builtin.command: launchctl print-disabled system
+          register: _mirum_service_disabled
+          changed_when: false
+          check_mode: false
+
+        - name: Check whether launch daemon is loaded
+          ansible.builtin.command: launchctl print system/io.dimidiumlabs.mirum
+          register: _mirum_service_loaded
+          changed_when: false
+          failed_when: _mirum_service_loaded.rc not in [0, 113]
+          check_mode: false
+
+        - name: Enable launch daemon for startup or boot
+          ansible.builtin.command: launchctl enable system/io.dimidiumlabs.mirum
+          when:
+            - mirum_autostart or (_mirum_service_run and _mirum_service_loaded.rc == 113)
+            - _mirum_service_disabled.stdout is not search('"io\.dimidiumlabs\.mirum" => (enabled|false)')
+          register: _mirum_service_enable
+          changed_when: true
+
+        - name: Load launch daemon
+          ansible.builtin.command: launchctl bootstrap system /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+          when: _mirum_service_run and _mirum_service_loaded.rc == 113
+          changed_when: true
+
+        - name: Start loaded launch daemon
+          ansible.builtin.command: launchctl kickstart system/io.dimidiumlabs.mirum
+          when:
+            - _mirum_service_run and _mirum_service_loaded.rc == 0
+            - "'state = running' not in _mirum_service_loaded.stdout"
+          changed_when: true
+
+        - name: Unload launch daemon
+          ansible.builtin.command: launchctl bootout system/io.dimidiumlabs.mirum
+          when: not _mirum_service_run and _mirum_service_loaded.rc == 0
+          changed_when: true
+
+        - name: Disable launch daemon at boot
+          ansible.builtin.command: launchctl disable system/io.dimidiumlabs.mirum
+          when:
+            - not mirum_autostart
+            - _mirum_service_enable.changed or _mirum_service_disabled.stdout is not search('"io\.dimidiumlabs\.mirum" => (disabled|true)')
+          changed_when: true

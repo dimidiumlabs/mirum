@@ -86,7 +86,7 @@ def package_collection(
                 sort_keys=False,
             )
         )
-        (stage / "roles/service/vars/release.yml").write_text(
+        (stage / "roles/package/vars/release.yml").write_text(
             json.dumps(
                 {
                     "_mirum_service_release_version": version,

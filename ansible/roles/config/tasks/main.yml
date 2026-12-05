@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Validate configuration settings
+  ansible.builtin.assert:
+    that:
+      - _mirum_service_os in ['linux', 'darwin', 'windows']
+      - mirum_config_state in ['started', 'stopped']
+      - mirum_autostart is boolean
+      - mirum_config is mapping
+      - _mirum_service_managed
+    fail_msg: Supply a configuration mapping, mirum_config_state started or stopped and boolean mirum_autostart; service management requires systemd, OpenRC, launchd or Windows SCM.
+
+- name: Load shared Windows service identity
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../../vars/windows.yml"
+    name: _mirum_windows
+  when: _mirum_service_os == 'windows'
+
+- name: Validate managed secret references
+  ansible.builtin.assert:
+    that: mirum_config | dimidiumlabs.mirum.secret_plan(mirum_secret_results | default({})) is mapping
+
+- name: Resolve managed secret references
+  ansible.builtin.set_fact:
+    _mirum_service_secret_plan: "{{ mirum_config | dimidiumlabs.mirum.secret_plan(mirum_secret_results | default({})) }}"
+  no_log: true
+
+- name: Select configuration defaults and process state
+  ansible.builtin.set_fact:
+    _mirum_service_run: "{{ mirum_config_state == 'started' }}"
+    _mirum_service_config_defaults:
+      directories:
+        runtime: "{{ _mirum_service_path.runtime }}"
+        logs: "{{ _mirum_service_path.logs }}"
+
+- name: Check installed Unix runtime
+  ansible.builtin.stat:
+    path: "{{ _mirum_service_path.runtime }}/.mirum-release"
+  register: _mirum_service_unix_runtime
+  when: _mirum_service_os != 'windows'
+
+- name: Check installed Windows runtime
+  ansible.windows.win_stat:
+    path: '{{ _mirum_service_path.runtime }}\.mirum-release'
+  register: _mirum_service_windows_runtime
+  when: _mirum_service_os == 'windows'
+
+- name: Check installation readiness
+  ansible.builtin.set_fact:
+    _mirum_service_ready: "{{ (_mirum_service_windows_runtime if _mirum_service_os == 'windows' else _mirum_service_unix_runtime).stat.exists }}"
+
+- name: Require a completed package installation
+  ansible.builtin.assert:
+    that: _mirum_service_ready or ansible_check_mode
+    fail_msg: Run dimidiumlabs.mirum.package successfully before configuring Mirum.
+
+- name: Report deferred configuration in check mode
+  ansible.builtin.debug:
+    msg: Would configure Mirum after package installation.
+  changed_when: true
+  when: ansible_check_mode and not _mirum_service_ready
+
+- name: Configure on this OS
+  ansible.builtin.include_tasks:
+    file: "{{ 'windows' if _mirum_service_os == 'windows' else 'unix' }}.yml"

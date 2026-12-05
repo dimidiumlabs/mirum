@@ -19,9 +19,9 @@ Ansible
    - hosts: runners
      become: true # Omit on Windows when connecting as an administrator.
      roles:
-       - role: dimidiumlabs.mirum.service
+       - role: dimidiumlabs.mirum.package
          vars:
-           mirum_state: absent
+           mirum_package_state: absent
            mirum_remove_data: false
 
 ``mirum_remove_data: true`` also removes ``mirum.json``, state and logs at default

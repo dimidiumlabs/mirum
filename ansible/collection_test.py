@@ -81,9 +81,7 @@ class CollectionTest(unittest.TestCase):
             ANSIBLE_COLLECTIONS_PATH=str(self.root / "collections"),
             ANSIBLE_NOCOLOR="1",
         )
-        tasks = yaml.safe_load(
-            (SOURCE / "roles/service/tasks/present_unix.yml").read_text()
-        )
+        tasks = yaml.safe_load((SOURCE / "roles/config/tasks/unix.yml").read_text())
         self.configure = next(
             t["block"] for t in tasks if t["name"] == "Configure mirum"
         )
@@ -267,7 +265,7 @@ class CollectionTest(unittest.TestCase):
                 collection.extractfile("README.md").read().decode(),
             )
             self.assertEqual(
-                json.load(collection.extractfile("roles/service/vars/release.yml")),
+                json.load(collection.extractfile("roles/package/vars/release.yml")),
                 {
                     "_mirum_service_release_version": VERSION,
                     "_mirum_service_release_source": ARTIFACT_SOURCE,
@@ -284,14 +282,14 @@ class CollectionTest(unittest.TestCase):
                     "tasks_from": task.name,
                 }
             }
-            for role in ("service", "secret", "identity")
+            for role in ("package", "config", "secret", "identity")
             for task in sorted((SOURCE / "roles" / role / "tasks").glob("*.yml"))
         ]
         self.play({"tasks": imports}, None, "--syntax-check")
 
     def test_windows_install_decision(self):
         tasks = yaml.safe_load(
-            (SOURCE / "roles/service/tasks/present_windows.yml").read_text()
+            (SOURCE / "roles/package/tasks/present_windows.yml").read_text()
         )
         decide = next(
             t for t in tasks if t["name"] == "Decide whether installation is required"
@@ -377,7 +375,85 @@ class CollectionTest(unittest.TestCase):
         self.assertEqual(json.loads(dest.read_text()), {"instanceId": "host"})
         self.assertRegex(self.play({"tasks": [task]}, variables), r"\bchanged=0\b")
 
-    def test_service_lifecycle(self):
+    def test_package_current_is_untouched(self):
+        self.install_collection()
+        root = self.root / "current"
+        (root / "bin").mkdir(parents=True)
+        (root / "runtime").mkdir()
+        daemon = root / "bin/mirum-daemon"
+        daemon.write_text(f"#!/bin/sh\nprintf '%s\\n' '{VERSION}'\n")
+        daemon.chmod(0o755)
+        (root / "runtime/.mirum-release").write_text(VERSION)
+        (root / "service").write_text("existing service definition")
+        variables = {
+            "ansible_facts": {
+                "system": "Linux",
+                "os_family": "Debian",
+                "architecture": "x86_64",
+                "service_mgr": "systemd",
+            },
+            "_mirum_service_paths": {
+                "linux": {
+                    key: str(root / key)
+                    for key in ("config", "state", "logs", "bin", "runtime", "service")
+                }
+            },
+            # Package must not resolve configuration or secret references.
+            "mirum_config": None,
+        }
+        play = {"roles": ["dimidiumlabs.mirum.package"]}
+        for args in ((), ("--check",)):
+            output = self.play(play, variables, *args)
+            self.assertRegex(output, r"\bchanged=0\b")
+        self.assertEqual((root / "service").read_text(), "existing service definition")
+
+    def test_config_requires_package_and_explicit_state(self):
+        self.install_collection()
+        variables = {
+            "ansible_facts": {
+                "system": "Linux",
+                "os_family": "Debian",
+                "architecture": "x86_64",
+                "service_mgr": "systemd",
+            },
+            "_mirum_service_paths": {
+                "linux": {
+                    key: str(self.root / key)
+                    for key in ("config", "state", "logs", "bin", "runtime", "service")
+                }
+            },
+        }
+        play = {"roles": ["dimidiumlabs.mirum.config"]}
+        output = self.play(play, variables, expected=2)
+        self.assertIn("Run dimidiumlabs.mirum.package successfully", output)
+        output = self.play(play, variables, "--check")
+        self.assertIn("Would configure Mirum after package installation", output)
+        for state in ("present", "absent"):
+            output = self.play(
+                play, {**variables, "mirum_config_state": state}, expected=2
+            )
+            self.assertIn("mirum_config_state started or stopped", output)
+
+    def test_package_never_schedules_restart(self):
+        for path in (SOURCE / "roles/package/tasks").glob("*.yml"):
+            tasks = path.read_text()
+            self.assertNotIn("notify:", tasks)
+            self.assertNotIn("flush_handlers", tasks)
+        tasks = yaml.safe_load(
+            (SOURCE / "roles/package/tasks/present_windows.yml").read_text()
+        )
+        install = next(
+            t["block"] for t in tasks if t["name"] == "Install pinned release"
+        )
+        register = next(
+            t["ansible.windows.win_service"]
+            for t in install
+            if t["name"] == "Register native service without startup or recovery"
+        )
+        self.assertEqual(register["start_mode"], "disabled")
+        self.assertEqual(register["failure_actions"], [])
+
+    def test_package_lifecycle(self):
         self.install_collection()
         root = self.root / "check"
         variables = {
@@ -401,7 +477,7 @@ class CollectionTest(unittest.TestCase):
             "mirum_config": CONFIG,
             "mirum_artifact_source": str(self.artifacts),
         }
-        play = {"roles": ["dimidiumlabs.mirum.service"]}
+        play = {"roles": ["dimidiumlabs.mirum.package"]}
         output = self.play(play, variables, "--check", "--diff")
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
@@ -417,7 +493,9 @@ class CollectionTest(unittest.TestCase):
         # Exercise file cleanup without invoking the host's service manager.
         variables["ansible_facts"].pop("service_mgr")
         variables.update(
-            mirum_state="absent", mirum_config=None, mirum_artifact_source="unused"
+            mirum_package_state="absent",
+            mirum_config=None,
+            mirum_artifact_source="unused",
         )
         names = {
             "mirum",

@@ -32,9 +32,13 @@ Changed
   ``mirum-*`` executables and release archives, the ``dimidiumlabs.mirum``
   Ansible collection, and ``MIRUM_*`` environment variables. Service accounts,
   configuration and installation directories now use ``mirum``.
-- Replace the Ansible ``install``/``remove`` roles with ``dimidiumlabs.mirum.service``.
-  Use ``mirum_state`` (``present``, ``absent``, ``started`` or ``stopped``)
-  and ``mirum_autostart``; no compatibility roles or variable aliases remain.
+- Split Ansible installation and configuration into ``dimidiumlabs.mirum.package``
+  and ``dimidiumlabs.mirum.config``. Run package before identity/secret preparation,
+  then config. Use ``mirum_package_state`` (``present``/``absent``),
+  ``mirum_config_state`` (``started``/``stopped``) and ``mirum_autostart``.
+  Updated packages remain stopped with automatic startup disabled until config;
+  up-to-date packages leave service settings unchanged. No compatibility roles
+  or variable aliases remain.
 - Install mirum on Linux with other init systems without managing a service;
   leave startup, shutdown and supervision to the operator.
 - Remove legacy installation migrations and obsolete-artifact cleanup from

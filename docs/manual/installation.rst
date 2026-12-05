@@ -21,10 +21,12 @@ Contents
 Ansible collection
 ------------------
 
-The ``dimidiumlabs.mirum`` collection provides the ``service`` role for installation,
-configuration, removal and process state, ``identity`` for one space account
-per call, and ``secret`` for one credential per call. Identity and secret roles
-are explicit: the service role never invokes them.
+The ``dimidiumlabs.mirum`` collection provides ``package`` for installation,
+updates and removal, ``config`` for configuration and explicit service state,
+``identity`` for one space account per call, and ``secret`` for one credential
+per call. Run package, identity, secret and config in that order; no role invokes
+the others. Identity and secret preparation can use the installed CLI without
+requiring a running daemon.
 Each collection archive pins the filenames and SHA-256 hashes of one mirum
 release's binaries. On the Ansible controller (Linux or macOS), use a fresh
 working directory with ``curl`` installed to download and install the collection
@@ -57,15 +59,15 @@ before handing it to automated installation.
 Requires Ansible Core 2.18+, ``ansible.windows`` 3+ for Windows, gathered host
 facts, and administrative access. Check `host preparation
 <./host-preparation.rst>`__ for management connections and workload requirements.
-The service role installs Linux native Worker dependencies and configures
+The package role installs Linux native Worker dependencies; config prepares
 Windows service privileges and space execution access. Build tools, Docker,
 OS updates, and SSH configuration remain operator policy.
 
 On Linux, automatic service management supports systemd and OpenRC. With any
-other init system, use ``mirum_state: present`` or ``absent``: the role
-manages files without a service definition or process management. Explicit
-``started`` or ``stopped`` states fail before changes. Stop mirum yourself before
-updates or removal, and arrange its startup and supervision separately.
+other init system, package manages files without a service definition or
+process management; config requires a supported service manager. Stop mirum
+yourself before updates or removal, and arrange configuration, startup and
+supervision separately.
 
 Configure and deploy
 ~~~~~~~~~~~~~~~~~~~~
@@ -82,6 +84,7 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
          prompt: GitHub PAT
          private: true
      roles:
+       - role: dimidiumlabs.mirum.package
        - role: dimidiumlabs.mirum.identity
          vars:
            mirum_identity_name: mirum-build
@@ -89,7 +92,7 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
          vars:
            mirum_secret_name: github-token
            mirum_secret_value: "{{ github_token }}"
-       - role: dimidiumlabs.mirum.service
+       - role: dimidiumlabs.mirum.config
          vars:
            mirum_config:
              instanceId: build-01
@@ -117,8 +120,8 @@ Run it with your host and SSH user (keep the comma after the hostname):
    ansible-playbook -i 'YOUR-HOST,' -u YOUR-SSH-USER --ask-become-pass mirum.yml
 
 The prompt reads the PAT without storing it in the playbook. Call identity and
-secret before service; externally managed accounts need no identity call.
-The service resolves ``{secret: github-token}`` from the secret role result
+secret after package and before config; externally managed accounts need no identity call.
+The config role resolves ``{secret: github-token}`` from the secret role result
 and restarts for changes. For unattended use, supply values through Vault.
 
 The same logical reference works on macOS and Windows. On Windows, connect as
@@ -128,10 +131,16 @@ For GitHub App authentication, substitute the ``app`` mapping and private key
 described in `GitHub access <./github-auth.rst#github-app>`__.
 Choose a distinct host ID and quotas appropriate for each machine.
 
-Service defaults to ``mirum_state: started`` and ``mirum_autostart: true``. Use ``present`` to preserve process state (new
-installs stay stopped), ``stopped`` to leave it stopped, or ``absent`` to remove.
-Changes restart only when the service should run, cancelling jobs and cleaning
-workspaces. ``--check`` skips configuration if installation is needed.
+Package defaults to ``mirum_package_state: present``; use ``absent`` to remove.
+An up-to-date installation leaves service state and startup settings unchanged.
+Installation or update stops the service and disables automatic startup and
+Windows recovery until config runs. If a later preparation step fails, the
+service remains stopped; there is no automatic rollback or restart.
+
+Config defaults to ``mirum_config_state: started`` and ``mirum_autostart: true``.
+Use ``stopped`` to leave the service stopped. Configuration changes restart only
+when the service should run, cancelling jobs and cleaning workspaces.
+``--check`` skips configuration when no completed installation exists.
 
 See `Ansible variables <../configuration.rst#ansible-variables>`__ for overrides,
 deletion and vendored binaries. On Windows, ``mirum-daemon.exe`` runs directly as a native
