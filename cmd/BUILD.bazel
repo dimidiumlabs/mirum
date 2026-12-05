@@ -3,19 +3,29 @@
 
 load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools/check:sources.bzl", "check_sources")
+load("//tools/rules_service:component.bzl", "component_manifest", "release")
 load("//tools/rules_service:service.bzl", "service")
 
 check_sources()
 
+component_manifest(
+    name = "controller_manifest",
+    kind = "controller",
+    os = OS,
+    arch = ARCH,
+    abi = "any",
+    tags = ["manual"],
+)
+
+# The controller is the host installation: daemon, service definitions,
+# hooks, example configuration and documentation.
 service(
-    name = "release",
+    name = "controller",
     service = "mirum",
     description = "Mirum",
     deps = [
         "//:docs_sources",
         "//:licenses",
-        "//cmd/monitor",
-        "//cmd/provider-github",
     ],
     os = OS,
     arch = ARCH,
@@ -27,6 +37,22 @@ service(
         "{config}",
     ],
     config = "//cmd/daemon:pkg/mirum.json",
+    manifest = ":controller_manifest",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+# Every component archive released for the target platform, named for
+# publication, with the platform's checksum list and version.
+release(
+    name = "release",
+    os = OS,
+    arch = ARCH,
+    components = [
+        ":controller",
+        "//cmd/monitor:component",
+        "//cmd/provider-github:component",
+    ],
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

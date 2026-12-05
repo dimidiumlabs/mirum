@@ -60,41 +60,63 @@
         suffix: -mirum
       register: _mirum_service_download
 
-    - name: Download release archive
+    - name: Download release archives
       ansible.builtin.get_url:
-        url: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
-        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
-        checksum: "sha256:{{ _mirum_service_artifact.sha256 }}"
+        url: "{{ _mirum_service_source }}/{{ item.filename }}"
+        dest: "{{ _mirum_service_download.path }}/{{ item.filename }}"
+        checksum: "sha256:{{ item.sha256 }}"
         mode: '0600'
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       when: mirum_artifact_source is match('^https?://')
 
-    - name: Copy vendored release archive from controller
+    - name: Copy vendored release archives from controller
       ansible.builtin.copy:
-        src: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
-        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        src: "{{ _mirum_service_source }}/{{ item.filename }}"
+        dest: "{{ _mirum_service_download.path }}/{{ item.filename }}"
         mode: '0600'
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       when: mirum_artifact_source is not match('^https?://')
 
-    - name: Hash release archive
+    - name: Hash release archives
       ansible.builtin.stat:
-        path: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        path: "{{ _mirum_service_download.path }}/{{ item.filename }}"
         checksum_algorithm: sha256
-      register: _mirum_service_archive
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
+      register: _mirum_service_archives
 
-    - name: Verify release archive
+    - name: Verify release archives
       ansible.builtin.assert:
-        that: _mirum_service_archive.stat.checksum == _mirum_service_artifact.sha256
+        that: item.stat.checksum == item.item.sha256
         fail_msg: mirum archive SHA-256 mismatch.
+        quiet: true
+      loop: "{{ _mirum_service_archives.results }}"
+      loop_control:
+        label: "{{ item.item.filename }}"
 
-    - name: Extract release archive
-      ansible.builtin.command:
-        argv: [tar, -xzf, mirum.tar.gz]
+    # Each component is extracted into a directory named after it.
+    - name: Extract release archives
+      ansible.builtin.shell: |
+        set -eu
+        mkdir {{ component | quote }}
+        tar -xzf {{ item.filename | quote }} -C {{ component | quote }}
+      args:
         chdir: "{{ _mirum_service_download.path }}"
+      vars:
+        component: "{{ item.kind if item.name == item.kind else item.kind ~ '-' ~ item.name }}"
+      loop: "{{ _mirum_service_artifacts }}"
+      loop_control:
+        label: "{{ item.filename }}"
       changed_when: true
 
     - name: Stop service and prepare account and directories
       ansible.builtin.command:
-        argv: [sh, scripts/preinstall.sh]
+        argv: [sh, controller/scripts/preinstall.sh]
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
@@ -103,8 +125,9 @@
         set -eu
         install -d -m 0755 {{ _mirum_service_path.bin | quote }} {{ _mirum_service_path.runtime | dirname | quote }}
         rm -rf {{ _mirum_service_path.runtime | quote }}
-        install -m 0755 mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker {{ _mirum_service_path.bin | quote }}/
-        cp -R runner {{ _mirum_service_path.runtime | quote }}
+        install -m 0755 controller/mirum-daemon monitor/monitor/mirum-monitor provider-github/queue/mirum-github-queue provider-github/worker/mirum-github-worker {{ _mirum_service_path.bin | quote }}/
+        cp -R provider-github/worker {{ _mirum_service_path.runtime | quote }}
+        rm -f {{ (_mirum_service_path.runtime ~ '/mirum-github-worker') | quote }}
         chown -R root:{{ 'wheel' if _mirum_service_os == 'darwin' else 'root' }} {{ _mirum_service_path.runtime | quote }}
         chmod -R u=rwX,go=rX {{ _mirum_service_path.runtime | quote }}
       args:
@@ -114,7 +137,7 @@
 
     - name: Install service definition
       ansible.builtin.copy:
-        src: "{{ _mirum_service_download.path }}/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
+        src: "{{ _mirum_service_download.path }}/controller/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
         dest: "{{ _mirum_service_path.service }}"
         remote_src: true
         mode: "{{ '0755' if _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"

@@ -6,7 +6,7 @@ name: CI
 on:
   push:
     branches: [main, "release/*"]
-    tags: ["v[0-9]*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   preflight:
     name: Preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     timeout-minutes: 10
@@ -67,20 +67,12 @@ jobs:
 
   build:
     needs: [preflight]
-    name: Build (${{ matrix.os }}/${{ matrix.arch }})
+    name: Build (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        os: [linux, darwin, windows]
-        arch: [amd64, arm64]
-        include:
-          - os: linux
-            runner: ubuntu-latest
-          - os: darwin
-            runner: macos-15
-          - os: windows
-            runner: windows-latest
+        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-15, windows-2025, windows-11-arm]
     timeout-minutes: 90
     permissions:
       contents: read
@@ -88,6 +80,9 @@ jobs:
       attestations: write
     outputs:
       version: ${{ steps.build.outputs.version }}
+    env:
+      # Git Bash rewrites arguments starting with // as paths.
+      MSYS2_ARG_CONV_EXCL: "//"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -99,64 +94,122 @@ jobs:
         with:
           bazelisk-version: "1.x"
 
-      - id: build
-        env:
-          BAZEL_SH: ${{ matrix.os == 'windows' && 'C:/Program Files/Git/bin/bash.exe' || 'bash' }}
-          TARGET_OS: ${{ matrix.os }}
-          TARGET_ARCH: ${{ matrix.arch }}
-          # Git Bash matches prefixes of whole arguments, including option names.
-          MSYS2_ARG_CONV_EXCL: "//;--platforms="
+      # Native runners build for the host platform by default. On Windows,
+      # every Bazel command needs the same shell, since BAZEL_SH enters action
+      # keys. setup-bazel rewrites ~/.bazelrc, so append after it.
+      - name: Configure Bazel shell
+        if: runner.os == 'Windows'
         run: |
-          bazel build //cmd:release --platforms="//tools:${TARGET_OS}_${TARGET_ARCH}" --jobs=2
+          shell="C:/Program Files/Git/bin/bash.exe"
+          printf 'build "--shell_executable=%s"\n' "$shell" >> ~/.bazelrc
+          printf 'build "--action_env=BAZEL_SH=%s"\n' "$shell" >> ~/.bazelrc
 
-          target=$(tar -xOf bazel-bin/cmd/release.tar.gz ./TARGET)
-          target=$(printf '%s' "$target" | tr -d '\r\n')
-          [ "$target" = "$TARGET_ARCH-$TARGET_OS" ]
+      - name: Test
+        run: bazel test //:tests --test_output=errors
 
-          version=$(awk '$1 == "STABLE_MIRUM_VERSION" { print $2 }' bazel-out/stable-status.txt)
-          : "${version:?Missing STABLE_MIRUM_VERSION}"
-
-          archive="mirum-$target-$version.tar.gz"
-
+      - id: build
+        name: Build release archives
+        run: |
+          release=bazel-bin/cmd/release
           mkdir -p dist/release
-          cp bazel-bin/cmd/release.tar.gz "dist/release/$archive"
-          cd dist/release
 
-          if command -v sha256sum >/dev/null; then
-            digest=$(sha256sum --binary "$archive")
-          else
-            digest=$(shasum -a 256 --binary "$archive")
+          bazel build //cmd:release --jobs=2
+          version=$(tr -d '\r\n' < "$release/VERSION")
+          : "${version:?Missing release version}"
+          cp "$release"/* dist/release/
+
+          # Intel macOS is cross-built after the tests and left untested.
+          # bazel-bin follows the last build, so copy each release in turn.
+          if [ "$RUNNER_OS" = macOS ]; then
+            bazel build //cmd:release --platforms=//tools:darwin_amd64 --jobs=2
+            ls "$release"/mirum-*-darwin-amd64-*.tar.gz >/dev/null
+            [ "$(tr -d '\r\n' < "$release/VERSION")" = "$version" ]
+            cp "$release"/* dist/release/
           fi
 
-          printf '%s  %s\n' "${digest%% *}" "$archive" > "SHASUMS256-$TARGET_ARCH-$TARGET_OS.txt"
-          printf '%s\n' "$version" > VERSION
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-
-      - name: Run tests
-        run: |
-          bazel test //:tests --test_output=errors
 
       - name: Attest build archives
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: actions/attest@v4.2.2
         with:
-          subject-checksums: dist/release/SHASUMS256-${{ matrix.arch }}-${{ matrix.os }}.txt
+          subject-path: dist/release/*.tar.gz
           create-storage-record: false
 
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: build-${{ matrix.arch }}-${{ matrix.os }}
+          name: build-${{ matrix.runner }}
           path: dist/release/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
-  release:
+  # Assemble and sign everything published beside the archives, once: a
+  # retried release then uploads the same bytes.
+  package:
     needs: [build]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Signing and publishing credentials live only in the release environment.
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/github-download-auth
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: "1.x"
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: build-*
+          merge-multiple: true
+          path: dist/release
+
+      - name: Build Ansible collection, documentation and manifest
+        env:
+          S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
+          MIRUM_VERSION: ${{ needs.build.outputs.version }}
+          MIRUM_BUILD_MODE: release
+        run: |
+          : "${S3_PUBLIC_URL:?S3_PUBLIC_URL is required as the public mirror base URL}"
+          bazel build //:distribution \
+            "--//ansible:artifact_source=${S3_PUBLIC_URL%/}/mirum/builds/$MIRUM_VERSION"
+          mkdir -p dist/package
+          cp bazel-bin/distribution/* dist/package/
+
+      - name: Sign checksums
+        env:
+          GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          printf '%s\n' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --local-user "$GPG_KEY_ID" --armor --detach-sign \
+            --output dist/package/SHASUMS256.asc dist/package/SHASUMS256
+          gpg --batch --verify dist/package/SHASUMS256.asc dist/package/SHASUMS256
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: package
+          path: dist/package/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: [package]
     concurrency:
       group: publish-${{ github.repository }}-${{ github.ref == 'refs/heads/main' && 'dev' || 'stable' }}
       cancel-in-progress: false
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -177,39 +230,36 @@ jobs:
           merge-multiple: true
           path: dist/release
 
-      - name: Verify and publish release
-        run: sh tools/release.sh
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package
+          path: dist/release
+
+      # Credentials go only to the built publisher, never through bazel run.
+      - name: Build publisher
+        run: bazel build //tools:publish
+
+      # S3 goes first: the publisher keeps an existing signature on retries
+      # and writes it back, so GitHub receives the same SHASUMS256.asc.
+      - name: Publish to S3
+        run: bazel-bin/tools/publish s3
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-
           GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-
           S3_BUCKET: ${{ vars.S3_BUCKET }}
           S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
           S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
 
-          MIRUM_VERSION: ${{ needs.build.outputs.version }}
+      - name: Publish GitHub release
+        run: bazel-bin/tools/publish github
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
 
       - name: Publish Ansible collection to Galaxy
         if: startsWith(github.ref, 'refs/tags/v')
+        run: bazel-bin/tools/publish galaxy
         env:
-          MIRUM_VERSION: ${{ needs.build.outputs.version }}
-          ANSIBLE_GALAXY_SERVER_LIST: galaxy
-          ANSIBLE_GALAXY_SERVER_GALAXY_URL: https://galaxy.ansible.com/
-          ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN: ${{ secrets.ANSIBLE_GALAXY_TOKEN }}
-        run: |
-          : "${ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN:?ANSIBLE_GALAXY_TOKEN is required for release publication}"
-          galaxy_token=$ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
-          unset ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN
-
-          bazel build //ansible:galaxy
-          ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN=$galaxy_token \
-            bazel-bin/ansible/galaxy collection publish \
-              "$PWD/dist/release/ansible-collection-$MIRUM_VERSION.tar.gz" \
-              --server galaxy
-          unset galaxy_token
+          ANSIBLE_GALAXY_TOKEN: ${{ secrets.ANSIBLE_GALAXY_TOKEN }}

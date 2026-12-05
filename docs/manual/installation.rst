@@ -166,8 +166,10 @@ For later changes, see `Operation <./operation.rst>`__.
 Manual installation
 -------------------
 
-Use a fresh working directory and the same shell session. Download and verify
-the archive, install its files, then configure and start the service below.
+Use a fresh working directory and the same shell session. A release consists
+of component archives: the controller (daemon, service definitions and hooks),
+the monitor and the GitHub provider. Download and verify the archives for your
+platform, install their files, then configure and start the service below.
 
 Download
 ~~~~~~~~
@@ -186,12 +188,16 @@ Download
       $arch = switch ($machine) { AMD64 { 'amd64' } ARM64 { 'arm64' } }
 
       $release = "https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      $archive = "mirum-$arch-windows-@MIRUM_VERSION@.tar.gz"
+      $controller = "mirum-controller-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
+      $monitor = "mirum-monitor-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
+      $provider = "mirum-provider-github-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
       Invoke-WebRequest "$release/SHASUMS256" -OutFile SHASUMS256
-      Invoke-WebRequest "$release/$archive" -OutFile $archive
-      Get-FileHash $archive -Algorithm SHA256
+      foreach ($archive in $controller, $monitor, $provider) {
+          Invoke-WebRequest "$release/$archive" -OutFile $archive
+          Get-FileHash $archive -Algorithm SHA256
+      }
 
-   Compare the hash with the archive's entry in ``SHASUMS256`` before continuing.
+   Compare each hash with the archive's entry in ``SHASUMS256`` before continuing.
 
    macOS
    ~~~~~
@@ -202,8 +208,11 @@ Download
 
       case $(uname -m) in x86_64) arch=amd64 ;; arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      archive="mirum-$arch-darwin-@MIRUM_VERSION@.tar.gz"
-      curl -fLO "$release/$archive" -O "$release/SHASUMS256"
+      controller="mirum-controller-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
+      monitor="mirum-monitor-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
+      provider="mirum-provider-github-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
+      curl -fL -O "$release/SHASUMS256" -O "$release/$controller" \
+          -O "$release/$monitor" -O "$release/$provider"
       shasum -a 256 -c --ignore-missing SHASUMS256
 
    Linux
@@ -215,8 +224,11 @@ Download
 
       case $(uname -m) in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      archive="mirum-$arch-linux-@MIRUM_VERSION@.tar.gz"
-      curl -fLO "$release/$archive" -O "$release/SHASUMS256"
+      controller="mirum-controller-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
+      monitor="mirum-monitor-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
+      provider="mirum-provider-github-linux-$arch-gnu-@MIRUM_VERSION@.tar.gz"
+      curl -fL -O "$release/SHASUMS256" -O "$release/$controller" \
+          -O "$release/$monitor" -O "$release/$provider"
       sha256sum -c --ignore-missing SHASUMS256
 
 Stop if download or checksum verification fails.
@@ -251,7 +263,7 @@ Verify the signature in the same shell used for the download:
 
 
 Stop on a bad signature or an unverified signing key. Before extracting, match
-the archive's checksum against the signed ``SHASUMS256``.
+each archive's checksum against the signed ``SHASUMS256``.
 
 **Optional: verify build provenance**
 
@@ -259,10 +271,14 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 
 .. code-block:: sh
 
-   gh attestation verify "$archive" -R dimidiumlabs/mirum
+   gh attestation verify "$controller" -R dimidiumlabs/mirum
+   gh attestation verify "$monitor" -R dimidiumlabs/mirum
+   gh attestation verify "$provider" -R dimidiumlabs/mirum
 
 
-**Extract the archive**
+**Extract the archives**
+
+Extract each component into its own directory:
 
 .. tabs::
    :group: command-shell
@@ -273,18 +289,22 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 
    .. code-block:: powershell
 
-      New-Item -ItemType Directory mirum-install
+      New-Item -ItemType Directory mirum-install\controller, mirum-install\monitor, mirum-install\provider-github | Out-Null
       Set-Location mirum-install
-      tar -xzf "..\$archive"
+      tar -xzf "..\$controller" -C controller
+      tar -xzf "..\$monitor" -C monitor
+      tar -xzf "..\$provider" -C provider-github
 
    POSIX shell
    ~~~~~~~~~~~
 
    .. code-block:: sh
 
-      mkdir mirum-install
+      mkdir -p mirum-install/controller mirum-install/monitor mirum-install/provider-github
       cd mirum-install
-      tar -xzf "../$archive"
+      tar -xzf "../$controller" -C controller
+      tar -xzf "../$monitor" -C monitor
+      tar -xzf "../$provider" -C provider-github
 
 
 .. _installation-1:
@@ -316,8 +336,9 @@ Installation
 
    .. code-block:: powershell
 
-      Copy-Item .\mirum-daemon.exe, .\mirum-monitor.exe, .\mirum-github-queue.exe, .\mirum-github-worker.exe -Destination $installRoot -Force
-      Copy-Item .\runner -Destination "$installRoot\lib\mirum" -Recurse
+      Copy-Item .\controller\mirum-daemon.exe, .\monitor\monitor\mirum-monitor.exe, .\provider-github\queue\mirum-github-queue.exe, .\provider-github\worker\mirum-github-worker.exe -Destination $installRoot -Force
+      Copy-Item .\provider-github\worker -Destination "$installRoot\lib\mirum" -Recurse
+      Remove-Item "$installRoot\lib\mirum\mirum-github-worker.exe"
 
    Register the native service on the first installation only:
 
@@ -354,13 +375,15 @@ Installation
 
    .. code-block:: sh
 
-      sudo ./scripts/preinstall.sh
+      sudo ./controller/scripts/preinstall.sh
       sudo install -d -m 0755 -o root -g wheel /usr/local/bin /usr/local/lib/mirum
-      sudo install -m 0755 -o root -g wheel mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker /usr/local/bin/
-      sudo cp -R runner/. /usr/local/lib/mirum/
+      sudo install -m 0755 -o root -g wheel controller/mirum-daemon monitor/monitor/mirum-monitor \
+          provider-github/queue/mirum-github-queue provider-github/worker/mirum-github-worker /usr/local/bin/
+      sudo cp -R provider-github/worker/. /usr/local/lib/mirum/
+      sudo rm /usr/local/lib/mirum/mirum-github-worker
       sudo chown -R root:wheel /usr/local/lib/mirum
       sudo chmod -R u=rwX,go=rX /usr/local/lib/mirum
-      sudo install -m 0644 -o root -g wheel services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+      sudo install -m 0644 -o root -g wheel controller/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
       sudo plutil -lint /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
    Linux / Systemd
@@ -370,7 +393,7 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0644 -o root -g root services/mirum.systemd /etc/systemd/system/mirum.service
+      sudo install -m 0644 -o root -g root controller/services/mirum.systemd /etc/systemd/system/mirum.service
       sudo systemctl daemon-reload
 
    Linux / OpenRC
@@ -380,7 +403,7 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0755 -o root -g root services/mirum.alpine /etc/init.d/mirum
+      sudo install -m 0755 -o root -g root controller/services/mirum.alpine /etc/init.d/mirum
 
 Other Linux init systems require manual service setup.
 

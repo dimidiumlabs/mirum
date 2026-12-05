@@ -29,8 +29,9 @@ binary version override. An unchanged apply does not restart the service.
 Release archives
 ----------------
 
-`Download, verify, and extract <./installation.rst#download>`__ a new release,
-then run the commands below from its extracted directory.
+`Download, verify, and extract <./installation.rst#download>`__ the new
+release's archives, then run the commands below from the directory where you
+extracted them.
 
 .. tabs::
    :group: host-platform
@@ -63,7 +64,7 @@ then run the commands below from its extracted directory.
 
    .. code-block:: sh
 
-      sudo ./scripts/preinstall.sh
+      sudo ./controller/scripts/preinstall.sh
       sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and launchd definition commands
@@ -81,7 +82,7 @@ then run the commands below from its extracted directory.
 
    .. code-block:: sh
 
-      sudo ./scripts/preinstall.sh
+      sudo ./controller/scripts/preinstall.sh
       sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and service installation commands
@@ -99,7 +100,7 @@ then run the commands below from its extracted directory.
 
    .. code-block:: sh
 
-      sudo ./scripts/preinstall.sh
+      sudo ./controller/scripts/preinstall.sh
       sudo rm -rf /usr/local/lib/mirum
 
    Repeat the `file and service installation commands
