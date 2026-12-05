@@ -240,3 +240,15 @@ platform(
         "@platforms//cpu:aarch64",
     ],
 )
+
+# x64 protoc for Windows arm64 hosts, which run it under emulation: protobuf
+# publishes no native build. Registered in DEPS.MODULE.bazel.
+toolchain(
+    name = "protoc_windows_arm64",
+    exec_compatible_with = [
+        "@platforms//os:windows",
+        "@platforms//cpu:aarch64",
+    ],
+    toolchain = "@prebuilt_protoc.win64//:prebuilt_protoc_toolchain",
+    toolchain_type = "@com_google_protobuf//bazel/private:proto_toolchain_type",
+)

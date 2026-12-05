@@ -113,7 +113,7 @@ jobs:
           release=bazel-bin/cmd/release.tar.gz
           mkdir -p dist/release
 
-          bazel build //cmd:release --jobs=2
+          bazel build //cmd:release
           version=$(awk '$1 == "STABLE_MIRUM_VERSION" { print $2 }' bazel-out/stable-status.txt)
           : "${version:?Missing STABLE_MIRUM_VERSION}"
           target=$(tar -xOf "$release" ./TARGET)
@@ -123,7 +123,7 @@ jobs:
           # Intel macOS is cross-built after the tests and left untested.
           # bazel-bin follows the last build, so copy each release in turn.
           if [ "$RUNNER_OS" = macOS ]; then
-            bazel build //cmd:release --platforms=//tools:darwin_amd64 --jobs=2
+            bazel build //cmd:release --platforms=//tools:darwin_amd64
             target=$(tar -xOf "$release" ./TARGET)
             target=$(printf '%s' "$target" | tr -d '\r\n')
             [ "$target" = amd64-darwin ]
