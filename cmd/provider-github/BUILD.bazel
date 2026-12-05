@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup")
 load("//tools/check:sources.bzl", "check_sources")
+load("//tools/rules_service:component.bzl", "component")
 
 check_sources(
     deps = [
@@ -21,13 +21,28 @@ bool_flag(
     visibility = ["//cmd/provider-github:__subpackages__"],
 )
 
-# The release consumes the provider as one unit: queue, worker and resources.
-pkg_filegroup(
-    name = "provider-github",
-    srcs = [
-        "//cmd/provider-github/queue:queue_files",
-        "//cmd/provider-github/worker:worker_files",
-    ],
+# The provider is delivered as one unit: the queue runs beside the daemon and
+# the worker, with its runtime and resources, in a slot.
+component(
+    name = "component",
+    kind = "provider",
+    component = "github",
+    abi = select({
+        "@platforms//os:linux": "gnu",
+        "//conditions:default": "any",
+    }),
+    parts = {
+        "queue": (
+            ["//cmd/provider-github/queue:queue_files"],
+            ["queue/mirum-github-queue"],
+        ),
+        "worker": (
+            ["//cmd/provider-github/worker:worker_files"],
+            ["worker/mirum-github-worker"],
+        ),
+    },
+    license = "//:LICENSES/MIT.txt",
+    tags = ["manual"],
     visibility = ["//visibility:public"],
 )
 

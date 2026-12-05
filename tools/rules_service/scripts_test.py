@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
+import json
 import os
 from pathlib import Path
 import re
@@ -13,24 +14,145 @@ import tempfile
 import unittest
 
 
+import manifest
+import release
+
 WINDOWS_ARCHIVE = Path(sys.argv.pop(1))
+COMPONENT_ARCHIVE = Path(sys.argv.pop(1))
+RELEASE_DIRECTORY = Path(sys.argv.pop(1))
 FIXTURES = {}
 HOOKS = {"preinstall.sh", "postinstall.sh", "preremove.sh", "postremove.sh"}
 
 
 class ScriptsTest(unittest.TestCase):
-    def test_native_windows_archive(self):
-        with tarfile.open(WINDOWS_ARCHIVE) as archive:
+    def read_archive(self, path):
+        with tarfile.open(path) as archive:
             files = {
-                member.name.removeprefix("./") for member in archive if member.isfile()
-            }
-            self.assertEqual(files, {"fixture.exe", "TARGET"})
-            target = next(
-                member
+                member.name.removeprefix("./"): member
                 for member in archive
-                if member.name.removeprefix("./") == "TARGET"
-            )
-            self.assertEqual(archive.extractfile(target).read(), b"amd64-windows\n")
+                if member.isfile()
+            }
+            data = archive.extractfile(files["manifest.json"]).read()
+        return files, json.loads(data)
+
+    def assert_header(self, document):
+        self.assertEqual(
+            list(document)[:9],
+            [
+                "schemaVersion",
+                "product",
+                "version",
+                "commit",
+                "kind",
+                "name",
+                "os",
+                "arch",
+                "abi",
+            ],
+        )
+        self.assertEqual(document["schemaVersion"], 1)
+        self.assertEqual(document["product"], "mirum")
+        self.assertTrue(document["version"])
+        self.assertTrue(document["commit"])
+
+    def test_native_windows_archive(self):
+        files, document = self.read_archive(WINDOWS_ARCHIVE)
+        self.assertEqual(set(files), {"fixture.exe", "manifest.json"})
+        self.assert_header(document)
+        self.assertEqual(
+            {key: document[key] for key in ("kind", "name", "os", "arch", "abi")},
+            {
+                "kind": "controller",
+                "name": "controller",
+                "os": "windows",
+                "arch": "amd64",
+                "abi": "any",
+            },
+        )
+        self.assertEqual(len(document), 9)
+
+    def test_component_archive(self):
+        files, document = self.read_archive(COMPONENT_ARCHIVE)
+        self.assert_header(document)
+        executable = "fixture-queue" + (".exe" if document["os"] == "windows" else "")
+        self.assertEqual(
+            set(files), {"manifest.json", "LICENSE", "queue/fixture-queue"}
+        )
+        self.assertEqual(document["kind"], "provider")
+        self.assertEqual(document["name"], "fixture")
+        self.assertEqual(document["abi"], "any")
+        self.assertEqual(
+            document["queue"], {"command": [f"queue/{executable}", "--flag"]}
+        )
+        self.assertEqual(files["queue/fixture-queue"].mode & 0o777, 0o755)
+        self.assertEqual(files["manifest.json"].mode & 0o777, 0o644)
+
+    def test_manifest_validation(self):
+        template = {
+            "kind": "monitor",
+            "name": "monitor",
+            "os": "darwin",
+            "arch": "arm64",
+            "abi": "any",
+            "parts": {"monitor": ["monitor/mirum-monitor"]},
+        }
+        status = {"STABLE_MIRUM_VERSION": "1.2.3", "STABLE_MIRUM_COMMIT": "abc"}
+        document = manifest.render(template, status)
+        self.assertEqual(document["version"], "1.2.3")
+        self.assertEqual(document["monitor"], {"command": ["monitor/mirum-monitor"]})
+        for key, value, error in (
+            ("abi", "gnu", "ABI"),
+            ("kind", "worker", "kind"),
+            ("os", "freebsd", "platform"),
+            ("parts", {"kind": ["x"]}, "part"),
+            ("parts", {"monitor": []}, "part"),
+        ):
+            with self.subTest(key=key, value=value):
+                with self.assertRaisesRegex(ValueError, error):
+                    manifest.render({**template, key: value}, status)
+        with self.assertRaisesRegex(ValueError, "STABLE_MIRUM_VERSION"):
+            manifest.render(template, {})
+
+    def test_release_directory(self):
+        _files, document = self.read_archive(COMPONENT_ARCHIVE)
+        version, os_name, arch = document["version"], document["os"], document["arch"]
+        archive = f"mirum-provider-fixture-{os_name}-{arch}-any-{version}.tar.gz"
+        self.assertEqual(
+            {path.name for path in RELEASE_DIRECTORY.iterdir()},
+            {archive, "VERSION"},
+        )
+        self.assertEqual(
+            (RELEASE_DIRECTORY / archive).read_bytes(), COMPONENT_ARCHIVE.read_bytes()
+        )
+        self.assertEqual(
+            (RELEASE_DIRECTORY / "VERSION").read_bytes(), f"{version}\n".encode()
+        )
+
+    def test_release_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            _files, document = self.read_archive(COMPONENT_ARCHIVE)
+            version = document["version"]
+            for name, args, error in (
+                ("version", ("0.0.0", "linux", "amd64"), "Version mismatch"),
+                ("platform", (version, "plan9", "amd64"), "Platform mismatch"),
+            ):
+                with self.subTest(name):
+                    with self.assertRaisesRegex(ValueError, error):
+                        release.collect([COMPONENT_ARCHIVE], *args, directory / name)
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                release.collect(
+                    [COMPONENT_ARCHIVE, COMPONENT_ARCHIVE],
+                    version,
+                    document["os"],
+                    document["arch"],
+                    directory / "duplicate",
+                )
+            empty = directory / "empty.tar.gz"
+            with tarfile.open(empty, "w:gz"):
+                pass
+            with self.assertRaisesRegex(ValueError, "Missing manifest.json"):
+                release.collect([empty], version, "linux", "amd64", directory / "e")
 
     def test_platform_selection_and_substitutions(self):
         self.assertEqual(

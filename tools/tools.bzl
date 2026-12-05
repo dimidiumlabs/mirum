@@ -76,10 +76,10 @@ docs_archive = rule(
 
 def _manifest_impl(ctx):
     output = ctx.actions.declare_file(ctx.label.name + ".json")
-    version = [file for file in ctx.files.archives if file.basename == "VERSION"]
-    archives = [file for file in ctx.files.archives if file.basename != "VERSION"]
+    version = [file for file in ctx.files.components if file.basename == "VERSION"]
+    archives = [file for file in ctx.files.components if file.basename != "VERSION"]
     if len(version) != 1:
-        fail("archives must include exactly one VERSION file")
+        fail("components must include exactly one VERSION file")
     args = ctx.actions.args()
     args.add("manifest")
     args.add("--status", ctx.info_file)
@@ -89,7 +89,7 @@ def _manifest_impl(ctx):
     ctx.actions.run(
         executable = ctx.executable._tool,
         arguments = [args],
-        inputs = ctx.files.archives + [ctx.info_file],
+        inputs = ctx.files.components + [ctx.info_file],
         outputs = [output],
         mnemonic = "ReleaseManifest",
         progress_message = "Writing release manifest %{label}",
@@ -98,14 +98,14 @@ def _manifest_impl(ctx):
 
 manifest = rule(
     implementation = _manifest_impl,
-    doc = """Describe the platform archives of a release.
+    doc = """Describe the component archives of a release.
 
     The output is the build manifest listing each archive's name, checksum,
-    size and platform. The Ansible collection pins it, and distribution
+    size and identity. The Ansible collection pins it, and distribution
     completes it with the collection and documentation.
     """,
     attrs = {
-        "archives": attr.label_list(allow_files = True, mandatory = True, doc = "Platform archives and their VERSION file."),
+        "components": attr.label_list(allow_files = True, mandatory = True, doc = "Component archives and their VERSION file."),
         "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
     },
 )
@@ -130,7 +130,7 @@ def _distribution_impl(ctx):
 
 distribution = rule(
     implementation = _distribution_impl,
-    doc = """Assemble the release-wide files published beside the platform archives.
+    doc = """Assemble the release-wide files published beside the component archives.
 
     The output directory holds the Ansible collection and documentation under
     their release names, manifest.json completed with them, and SHASUMS256 for
@@ -139,7 +139,7 @@ distribution = rule(
     attrs = {
         "collection": attr.label(allow_single_file = [".tar.gz"], mandatory = True),
         "docs": attr.label(allow_single_file = True, mandatory = True, doc = "Directory holding mirum-docs-<version>.tar.gz."),
-        "manifest": attr.label(allow_single_file = [".json"], mandatory = True, doc = "The release manifest of the platform archives."),
+        "manifest": attr.label(allow_single_file = [".json"], mandatory = True, doc = "The release manifest of the component archives."),
         "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
     },
 )

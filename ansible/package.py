@@ -22,10 +22,13 @@ PLATFORMS = tuple(
 )
 
 
-def release_manifest(path: Path) -> tuple[str, dict]:
-    """Read the build manifest the collection pins its platform archives to."""
+REQUIRED_KINDS = ("controller", "monitor")
+
+
+def release_manifest(path: Path) -> tuple[str, list[dict]]:
+    """Read the build manifest the collection pins its component archives to."""
     manifest = json.loads(path.read_text())
-    if manifest.get("schemaVersion") != 1 or manifest.get("product") != "mirum":
+    if manifest.get("schemaVersion") != 2 or manifest.get("product") != "mirum":
         raise ValueError("Unsupported release manifest")
     version = manifest.get("version", "")
     if not re.fullmatch(
@@ -33,18 +36,19 @@ def release_manifest(path: Path) -> tuple[str, dict]:
     ):
         raise ValueError("Release manifest must contain a semantic version")
 
-    archives = {
-        f"{artifact['os']}-{artifact['arch']}": {
-            "filename": artifact["filename"],
-            "sha256": artifact["sha256"],
-        }
-        for artifact in manifest["artifacts"]
-        if artifact["kind"] == "archive"
-    }
+    components = manifest["artifacts"]
     for platform in PLATFORMS:
-        if platform not in archives:
-            raise FileNotFoundError(f"Missing archive for {platform}")
-    return version, archives
+        os_name, arch = platform.split("-")
+        for kind in REQUIRED_KINDS:
+            if not any(
+                component["kind"] == kind
+                and component["os"] == os_name
+                and component["arch"] == arch
+                for component in components
+            ):
+                raise FileNotFoundError(f"Missing {kind} archive for {platform}")
+
+    return version, components
 
 
 def package_collection(

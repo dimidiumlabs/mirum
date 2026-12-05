@@ -21,10 +21,23 @@
         that: mirum_artifact_source is match('^https?://') or mirum_artifact_source is match('^/')
         fail_msg: Supply an HTTP(S) source or absolute controller directory.
 
-    - name: Select release archive
+    # Linux hosts use glibc; other systems have a single platform ABI.
+    - name: Select release archives
       ansible.builtin.set_fact:
-        _mirum_service_artifact: "{{ _mirum_service_release_artifacts[_mirum_service_os ~ '-' ~ _mirum_service_arch] }}"
+        _mirum_service_artifacts: >-
+          {{ _mirum_service_release_artifacts
+             | selectattr('os', 'equalto', _mirum_service_os)
+             | selectattr('arch', 'equalto', _mirum_service_arch)
+             | selectattr('abi', 'in', ['gnu', 'any'] if _mirum_service_os == 'linux' else ['any'])
+             | list }}
         _mirum_service_source: "{{ mirum_artifact_source | regex_replace('/+$', '') }}"
+
+    - name: Require the controller, monitor and GitHub provider
+      ansible.builtin.assert:
+        that: >-
+          _mirum_service_artifacts | map(attribute='kind') | zip(_mirum_service_artifacts | map(attribute='name'))
+          | map('join', '-') | sort == ['controller-controller', 'monitor-monitor', 'provider-github']
+        fail_msg: The pinned release has no complete set of archives for this platform.
 
     - name: Install on this OS
       ansible.builtin.include_tasks:

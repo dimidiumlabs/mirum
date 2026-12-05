@@ -110,27 +110,23 @@ jobs:
       - id: build
         name: Build release archives
         run: |
-          release=bazel-bin/cmd/release.tar.gz
+          release=bazel-bin/cmd/release
           mkdir -p dist/release
 
           bazel build //cmd:release
-          version=$(awk '$1 == "STABLE_MIRUM_VERSION" { print $2 }' bazel-out/stable-status.txt)
-          : "${version:?Missing STABLE_MIRUM_VERSION}"
-          target=$(tar -xOf "$release" ./TARGET)
-          target=$(printf '%s' "$target" | tr -d '\r\n')
-          cp "$release" "dist/release/mirum-$target-$version.tar.gz"
+          version=$(tr -d '\r\n' < "$release/VERSION")
+          : "${version:?Missing release version}"
+          cp "$release"/* dist/release/
 
           # Intel macOS is cross-built after the tests and left untested.
           # bazel-bin follows the last build, so copy each release in turn.
           if [ "$RUNNER_OS" = macOS ]; then
             bazel build //cmd:release --platforms=//tools:darwin_amd64
-            target=$(tar -xOf "$release" ./TARGET)
-            target=$(printf '%s' "$target" | tr -d '\r\n')
-            [ "$target" = amd64-darwin ]
-            cp "$release" "dist/release/mirum-$target-$version.tar.gz"
+            ls "$release"/mirum-*-darwin-amd64-*.tar.gz >/dev/null
+            [ "$(tr -d '\r\n' < "$release/VERSION")" = "$version" ]
+            cp "$release"/*.tar.gz dist/release/
           fi
 
-          printf '%s\n' "$version" > dist/release/VERSION
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       - name: Attest build archives
