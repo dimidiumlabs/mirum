@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-ansible-core==2.19.8
-pyyaml==6.0.3
+ansible-core==2.22.0
+pyyaml==6.0.4
