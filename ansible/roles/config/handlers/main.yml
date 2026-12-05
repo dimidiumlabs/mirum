@@ -7,7 +7,7 @@
     state: restarted
     daemon_reload: true
   listen: mirum service restart
-  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and _mirum_service_run and mirum_state != 'absent'
+  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'systemd' and mirum_config_state == 'started'
 
 - name: Restart mirum OpenRC service
   ansible.builtin.service:
@@ -15,7 +15,7 @@
     state: restarted
     use: openrc
   listen: mirum service restart
-  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'openrc' and _mirum_service_run and mirum_state != 'absent'
+  when: _mirum_service_os == 'linux' and ansible_facts.service_mgr | default('') == 'openrc' and mirum_config_state == 'started'
 
 - name: Restart mirum launch daemon
   ansible.builtin.command: launchctl kickstart -k system/io.dimidiumlabs.mirum
@@ -23,11 +23,11 @@
   changed_when: _mirum_service_restart.rc == 0
   failed_when: _mirum_service_restart.rc not in [0, 113]
   listen: mirum service restart
-  when: _mirum_service_os == 'darwin' and _mirum_service_run and mirum_state != 'absent'
+  when: _mirum_service_os == 'darwin' and mirum_config_state == 'started'
 
 - name: Restart mirum Windows service
   ansible.windows.win_service:
     name: mirum
     state: restarted
   listen: mirum service restart
-  when: _mirum_service_os == 'windows' and _mirum_service_run and mirum_state != 'absent'
+  when: _mirum_service_os == 'windows' and mirum_config_state == 'started'

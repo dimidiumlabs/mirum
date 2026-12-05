@@ -265,15 +265,18 @@ Ansible variables
    * - Variable
      - Default
      - Meaning
-   * - ``mirum_state``
+   * - ``mirum_package_state``
+     - ``present``
+     - Package: install/update or use ``absent`` to stop and remove. Changed installations remain stopped with automatic startup disabled; up-to-date installations are untouched.
+   * - ``mirum_config_state``
      - ``started``
-     - ``present`` installs/updates and preserves initial process state; a new installation stays stopped. ``started``/``stopped`` install/update and enforce process state. ``absent`` stops and removes the installation.
+     - Config: enforce ``started`` or ``stopped`` after applying configuration. Does not install or update binaries.
    * - ``mirum_autostart``
      - ``true``
-     - Start at boot, independently of current process state; ignored for ``absent`` or an unsupported service manager.
+     - Config: start at boot, independently of current process state.
    * - ``mirum_config``
-     - Required for installation
-     - Mapping written as JSON and validated by ``mirum-daemon -config-check``. Ignored for ``absent``.
+     - ``{}``
+     - Config: mapping written as JSON and validated by the installed ``mirum-daemon -config-check``. Not read by package.
    * - ``mirum_artifact_source``
      - URL embedded by release CI
      - Base HTTP(S) URL or absolute directory on the Ansible controller containing release archives.
@@ -281,7 +284,7 @@ Ansible variables
      - ``false``
      - With ``absent``, also delete ``mirum.json``, state and logs at default locations. Secret files are retained.
 
-The service role supplies ``directories.runtime`` and ``directories.logs``;
+The config role supplies ``directories.runtime`` and ``directories.logs``;
 ``mirum_config`` can override them. Logical secret references are resolved before
 writing the configuration; other fields pass through unchanged.
 Removal does not require configuration or release artifacts.
@@ -295,7 +298,7 @@ Call ``dimidiumlabs.mirum.secret`` per simple filename with ``mirum_secret_name`
 and ``mirum_secret_value``; backend defaults to ``file`` (the only backend).
 ``mirum_secret_state`` defaults to ``present``; ``absent`` deletes the file.
 The role publishes ``source``, ``state`` and ``changed`` in ``mirum_secret_results``
-without contents. Service resolves ``{secret: name}`` and restarts for referenced
+without contents. Config resolves ``{secret: name}`` and restarts for referenced
 changes; standalone secret calls do not. Explicit sources remain unmanaged.
 Values are plaintext on disk; writes suppress logs/diffs and are not transactional
 with config installation.

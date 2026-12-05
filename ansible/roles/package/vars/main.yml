@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+_mirum_service_os: "{{ 'windows' if ansible_facts.os_family == 'Windows' else ansible_facts.system | lower }}"
+_mirum_service_arch: "{{ {'x86_64': 'amd64', 'AMD64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(ansible_facts.architecture2 | default(ansible_facts.architecture), '') }}"
+
+
+_mirum_service_path: "{{ _mirum_service_paths[_mirum_service_os] }}"
+_mirum_service_managed: "{{ _mirum_service_os != 'linux' or ansible_facts.service_mgr | default('') in ['systemd', 'openrc'] }}"
+
+_mirum_service_paths:
+  linux:
+    config: /etc/mirum
+    state: /var/lib/mirum
+    logs: /var/log/mirum
+    bin: /usr/local/bin
+    runtime: /usr/local/lib/mirum
+    service: "{{ '/etc/init.d/mirum' if ansible_facts.service_mgr | default('') == 'openrc' else '/etc/systemd/system/mirum.service' }}"
+
+  darwin:
+    config: /usr/local/etc/mirum
+    state: /usr/local/var/mirum
+    logs: /Library/Logs/mirum
+    bin: /usr/local/bin
+    runtime: /usr/local/lib/mirum
+    service: /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+
+  windows:
+    config: C:\ProgramData\mirum
+    state: C:\ProgramData\mirum\state
+    logs: C:\ProgramData\mirum\logs
+    bin: C:\Program Files\mirum
+    runtime: C:\Program Files\mirum\lib\mirum

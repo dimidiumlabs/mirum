@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Validate package settings
+  ansible.builtin.assert:
+    that:
+      - _mirum_service_os in ['linux', 'darwin', 'windows']
+      - _mirum_service_arch in ['amd64', 'arm64']
+      - mirum_package_state in ['present', 'absent']
+      - mirum_remove_data is boolean
+    fail_msg: Use mirum_package_state present or absent and boolean mirum_remove_data on a supported host.
+
+- name: Install mirum
+  when: mirum_package_state == 'present'
+  block:
+    - name: Load pinned release
+      ansible.builtin.include_vars: "{{ role_path }}/vars/release.yml"
+
+    - name: Validate artifact source
+      ansible.builtin.assert:
+        that: mirum_artifact_source is match('^https?://') or mirum_artifact_source is match('^/')
+        fail_msg: Supply an HTTP(S) source or absolute controller directory.
+
+    - name: Select release archive
+      ansible.builtin.set_fact:
+        _mirum_service_artifact: "{{ _mirum_service_release_artifacts[_mirum_service_os ~ '-' ~ _mirum_service_arch] }}"
+        _mirum_service_source: "{{ mirum_artifact_source | regex_replace('/+$', '') }}"
+
+    - name: Install on this OS
+      ansible.builtin.include_tasks:
+        file: "present_{{ 'windows' if _mirum_service_os == 'windows' else 'unix' }}.yml"
+
+- name: Remove mirum
+  ansible.builtin.include_tasks:
+    file: "absent_{{ 'windows' if _mirum_service_os == 'windows' else 'unix' }}.yml"
+  when: mirum_package_state == 'absent'

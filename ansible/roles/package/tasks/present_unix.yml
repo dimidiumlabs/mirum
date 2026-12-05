@@ -1,0 +1,133 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Read installed version
+  ansible.builtin.command: '"{{ _mirum_service_path.bin }}/mirum-daemon" -version'
+  register: _mirum_service_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check service definition
+  ansible.builtin.stat:
+    path: "{{ _mirum_service_path.service }}"
+  register: _mirum_service_info
+  when: _mirum_service_managed
+
+- name: Check completed runtime installation
+  ansible.builtin.stat:
+    path: "{{ _mirum_service_path.runtime }}/.mirum-release"
+  register: _mirum_service_runtime
+
+- name: Decide whether installation is required
+  ansible.builtin.set_fact:
+    _mirum_service_install_needed: "{{ _mirum_service_installed.rc != 0 or _mirum_service_installed.stdout | trim != _mirum_service_release_version or (_mirum_service_managed and not _mirum_service_info.stat.exists) or not _mirum_service_runtime.stat.exists }}"
+
+- name: Report installation in check mode
+  ansible.builtin.debug:
+    msg: "Would install mirum {{ _mirum_service_release_version }}"
+  changed_when: true
+  when: ansible_check_mode and _mirum_service_install_needed
+
+- name: Report unsupported service manager
+  ansible.builtin.debug:
+    msg: "Service management is not supported for this Linux init system. Files will be installed; stop and start mirum yourself."
+  when: not _mirum_service_managed
+
+- name: Install pinned release
+  when: _mirum_service_install_needed and not ansible_check_mode
+  block:
+    - name: Create temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: -mirum
+      register: _mirum_service_download
+
+    - name: Download release archive
+      ansible.builtin.get_url:
+        url: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        checksum: "sha256:{{ _mirum_service_artifact.sha256 }}"
+        mode: '0600'
+      when: mirum_artifact_source is match('^https?://')
+
+    - name: Copy vendored release archive from controller
+      ansible.builtin.copy:
+        src: "{{ _mirum_service_source }}/{{ _mirum_service_artifact.filename }}"
+        dest: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        mode: '0600'
+      when: mirum_artifact_source is not match('^https?://')
+
+    - name: Hash release archive
+      ansible.builtin.stat:
+        path: "{{ _mirum_service_download.path }}/mirum.tar.gz"
+        checksum_algorithm: sha256
+      register: _mirum_service_archive
+
+    - name: Verify release archive
+      ansible.builtin.assert:
+        that: _mirum_service_archive.stat.checksum == _mirum_service_artifact.sha256
+        fail_msg: mirum archive SHA-256 mismatch.
+
+    - name: Disable Linux service before replacing files
+      ansible.builtin.service:
+        name: mirum
+        enabled: false
+        state: stopped
+        use: "{{ ansible_facts.service_mgr }}"
+      when: _mirum_service_os == 'linux' and _mirum_service_managed and _mirum_service_info.stat.exists
+
+    - name: Disable launch daemon before replacing files
+      ansible.builtin.command: launchctl disable system/io.dimidiumlabs.mirum
+      changed_when: true
+      when: _mirum_service_os == 'darwin'
+
+    - name: Ensure Linux runtime dependencies
+      ansible.builtin.include_tasks: dependencies_linux.yml
+      when: _mirum_service_os == 'linux'
+
+    - name: Extract release archive
+      ansible.builtin.command:
+        argv: [tar, -xzf, mirum.tar.gz]
+        chdir: "{{ _mirum_service_download.path }}"
+      changed_when: true
+
+    - name: Stop service and prepare account and directories
+      ansible.builtin.command:
+        argv: [sh, scripts/preinstall.sh]
+        chdir: "{{ _mirum_service_download.path }}"
+      changed_when: true
+
+    - name: Replace binaries and runtime
+      ansible.builtin.shell: |
+        set -eu
+        install -d -m 0755 {{ _mirum_service_path.bin | quote }} {{ _mirum_service_path.runtime | dirname | quote }}
+        rm -rf {{ _mirum_service_path.runtime | quote }}
+        install -m 0755 mirum mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker {{ _mirum_service_path.bin | quote }}/
+        cp -R runner {{ _mirum_service_path.runtime | quote }}
+        chown -R root:{{ 'wheel' if _mirum_service_os == 'darwin' else 'root' }} {{ _mirum_service_path.runtime | quote }}
+        chmod -R u=rwX,go=rX {{ _mirum_service_path.runtime | quote }}
+      args:
+        chdir: "{{ _mirum_service_download.path }}"
+      changed_when: true
+
+    - name: Install service definition
+      ansible.builtin.copy:
+        src: "{{ _mirum_service_download.path }}/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
+        dest: "{{ _mirum_service_path.service }}"
+        remote_src: true
+        mode: "{{ '0755' if _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"
+      when: _mirum_service_managed
+
+    - name: Mark completed runtime installation
+      ansible.builtin.copy:
+        content: "{{ _mirum_service_release_version }}\n"
+        dest: "{{ _mirum_service_path.runtime }}/.mirum-release"
+        mode: '0644'
+  always:
+    - name: Remove temporary directory
+      ansible.builtin.file:
+        path: "{{ _mirum_service_download.path }}"
+        state: absent
+      when: _mirum_service_download.path is defined
+      diff: false

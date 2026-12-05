@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+- name: Prepare service privileges and space execution access
+  when: not (ansible_check_mode and not _mirum_service_ready)
+  block:
+    - name: Grant S4U service privileges
+      ansible.windows.win_user_right:
+        name: "{{ item }}"
+        users: ["{{ _mirum_windows.service_sid }}"]
+        action: add
+      loop: [SeTcbPrivilege, SeImpersonatePrivilege]
+      notify: mirum service restart
+
+    - name: Resolve configured space accounts
+      ansible.windows.win_powershell:
+        script: |
+          [CmdletBinding(SupportsShouldProcess)]
+          param([string[]] $Users)
+          $Ansible.Changed = $false
+          foreach ($name in $Users) {
+              $sid = $null
+              try {
+                  $account = [System.Security.Principal.NTAccount]::new($name)
+                  $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
+              } catch [System.Security.Principal.IdentityNotMappedException] {
+                  if (-not $Ansible.CheckMode) { throw }
+              }
+              @{ name = $name; sid = $sid }
+          }
+        parameters:
+          Users: "{{ _mirum_service_secret_plan.config.spaces | default([]) | selectattr('user', 'defined') | map(attribute='user') | unique | list }}"
+      register: _mirum_service_space_accounts
+
+    - name: Allow space accounts to run the monitor and Worker
+      ansible.windows.win_acl:
+        path: "{{ item.0 }}"
+        user: "{{ item.1.sid }}"
+        rights: ReadAndExecute
+        type: allow
+        state: present
+        inherit: ContainerInherit, ObjectInherit
+      loop: "{{ [_mirum_service_path.bin, _mirum_service_path.runtime] | product(_mirum_service_space_accounts.output | selectattr('sid') | list) | list }}"
+      notify: mirum service restart
+
+    - name: Report execution access for accounts predicted in check mode
+      ansible.builtin.debug:
+        msg: "Would grant execution access for space account {{ item.name }} once it exists."
+      loop: "{{ _mirum_service_space_accounts.output | rejectattr('sid') | list }}"
+      when: ansible_check_mode
+      changed_when: true
+
+- name: Configure mirum
+  when: not (ansible_check_mode and not _mirum_service_ready)
+  block:
+    - name: Restart for changed secret bindings
+      ansible.builtin.debug:
+        msg: Referenced secrets changed.
+      changed_when: true
+      when: _mirum_service_secret_plan.changed
+      notify: mirum service restart
+
+    - name: Validate configuration before replacing the installed file
+      when: not ansible_check_mode
+      diff: false
+      block:
+        - name: Create temporary configuration file
+          ansible.windows.win_tempfile:
+            state: file
+            suffix: .json
+          register: _mirum_service_check_config
+          changed_when: false
+          no_log: true
+
+        - name: Write temporary configuration
+          ansible.windows.win_copy:
+            content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+            dest: "{{ _mirum_service_check_config.path }}"
+          changed_when: false
+          no_log: true
+
+        - name: Check daemon configuration
+          ansible.windows.win_command:
+            argv:
+              - '{{ _mirum_service_path.bin }}\mirum-daemon.exe'
+              - -config-check
+              - -config
+              - "{{ _mirum_service_check_config.path }}"
+          changed_when: false
+          no_log: true
+      rescue:
+        - name: Report configuration failure without exposing its contents
+          ansible.builtin.fail:
+            msg: "{{ ansible_failed_result.stdout | default('') | dimidiumlabs.mirum.config_check_message }}"
+      always:
+        - name: Remove temporary configuration
+          ansible.windows.win_file:
+            path: "{{ _mirum_service_check_config.path }}"
+            state: absent
+          when: _mirum_service_check_config.path is defined
+          changed_when: false
+
+    - name: Write configuration
+      ansible.windows.win_copy:
+        content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
+        dest: '{{ _mirum_service_path.config }}\mirum.json'
+      no_log: true
+      diff: false
+      notify: mirum service restart
+
+- name: Apply final service state
+  when: not (ansible_check_mode and not _mirum_service_ready)
+  block:
+    - name: Configure Windows startup and recovery
+      ansible.windows.win_service:
+        name: mirum
+        start_mode: "{{ 'auto' if mirum_autostart else 'manual' }}"
+        failure_actions:
+          - type: restart
+            delay_ms: 10000
+        failure_reset_period_sec: 86400
+        failure_actions_on_non_crash_failure: true
+        pre_shutdown_timeout_ms: 60000
+
+    - name: Apply configuration changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Set Windows service state and enablement
+      ansible.windows.win_service:
+        name: mirum
+        start_mode: "{{ 'auto' if mirum_autostart else 'manual' }}"
+        state: "{{ 'started' if _mirum_service_run else 'stopped' }}"
