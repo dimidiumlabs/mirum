@@ -16,10 +16,16 @@ check_sources(bazel = [
 
 exports_files(["requirements.txt"])
 
+# Ansible does not run on Windows, and cryptography has no Windows arm64 wheel:
+# resolving there would build it from source with Rust.
 compile_pip_requirements(
     name = "requirements",
     requirements_in = "requirements.in",
     requirements_txt = "requirements.txt",
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
 )
 
 py_console_script_binary(
@@ -88,4 +94,5 @@ collection(
     name = "collection",
     srcs = [":sources"],
     tags = ["manual"],
+    visibility = ["//:__pkg__"],
 )
