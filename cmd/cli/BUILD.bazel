@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("//tools/check:sources.bzl", "check_sources")
+
+check_sources()
+
+go_library(
+    name = "cli_lib",
+    srcs = glob(
+        ["*.go"],
+        exclude = ["*_test.go"],
+    ),  # keep
+    importpath = "dimidiumlabs.io/mirum/cmd/cli",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//internal/config",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
+
+go_binary(
+    name = "cli",
+    basename = "mirum",
+    embed = [":cli_lib"],
+    pure = "on",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "cli_test",
+    size = "small",
+    srcs = glob(["*_test.go"]),  # keep
+    embed = [":cli_lib"],
+    deps = ["//internal/config"],
+)

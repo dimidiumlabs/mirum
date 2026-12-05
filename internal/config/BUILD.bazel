@@ -14,7 +14,10 @@ go_library(
     ),  # keep
     importpath = "dimidiumlabs.io/mirum/internal/config",
     visibility = ["//:__subpackages__"],
-    x_defs = {"dimidiumlabs.io/mirum/internal/config.Version": "{STABLE_MIRUM_VERSION}"},
+    x_defs = {
+        "dimidiumlabs.io/mirum/internal/config.Commit": "{STABLE_MIRUM_COMMIT}",
+        "dimidiumlabs.io/mirum/internal/config.Version": "{STABLE_MIRUM_VERSION}",
+    },
     deps = [
         "@in_yaml_go_yaml_v4//:yaml",
     ],

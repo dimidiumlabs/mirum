@@ -400,6 +400,7 @@ class CollectionTest(unittest.TestCase):
             mirum_state="absent", mirum_config=None, mirum_artifact_source="unused"
         )
         names = {
+            "mirum",
             "mirum-daemon",
             "mirum-monitor",
             "mirum-github-queue",

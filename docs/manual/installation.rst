@@ -316,7 +316,7 @@ Installation
 
    .. code-block:: powershell
 
-      Copy-Item .\mirum-daemon.exe, .\mirum-monitor.exe, .\mirum-github-queue.exe, .\mirum-github-worker.exe -Destination $installRoot -Force
+      Copy-Item .\mirum.exe, .\mirum-daemon.exe, .\mirum-monitor.exe, .\mirum-github-queue.exe, .\mirum-github-worker.exe -Destination $installRoot -Force
       Copy-Item .\runner -Destination "$installRoot\lib\mirum" -Recurse
 
    Register the native service on the first installation only:
@@ -356,7 +356,7 @@ Installation
 
       sudo ./scripts/preinstall.sh
       sudo install -d -m 0755 -o root -g wheel /usr/local/bin /usr/local/lib/mirum
-      sudo install -m 0755 -o root -g wheel mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker /usr/local/bin/
+      sudo install -m 0755 -o root -g wheel mirum mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker /usr/local/bin/
       sudo cp -R runner/. /usr/local/lib/mirum/
       sudo chown -R root:wheel /usr/local/lib/mirum
       sudo chmod -R u=rwX,go=rX /usr/local/lib/mirum

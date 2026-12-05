@@ -56,7 +56,7 @@
   ansible.builtin.file:
     path: "{{ _mirum_service_path.bin }}/{{ item }}"
     state: absent
-  loop: [mirum-daemon, mirum-monitor, mirum-github-queue, mirum-github-worker]
+  loop: [mirum, mirum-daemon, mirum-monitor, mirum-github-queue, mirum-github-worker]
   diff: false
 
 - name: Remove runtime

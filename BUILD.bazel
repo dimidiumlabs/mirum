@@ -15,6 +15,7 @@ check_sources(
     deps = [
         "//ansible",
         "//cmd",
+        "//cmd/cli",
         "//cmd/daemon",
         "//cmd/monitor",
         "//cmd/provider-github",
@@ -124,6 +125,7 @@ test_suite(
     tests = [
         "//ansible:collection_test",
         "//ansible:requirements.test",
+        "//cmd/cli:cli_test",
         "//cmd/daemon:daemon_test",
         "//cmd/monitor:monitor_test",
         "//cmd/provider-github:test",
@@ -139,6 +141,12 @@ test_suite(
         "//tools:site_test",
         "//tools/rules_service:scripts_test",
     ],
+)
+
+alias(
+    name = "cli",
+    actual = "//cmd/cli:cli",
+    visibility = ["//visibility:public"],
 )
 
 alias(

@@ -138,7 +138,7 @@
           $ErrorActionPreference = 'Stop'
           $Ansible.Changed = $false
           $root = [System.IO.Path]::GetFullPath($Bin).TrimEnd('\') + '\'
-          $names = @('mirum-daemon.exe', 'mirum-monitor.exe', 'mirum-github-queue.exe', 'mirum-github-worker.exe')
+          $names = @('mirum.exe', 'mirum-daemon.exe', 'mirum-monitor.exe', 'mirum-github-queue.exe', 'mirum-github-worker.exe')
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
           while ($true) {
               $handles = [System.Collections.Generic.List[System.IDisposable]]::new()
@@ -188,7 +188,7 @@
         src: '{{ _mirum_service_download.path }}\{{ item }}'
         dest: '{{ _mirum_service_path.bin }}\{{ item }}'
         remote_src: true
-      loop: [mirum-daemon.exe, mirum-monitor.exe, mirum-github-queue.exe, mirum-github-worker.exe]
+      loop: [mirum.exe, mirum-daemon.exe, mirum-monitor.exe, mirum-github-queue.exe, mirum-github-worker.exe]
       notify: mirum service restart
 
     - name: Remove previous runtime

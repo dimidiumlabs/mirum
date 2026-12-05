@@ -103,7 +103,7 @@
         set -eu
         install -d -m 0755 {{ _mirum_service_path.bin | quote }} {{ _mirum_service_path.runtime | dirname | quote }}
         rm -rf {{ _mirum_service_path.runtime | quote }}
-        install -m 0755 mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker {{ _mirum_service_path.bin | quote }}/
+        install -m 0755 mirum mirum-daemon mirum-monitor mirum-github-queue mirum-github-worker {{ _mirum_service_path.bin | quote }}/
         cp -R runner {{ _mirum_service_path.runtime | quote }}
         chown -R root:{{ 'wheel' if _mirum_service_os == 'darwin' else 'root' }} {{ _mirum_service_path.runtime | quote }}
         chmod -R u=rwX,go=rX {{ _mirum_service_path.runtime | quote }}
