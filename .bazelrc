@@ -3,6 +3,9 @@
 
 common --enable_platform_specific_config
 
+# Disable Aspect ruleset telemetry.
+common --repo_env=ASPECT_TOOLS_TELEMETRY=-all
+
 # Workspace status runs on the host, including during cross-compilation.
 build:linux --workspace_status_command="sh tools/workspace_status.sh"
 build:macos --workspace_status_command="sh tools/workspace_status.sh"

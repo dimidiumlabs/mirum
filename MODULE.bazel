@@ -20,7 +20,7 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 dotnet = use_extension("@rules_dotnet//dotnet:extensions.bzl", "dotnet")
 
 # renovate: datasource=dotnet-version depName=dotnet-sdk
-DOTNET_VERSION = "10.0.400"
+DOTNET_VERSION = "10.0.404"
 
 dotnet.toolchain(dotnet_version = DOTNET_VERSION)
 use_repo(dotnet, "dotnet_toolchains")

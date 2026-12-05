@@ -133,7 +133,7 @@ def _dependencies_impl(ctx):
         platform = ("arm64" if arm else "x86_64") + "-unknown-linux-gnu"
     _feed(
         name = "msbuild_feed",
-        sdk = "@dotnet_" + platform + "//:" + ("dotnet.exe" if "windows" in os else "dotnet"),
+        sdk = Label("@dotnet_" + platform + "//:" + ("dotnet.exe" if "windows" in os else "dotnet")),
     )
 
 dependencies = module_extension(

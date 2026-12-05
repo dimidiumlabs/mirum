@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 <Project>
   <ItemGroup>
-    <PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
-    <PackageReference Include="Grpc.Tools" Version="2.83.0" PrivateAssets="All" />
-    <PackageReference Include="Google.Protobuf" Version="3.35.1" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="All" />
+    <PackageReference Include="Google.Protobuf" Version="3.36.2" />
     <Protobuf Include="Mirum/provider.proto" GrpcServices="Client" />
   </ItemGroup>
 </Project>
