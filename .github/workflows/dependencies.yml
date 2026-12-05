@@ -10,18 +10,6 @@ on:
 
   push:
     branches: [main]
-    paths:
-      - .github/workflows/dependencies.yml
-      - .github/renovate.json5
-      - tools/renovate/**
-      - tools/mise.toml
-      - tools/mise.lock
-
-  # Refresh the dashboard after a Renovate update is merged. Run the trusted
-  # base-branch workflow only; never check out or execute the PR's code.
-  # Closed/merged same-repo bot PRs only; the job executes the trusted default branch.
-  pull_request_target: # jactionlint ignore=dangerous-triggers
-    types: [closed]
 
   # Ticking a dashboard checkbox edits the issue body; see the job guard.
   issues:
@@ -50,9 +38,7 @@ jobs:
     name: Renovate (${{ inputs.dry-run && 'dry-run' || 'apply' }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Ignore the bot's own dashboard edits to avoid a loop. PR events count
-    # only for merged, same-repository Renovate branches targeting the default
-    # branch; closing an unmerged PR or a fork PR must not start Renovate.
+    # Ignore the bot's own dashboard edits to avoid a loop.
     if: >-
       vars.ROBOT_APP_ID != '' &&
       (
@@ -61,19 +47,9 @@ jobs:
           github.event.issue.title == 'Dependency Dashboard' &&
           github.event.sender.type != 'Bot'
         )
-      ) &&
-      (
-        github.event_name != 'pull_request_target' ||
-        (
-          github.event.pull_request.merged == true &&
-          github.event.pull_request.base.ref == github.event.repository.default_branch &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.user.type == 'Bot' &&
-          startsWith(github.event.pull_request.head.ref, 'renovate/')
-        )
       )
     steps:
-      # Always execute trusted default-branch code, including pull_request_target.
+      # Always execute trusted default-branch code.
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -132,18 +108,21 @@ jobs:
       - name: Run Renovate
         run: exec renovate
         env:
-          LOG_LEVEL: debug
+          LOG_LEVEL: info
+
+          RENOVATE_DRY_RUN: ${{ inputs.dry-run && 'full' || '' }}
+          RENOVATE_ONBOARDING: 'false'
+          RENOVATE_AUTODISCOVER: 'false'
+
           RENOVATE_TOKEN: ${{ steps.app-token.outputs.token }}
-          RENOVATE_BASE_DIR: ${{ runner.temp }}/renovate-work
           RENOVATE_BINARY_SOURCE: global
           RENOVATE_PLATFORM: github
+          RENOVATE_BASE_DIR: ${{ runner.temp }}/renovate-work
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_AUTODISCOVER: 'false'
-          RENOVATE_ONBOARDING: 'false'
+          RENOVATE_REQUIRE_CONFIG: required
+
           # Only versions with both musl builds and rules_nodejs support may be proposed.
           RENOVATE_PACKAGE_RULES: ${{ steps.node.outputs.rules }}
-          RENOVATE_REQUIRE_CONFIG: required
-          # Allow only the repository's dispatcher with one subcommand, without
-          # a shell executor. The dispatcher rejects unknown subcommands.
+
+          # Allow only the repository's dispatcher with one subcommand, without a shell executor. The dispatcher rejects unknown subcommands.
           RENOVATE_ALLOWED_COMMANDS: '["^tools/renovate/cmd\\.sh [a-z][a-z-]*$"]'
-          RENOVATE_DRY_RUN: ${{ inputs.dry-run && 'full' || '' }}
