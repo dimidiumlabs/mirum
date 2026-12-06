@@ -1,8 +1,7 @@
 {
   "instanceId": "build-01",
   "directories": {
-    "logs": "",
-    "runtime": ""
+    "logs": ""
   },
   "spaces": [
     {

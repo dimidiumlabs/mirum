@@ -16,7 +16,7 @@
         - name: Validate and install configuration
           ansible.builtin.copy:
             content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
-            dest: "{{ _mirum_service_path.config }}/mirum.json"
+            dest: "{{ _mirum_service_path.config }}/daemon.json"
             validate: '"{{ _mirum_service_path.bin }}/mirum-daemon" -config-check -config-format json -config %s'
             owner: root
             group: mirum

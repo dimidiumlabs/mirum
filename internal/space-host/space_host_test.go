@@ -59,10 +59,10 @@ func testSpace(t *testing.T) *SpaceHost {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Exercise sibling lookup with the same minimal PATH as a service.
+	// The monitor is named by an explicit path, with the minimal PATH of a service.
 	t.Setenv("PATH", "")
 	config := &space.Config{Capacity: 2}
-	s, err := New("test-space", runtime.Command{Path: filepath.Base(self), Args: []string{"space-test-peer"}, Dir: t.TempDir()}, config, &runtime.Pool{})
+	s, err := New("test-space", runtime.Command{Path: self, Args: []string{"space-test-peer"}, Dir: t.TempDir()}, config, &runtime.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}

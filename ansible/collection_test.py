@@ -20,7 +20,7 @@ SOURCE = Path(sys.argv.pop(1)).resolve().parent
 WINDOWS = Path(sys.argv.pop(1)).resolve()
 MIRUM_DAEMON = Path(sys.argv.pop(1)).resolve()
 VERSION = "0.4.0-dev.12+abc01"
-ARTIFACT_SOURCE = "https://artifacts.example.test/release"
+ARTIFACT_SOURCE = "https://artifacts.example.test"
 CONFIG = yaml.safe_load("""
 instanceId: check
 spaces: [{id: build, type: host, user: mirum_missing_7f4e3d}]
@@ -48,8 +48,10 @@ class CollectionTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        # A mirror root with the published layout.
         self.artifacts = self.root / "artifacts"
-        self.artifacts.mkdir()
+        self.builds = self.artifacts / "mirum/builds" / VERSION
+        self.builds.mkdir(parents=True)
         self.components = []
         for platform in PLATFORMS:
             os_name, arch = platform.split("-")
@@ -88,7 +90,7 @@ class CollectionTest(unittest.TestCase):
         }
         kind, name = identity["kind"], identity["name"]
         slug = kind if name == kind else f"{kind}-{name}"
-        path = self.artifacts / (
+        path = self.builds / (
             f"mirum-{slug}-{identity['os']}-{identity['arch']}-"
             f"{identity['abi']}-{VERSION}.tar.gz"
         )
@@ -309,7 +311,7 @@ class CollectionTest(unittest.TestCase):
             t for t in tasks if t["name"] == "Decide whether installation is required"
         )
         service = {
-            "path": "mirum-daemon -config mirum.json",
+            "path": "mirum-daemon -config daemon.json",
             "username": r"NT SERVICE\mirum",
         }
         variables = {
@@ -317,12 +319,12 @@ class CollectionTest(unittest.TestCase):
             "_mirum_service_release_version": VERSION,
             "_mirum_service_installed": {"rc": 0, "stdout": VERSION + "\r\n"},
             "_mirum_service_info": {"exists": True, "services": [service]},
-            "_mirum_service_runtime": {"stat": {"exists": True}},
+            "_mirum_service_complete": {"stat": {"exists": True}},
         }
         cases = [
             ({}, False),
             ({"_mirum_service_info": {"exists": False, "services": []}}, True),
-            ({"_mirum_service_runtime": {"stat": {"exists": False}}}, True),
+            ({"_mirum_service_complete": {"stat": {"exists": False}}}, True),
             ({"_mirum_service_installed": {"rc": 0, "stdout": "older release"}}, True),
             (
                 {
@@ -362,7 +364,7 @@ class CollectionTest(unittest.TestCase):
             copy["ansible.builtin.copy"].pop(key)
         config_dir = self.root / "config"
         config_dir.mkdir()
-        dest = config_dir / "mirum.json"
+        dest = config_dir / "daemon.json"
         dest.write_text("working configuration")
         variables = {
             "_mirum_service_path": {
@@ -393,11 +395,22 @@ class CollectionTest(unittest.TestCase):
         self.install_collection()
         root = self.root / "current"
         (root / "bin").mkdir(parents=True)
-        (root / "runtime").mkdir()
+        (root / "state").mkdir()
         daemon = root / "bin/mirum-daemon"
         daemon.write_text(f"#!/bin/sh\nprintf '%s\\n' '{VERSION}'\n")
         daemon.chmod(0o755)
-        (root / "runtime/.mirum-release").write_text(VERSION)
+        # The CLI records its arguments and the files of a local mirror, and
+        # reports components as current.
+        calls = root / "calls"
+        cli = root / "bin/mirum"
+        cli.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' \"$*\" >> '{calls}'\n"
+            f"""for a; do [ ! -d "$a" ] || (cd "$a" && find . -type f | sort) >> '{calls}'; done\n"""
+            """printf '{"changed": false, "components": []}\\n'\n"""
+        )
+        cli.chmod(0o755)
+        (root / "state/.mirum-release").write_text(VERSION)
         (root / "service").write_text("existing service definition")
         variables = {
             "ansible_facts": {
@@ -409,7 +422,7 @@ class CollectionTest(unittest.TestCase):
             "_mirum_service_paths": {
                 "linux": {
                     key: str(root / key)
-                    for key in ("config", "state", "logs", "bin", "runtime", "service")
+                    for key in ("config", "state", "logs", "bin", "service")
                 }
             },
             # Package must not resolve configuration or secret references.
@@ -420,6 +433,44 @@ class CollectionTest(unittest.TestCase):
             output = self.play(play, variables, *args)
             self.assertRegex(output, r"\bchanged=0\b")
         self.assertEqual((root / "service").read_text(), "existing service definition")
+        self.play(play, {**variables, "mirum_components": ["provider-github"]})
+        install = (
+            f"components install --json --os linux --arch amd64 "
+            f"--archives {root}/state/archives --mirror {ARTIFACT_SOURCE} --abi gnu,any"
+        )
+        self.assertEqual(
+            calls.read_text().splitlines(), [install, install + " provider-github"]
+        )
+        # A vendored mirror keeps the published layout on the host.
+        for name in ("packages.gpg", f"mirum/builds/{VERSION}/manifest.json"):
+            (self.artifacts / name).write_text("signed")
+        for name in ("SHASUMS256", "SHASUMS256.asc"):
+            (self.builds / name).write_text("signed")
+        calls.unlink()
+        self.play(play, {**variables, "mirum_artifact_source": str(self.artifacts)})
+        call, *files = calls.read_text().splitlines()
+        self.assertRegex(call, r"--mirror /\S+-mirum --abi gnu,any$")
+        builds = f"./mirum/builds/{VERSION}/"
+        self.assertEqual(
+            files,
+            [
+                builds + name
+                for name in (
+                    "SHASUMS256",
+                    "SHASUMS256.asc",
+                    "manifest.json",
+                    f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz",
+                    f"mirum-provider-github-linux-amd64-gnu-{VERSION}.tar.gz",
+                )
+            ]
+            + ["./packages.gpg"],
+        )
+        output = self.play(
+            play, {**variables, "mirum_components": ["provider-forgejo"]}, expected=2
+        )
+        self.assertIn(
+            "requested components for this platform: provider-forgejo", output
+        )
 
     def test_config_requires_package_and_explicit_state(self):
         self.install_collection()
@@ -433,7 +484,7 @@ class CollectionTest(unittest.TestCase):
             "_mirum_service_paths": {
                 "linux": {
                     key: str(self.root / key)
-                    for key in ("config", "state", "logs", "bin", "runtime", "service")
+                    for key in ("config", "state", "logs", "bin", "service")
                 }
             },
         }
@@ -485,7 +536,7 @@ class CollectionTest(unittest.TestCase):
             "_mirum_service_paths": {
                 "linux": {
                     key: str(root / key)
-                    for key in ("config", "state", "logs", "bin", "runtime", "service")
+                    for key in ("config", "state", "logs", "bin", "service")
                 }
             },
             "mirum_config": CONFIG,
@@ -496,7 +547,7 @@ class CollectionTest(unittest.TestCase):
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
         # A bad archive must never be extracted or installed.
-        with (self.artifacts / f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz").open(
+        with (self.builds / f"mirum-controller-linux-amd64-any-{VERSION}.tar.gz").open(
             "ab"
         ) as stream:
             stream.write(b"tampered")
@@ -511,19 +562,14 @@ class CollectionTest(unittest.TestCase):
             mirum_config=None,
             mirum_artifact_source="unused",
         )
-        names = {
-            "mirum",
-            "mirum-daemon",
-            "mirum-monitor",
-            "mirum-github-queue",
-            "mirum-github-worker",
-        }
+        names = {"mirum", "mirum-daemon"}
         files = {f"bin/{name}": name for name in names | {"custom"}}
         files.update(
             {
-                "runtime/.mirum-release": VERSION,
+                "state/.mirum-release": VERSION,
                 "service": "unmanaged service",
-                "config/mirum.json": "{}",
+                "config/daemon.json": "{}",
+                "config/components.json": "{}",
                 "config/secrets/token": "retained credential",
             }
         )
@@ -533,16 +579,21 @@ class CollectionTest(unittest.TestCase):
             path.write_text(contents)
         self.play(play, variables, "--check")
         self.assertTrue((root / "bin/mirum-daemon").exists())
-        self.assertTrue((root / "runtime").exists())
+        self.assertTrue((root / "state").exists())
         self.play(play, variables)
         self.assertEqual({p.name for p in (root / "bin").iterdir()}, {"custom"})
-        self.assertFalse((root / "runtime").exists())
         self.assertEqual((root / "service").read_text(), "unmanaged service")
-        self.assertTrue((root / "config/mirum.json").exists())
+        for name in (
+            "state/.mirum-release",
+            "config/daemon.json",
+            "config/components.json",
+        ):
+            self.assertTrue((root / name).exists())
         self.assertRegex(self.play(play, variables), r"\bchanged=0\b")
         variables["mirum_remove_data"] = True
         self.play(play, variables)
-        self.assertFalse((root / "config/mirum.json").exists())
+        self.assertEqual({p.name for p in (root / "config").iterdir()}, {"secrets"})
+        self.assertFalse((root / "state").exists())
         self.assertEqual(
             (root / "config/secrets/token").read_text(), "retained credential"
         )

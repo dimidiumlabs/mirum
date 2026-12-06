@@ -16,6 +16,8 @@ go_library(
     visibility = ["//:__subpackages__"],
     x_defs = {
         "dimidiumlabs.io/mirum/internal/config.Commit": "{STABLE_MIRUM_COMMIT}",
+        "dimidiumlabs.io/mirum/internal/config.Mirror": "{STABLE_MIRUM_MIRROR}",
+        "dimidiumlabs.io/mirum/internal/config.SigningKey": "{STABLE_MIRUM_SIGNING_KEY}",
         "dimidiumlabs.io/mirum/internal/config.Version": "{STABLE_MIRUM_VERSION}",
     },
     deps = [

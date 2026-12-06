@@ -1,0 +1,178 @@
+// SPDX-FileCopyrightText: 2026 Nikolay Govorov
+// SPDX-License-Identifier: BSD-3-Clause
+
+package component_test
+
+import (
+	"archive/tar"
+	"errors"
+	"os"
+	"path/filepath"
+	goruntime "runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	. "dimidiumlabs.io/mirum/internal/component"
+	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
+)
+
+func TestParseManifest(t *testing.T) {
+	m, err := ParseManifest([]byte(ct.Manifest(t, testProvider, testVersion, map[string][]string{
+		"queue": {"queue/mirum-github-queue", "-flag"},
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Identity != testProvider || !slices.Equal(m.Parts["queue"].Command, []string{"queue/mirum-github-queue", "-flag"}) {
+		t.Fatalf("manifest=%+v", m)
+	}
+	for name, document := range map[string]string{
+		"command outside part": ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"worker/x"}}),
+		"escaping command":     ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
+		"empty command":        ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {}}),
+		"bad version":          ct.Manifest(t, testProvider, "latest", nil),
+		"controller abi":       ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
+		"unknown part member":  strings.Replace(ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
+		"schema":               strings.Replace(ct.Manifest(t, testProvider, testVersion, nil), `"schemaVersion":1`, `"schemaVersion":2`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := ParseManifest([]byte(document)); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("err=%v", err)
+			}
+		})
+	}
+}
+
+func TestCheck(t *testing.T) {
+	path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+	entry := Entry{Identity: testProvider, SHA256: sha}
+	if _, err := Check(path, entry, testVersion); err != nil {
+		t.Fatal(err)
+	}
+	other := entry
+	other.ABI = "musl"
+	tampered := entry
+	tampered.SHA256 = strings.Repeat("0", 64)
+	for name, test := range map[string]struct {
+		entry   Entry
+		version string
+	}{
+		"identity": {other, testVersion},
+		"version":  {entry, "1.2.4"},
+		"checksum": {tampered, testVersion},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Check(path, test.entry, test.version); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("err=%v", err)
+			}
+		})
+	}
+	missing, sha := ct.WriteArchive(t, t.TempDir(), "empty.tar.gz", []ct.Entry{ct.Dir("./")})
+	if _, err := Inspect(missing, sha); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("archive without manifest: %v", err)
+	}
+}
+
+func TestExtract(t *testing.T) {
+	path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+	root := t.TempDir()
+	dest, err := Extract(path, sha, root, []string{"worker"}, 0755, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dest != filepath.Join(root, sha) {
+		t.Fatalf("dest=%q", dest)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "queue")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unrequested part extracted: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dest, "worker/externals/link"))
+	if err != nil || string(data) != "data" {
+		t.Fatalf("link=%q err=%v", data, err)
+	}
+	if goruntime.GOOS != "windows" {
+		for name, want := range map[string]os.FileMode{
+			"worker/mirum-github-worker": 0755,
+			"worker/externals/data":      0644,
+			".":                          0755 | os.ModeDir,
+		} {
+			info, err := os.Stat(filepath.Join(dest, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode() != want {
+				t.Errorf("%s mode=%v, want %v", name, info.Mode(), want)
+			}
+		}
+	}
+	// A completed directory is reused without reading the archive again.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); err != nil || again != dest {
+		t.Fatalf("reuse: %q %v", again, err)
+	}
+}
+
+func TestExtractRejectsUnsafeArchives(t *testing.T) {
+	for name, entry := range map[string]ct.Entry{
+		"parent":         ct.File("worker/../../escape", "x", 0644),
+		"absolute":       ct.File("/worker/escape", "x", 0644),
+		"escaping link":  ct.Symlink("worker/link", "../../escape"),
+		"absolute link":  ct.Symlink("worker/link", "/etc/passwd"),
+		"hard link":      {Header: tar.Header{Name: "worker/hard", Typeflag: tar.TypeLink, Linkname: "worker/data"}},
+		"device":         {Header: tar.Header{Name: "worker/device", Typeflag: tar.TypeChar}},
+		"duplicate file": ct.File("worker/mirum-github-worker", "again", 0755),
+	} {
+		t.Run(name, func(t *testing.T) {
+			entries := append(providerEntries(t), entry)
+			path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", entries)
+			root := t.TempDir()
+			if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); err == nil {
+				t.Fatal("unsafe archive was extracted")
+			}
+			left, err := os.ReadDir(root)
+			if err != nil || len(left) != 0 {
+				t.Fatalf("left %v, err=%v", left, err)
+			}
+		})
+	}
+	t.Run("link through directory link", func(t *testing.T) {
+		entries := append(providerEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0644))
+		path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", entries)
+		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0755, -1); err == nil {
+			t.Fatal("write through a directory link was accepted")
+		}
+	})
+	t.Run("checksum", func(t *testing.T) {
+		path, _ := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+		root := t.TempDir()
+		sha := strings.Repeat("0", 64)
+		if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("err=%v", err)
+		}
+		if _, err := os.Stat(filepath.Join(root, sha)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("unverified directory exists: %v", err)
+		}
+	})
+}
+
+func TestPrune(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"keep", "old", ".interrupted-1"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Prune(root, map[string]bool{"keep": true}); err != nil {
+		t.Fatal(err)
+	}
+	left, err := os.ReadDir(root)
+	if err != nil || len(left) != 1 || left[0].Name() != "keep" {
+		t.Fatalf("left %v err=%v", left, err)
+	}
+	if err := Prune(filepath.Join(root, "missing"), nil); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -321,10 +321,9 @@ class SiteTest(unittest.TestCase):
                             )
                             for line in (
                                 f'$controller = "mirum-controller-windows-$arch-any-{version}.tar.gz"',
-                                f'$provider = "mirum-provider-github-windows-$arch-any-{version}.tar.gz"',
                                 f'controller="mirum-controller-darwin-$arch-any-{version}.tar.gz"',
-                                f'monitor="mirum-monitor-darwin-$arch-any-{version}.tar.gz"',
-                                f'provider="mirum-provider-github-linux-$arch-gnu-{version}.tar.gz"',
+                                f'controller="mirum-controller-linux-$arch-any-{version}.tar.gz"',
+                                "mirum components install --os linux --arch",
                             ):
                                 self.assertIn(line, text)
                             self.assertNotIn("Git Bash", text)

@@ -3,7 +3,7 @@
 
 - name: Set native service command
   ansible.builtin.set_fact:
-    _mirum_service_command: '"{{ _mirum_service_path.bin }}\mirum-daemon.exe" -config "{{ _mirum_service_path.config }}\mirum.json"'
+    _mirum_service_command: '"{{ _mirum_service_path.bin }}\mirum-daemon.exe" -config "{{ _mirum_service_path.config }}\daemon.json"'
 
 - name: Read installed version
   ansible.windows.win_command:
@@ -20,10 +20,10 @@
     name: mirum
   register: _mirum_service_info
 
-- name: Check completed runtime installation
+- name: Check completed installation
   ansible.windows.win_stat:
-    path: '{{ _mirum_service_path.runtime }}\.mirum-release'
-  register: _mirum_service_runtime
+    path: '{{ _mirum_service_path.state }}\.mirum-release'
+  register: _mirum_service_complete
 
 - name: Decide whether installation is required
   ansible.builtin.set_fact:
@@ -32,7 +32,7 @@
          or _mirum_service_installed.stdout | default('') | trim != _mirum_service_release_version
          or not _mirum_service_info.exists
          or _mirum_service_info.services[0].path | lower != _mirum_service_command | lower
-         or not _mirum_service_runtime.stat.exists
+         or not _mirum_service_complete.stat.exists
          or _mirum_service_info.services[0].username | lower != 'nt service\mirum' }}
 
 - name: Report installation in check mode
@@ -50,36 +50,36 @@
         suffix: -mirum
       register: _mirum_service_download
 
-    - name: Download release archives
+    - name: Download controller archive
       ansible.windows.win_get_url:
-        url: "{{ _mirum_service_source }}/{{ item.filename }}"
+        url: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
         checksum: "{{ item.sha256 }}"
         checksum_algorithm: sha256
-      loop: "{{ _mirum_service_artifacts }}"
+      loop: "{{ _mirum_service_controller }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is match('^https?://')
 
-    - name: Copy vendored release archives from controller
+    - name: Copy vendored controller archive from controller
       ansible.windows.win_copy:
-        src: "{{ _mirum_service_source }}/{{ item.filename }}"
+        src: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
-      loop: "{{ _mirum_service_artifacts }}"
+      loop: "{{ _mirum_service_controller }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is not match('^https?://')
 
-    - name: Hash release archives
+    - name: Hash controller archive
       ansible.windows.win_stat:
         path: '{{ _mirum_service_download.path }}\{{ item.filename }}'
         checksum_algorithm: sha256
-      loop: "{{ _mirum_service_artifacts }}"
+      loop: "{{ _mirum_service_controller }}"
       loop_control:
         label: "{{ item.filename }}"
       register: _mirum_service_archives
 
-    - name: Verify release archives
+    - name: Verify controller archive
       ansible.builtin.assert:
         that: item.stat.checksum == item.item.sha256
         fail_msg: mirum archive SHA-256 mismatch.
@@ -88,27 +88,20 @@
       loop_control:
         label: "{{ item.item.filename }}"
 
-    # Each component is extracted into a directory named after it.
-    - name: Create component directories
+    - name: Create controller directory
       ansible.windows.win_file:
-        path: '{{ _mirum_service_download.path }}\{{ item.kind if item.name == item.kind else item.kind ~ "-" ~ item.name }}'
+        path: '{{ _mirum_service_download.path }}\controller'
         state: directory
-      loop: "{{ _mirum_service_artifacts }}"
-      loop_control:
-        label: "{{ item.filename }}"
 
-    - name: Extract release archives
+    - name: Extract controller archive
       ansible.windows.win_command:
         argv:
           - tar.exe
           - -xzf
-          - "{{ item.filename }}"
+          - "{{ _mirum_service_controller[0].filename }}"
           - -C
-          - "{{ item.kind if item.name == item.kind else item.kind ~ '-' ~ item.name }}"
+          - controller
         chdir: "{{ _mirum_service_download.path }}"
-      loop: "{{ _mirum_service_artifacts }}"
-      loop_control:
-        label: "{{ item.filename }}"
       changed_when: true
 
     # SCM can schedule recovery even for a stop that reports a cleanup error.
@@ -127,7 +120,6 @@
         state: directory
       loop:
         - "{{ _mirum_service_path.bin }}"
-        - '{{ _mirum_service_path.bin }}\lib'
         - "{{ _mirum_service_path.config }}"
         - '{{ _mirum_service_path.config }}\secrets'
         - "{{ _mirum_service_path.state }}"
@@ -160,11 +152,11 @@
     - name: Wait for installation processes and file locks to be released
       ansible.windows.win_powershell:
         script: |
-          param([string] $Bin, [string] $Runtime)
+          param([string] $Bin)
           $ErrorActionPreference = 'Stop'
           $Ansible.Changed = $false
           $root = [System.IO.Path]::GetFullPath($Bin).TrimEnd('\') + '\'
-          $names = @('mirum.exe', 'mirum-daemon.exe', 'mirum-monitor.exe', 'mirum-github-queue.exe', 'mirum-github-worker.exe')
+          $names = @('mirum.exe', 'mirum-daemon.exe')
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
           while ($true) {
               $handles = [System.Collections.Generic.List[System.IDisposable]]::new()
@@ -180,13 +172,8 @@
                       throw "Mirum installation is still in use by process IDs: $($running.ProcessId -join ', ')."
                   }
                   $binaries = @($names | ForEach-Object { Join-Path $Bin $_ } | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop })
-                  $files = @($binaries)
-                  if (Test-Path -LiteralPath $Runtime -ErrorAction Stop) {
-                      $files += @(Get-ChildItem -LiteralPath $Runtime -Recurse -File -ErrorAction Stop | ForEach-Object { $_.FullName })
-                  }
-                  foreach ($file in $files) {
-                      $access = if ($file -in $binaries) { [System.IO.FileAccess]::ReadWrite } else { [System.IO.FileAccess]::Read }
-                      $handles.Add([System.IO.File]::Open($file, [System.IO.FileMode]::Open, $access, [System.IO.FileShare]::None))
+                  foreach ($file in $binaries) {
+                      $handles.Add([System.IO.File]::Open($file, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None))
                   }
                   break
               } catch {
@@ -200,47 +187,22 @@
           }
         parameters:
           Bin: "{{ _mirum_service_path.bin }}"
-          Runtime: "{{ _mirum_service_path.runtime }}"
 
-    # A failed copy can leave mirum-daemon at the target version. Force a full retry even
-    # while retaining the previous runtime; mirum-daemon -version alone is not sufficient.
+    # A failed copy can leave mirum-daemon at the target version. Force a full
+    # retry; mirum-daemon -version alone is not sufficient.
     - name: Invalidate completed installation before replacing files
       ansible.windows.win_file:
-        path: '{{ _mirum_service_path.runtime }}\.mirum-release'
+        path: '{{ _mirum_service_path.state }}\.mirum-release'
         state: absent
 
     - name: Install binaries
       ansible.windows.win_copy:
-        src: '{{ _mirum_service_download.path }}\{{ item }}'
-        dest: '{{ _mirum_service_path.bin }}\{{ item | win_basename }}'
+        src: '{{ _mirum_service_download.path }}\controller\{{ item }}'
+        dest: '{{ _mirum_service_path.bin }}\{{ item }}'
         remote_src: true
       loop:
-        - controller\mirum.exe
-        - controller\mirum-daemon.exe
-        - monitor\monitor\mirum-monitor.exe
-        - provider-github\queue\mirum-github-queue.exe
-        - provider-github\worker\mirum-github-worker.exe
-
-    - name: Remove previous runtime
-      ansible.windows.win_file:
-        path: "{{ _mirum_service_path.runtime }}"
-        state: absent
-
-    - name: Create runtime directory
-      ansible.windows.win_file:
-        path: "{{ _mirum_service_path.runtime }}"
-        state: directory
-
-    - name: Install runtime
-      ansible.windows.win_copy:
-        src: '{{ _mirum_service_download.path }}\provider-github\worker\'
-        dest: '{{ _mirum_service_path.runtime }}\'
-        remote_src: true
-
-    - name: Keep the worker executable only in the installation directory
-      ansible.windows.win_file:
-        path: '{{ _mirum_service_path.runtime }}\mirum-github-worker.exe'
-        state: absent
+        - mirum.exe
+        - mirum-daemon.exe
 
     - name: Register native service without startup or recovery
       ansible.windows.win_service:
@@ -280,10 +242,6 @@
         - "{{ _mirum_service_path.state }}"
         - "{{ _mirum_service_path.logs }}"
 
-    - name: Mark completed runtime installation
-      ansible.windows.win_copy:
-        content: "{{ _mirum_service_release_version }}\n"
-        dest: '{{ _mirum_service_path.runtime }}\.mirum-release'
   rescue:
     - name: Report incomplete Windows installation
       ansible.builtin.fail:
@@ -298,3 +256,55 @@
         state: absent
       when: _mirum_service_download.path is defined
       diff: false
+
+- name: Install components
+  when: not ansible_check_mode
+  block:
+    - name: Create temporary mirror directory
+      ansible.windows.win_tempfile:
+        state: directory
+        suffix: -mirum
+      register: _mirum_service_mirror
+      when: mirum_artifact_source is not match('^https?://')
+
+    - name: Create temporary mirror layout
+      ansible.windows.win_file:
+        path: '{{ _mirum_service_mirror.path }}\mirum\builds\{{ _mirum_service_release_version }}'
+        state: directory
+      when: mirum_artifact_source is not match('^https?://')
+
+    # The CLI verifies the signed chain from the mirror root, so a vendored
+    # source keeps the published layout.
+    - name: Copy vendored mirror from controller
+      ansible.windows.win_copy:
+        src: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/{{ item }}"
+        dest: '{{ _mirum_service_mirror.path }}\{{ item | replace("/", "\\") }}'
+      loop: >-
+        {{ ['packages.gpg'] + (['manifest.json', 'SHASUMS256', 'SHASUMS256.asc']
+           + _mirum_service_components | map(attribute='filename') | list)
+           | map('regex_replace', '^', 'mirum/builds/' ~ _mirum_service_release_version ~ '/') | list }}
+      when: mirum_artifact_source is not match('^https?://')
+
+    - name: Download, verify and record components
+      ansible.windows.win_command:
+        argv: >-
+          {{ [_mirum_service_path.bin ~ '\\mirum.exe', 'components', 'install', '--json',
+              '--os', _mirum_service_os, '--arch', _mirum_service_arch,
+              '--archives', _mirum_service_path.state ~ '\\archives',
+              '--mirror', _mirum_service_mirror.path | default(mirum_artifact_source)]
+             + mirum_components }}
+      register: _mirum_service_components_result
+      changed_when: (_mirum_service_components_result.stdout | from_json).changed
+  always:
+    - name: Remove temporary mirror directory
+      ansible.windows.win_file:
+        path: "{{ _mirum_service_mirror.path }}"
+        state: absent
+      when: _mirum_service_mirror.path is defined
+      diff: false
+
+- name: Mark completed installation
+  ansible.windows.win_copy:
+    content: "{{ _mirum_service_release_version }}\n"
+    dest: '{{ _mirum_service_path.state }}\.mirum-release'
+  when: _mirum_service_install_needed and not ansible_check_mode

@@ -24,7 +24,7 @@ import (
 
 func TestWindowsQueueKeepsServiceIdentity(t *testing.T) {
 	c := ForgeConfig{placement: mirumconfig.Provider{Type: "github"}}
-	queue, err := c.NewQueue("test", "test", &runtime.Pool{}, nil)
+	queue, err := c.NewQueue("test", "test", []string{`C:\queue.exe`}, &runtime.Pool{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,8 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := config.Spaces[0].NewSpace(config.Slots[0], 1, map[string][]byte{"test": workerConfig}, pool)
+	monitor := filepath.Join(filepath.Dir(self), "mirum-monitor.exe")
+	s, err := config.Spaces[0].NewSpace(config.Slots[0], 1, []string{monitor}, map[string][]byte{"test": workerConfig}, pool)
 	if err != nil {
 		t.Fatal(err)
 	}

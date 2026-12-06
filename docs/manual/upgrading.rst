@@ -30,8 +30,10 @@ Release archives
 ----------------
 
 `Download, verify, and extract <./installation.rst#download>`__ the new
-release's archives, then run the commands below from the directory where you
-extracted them.
+release's controller archive, then run the commands below from the directory
+where you extracted it. Installing the new CLI's components replaces the
+recorded archives of the previous release; the daemon removes their unpacked
+copies at startup.
 
 .. tabs::
    :group: host-platform
@@ -45,9 +47,8 @@ extracted them.
 
       $installRoot = "$env:ProgramFiles\mirum"
       Stop-Service mirum
-      Remove-Item "$installRoot\lib\mirum" -Recurse -Force
 
-   Repeat the `program file copy commands
+   Repeat the `program file copy and component installation commands
    <./installation.rst#installation-1>`__. Do not recreate directories or
    configuration.
 
@@ -60,14 +61,13 @@ extracted them.
    macOS
    ~~~~~
 
-   Unload the service and remove the old runtime:
+   Unload the service:
 
    .. code-block:: sh
 
       sudo ./controller/scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/mirum
 
-   Repeat the `file and launchd definition commands
+   Repeat the `file, component and launchd definition commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh
@@ -77,15 +77,13 @@ extracted them.
    Linux / Systemd
    ~~~~~~~~~~~~~~~
 
-   The preinstall hook stops the service, retaining enablement. Remove the old
-   runtime:
+   The preinstall hook stops the service, retaining enablement:
 
    .. code-block:: sh
 
       sudo ./controller/scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/mirum
 
-   Repeat the `file and service installation commands
+   Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh
@@ -95,15 +93,13 @@ extracted them.
    Linux / OpenRC
    ~~~~~~~~~~~~~~
 
-   The preinstall hook stops the service, retaining enablement. Remove the old
-   runtime:
+   The preinstall hook stops the service, retaining enablement:
 
    .. code-block:: sh
 
       sudo ./controller/scripts/preinstall.sh
-      sudo rm -rf /usr/local/lib/mirum
 
-   Repeat the `file and service installation commands
+   Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:
 
    .. code-block:: sh

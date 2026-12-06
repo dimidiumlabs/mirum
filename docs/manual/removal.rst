@@ -24,8 +24,8 @@ Ansible
            mirum_package_state: absent
            mirum_remove_data: false
 
-``mirum_remove_data: true`` also removes ``mirum.json``, state and logs at default
-paths; the default is ``false``. Custom paths, native dependency packages,
+``mirum_remove_data: true`` also removes ``daemon.json``, ``components.json``,
+state, including component archives, and logs at default paths; the default is ``false``. Custom paths, native dependency packages,
 secrets and identities are retained. Delete a secret explicitly with
 ``dimidiumlabs.mirum.secret``, ``mirum_secret_name`` and ``mirum_secret_state: absent``.
 After stopping jobs, delete a space account with ``dimidiumlabs.mirum.identity``,

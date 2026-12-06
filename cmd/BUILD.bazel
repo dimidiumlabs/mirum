@@ -37,7 +37,7 @@ service(
         "-config",
         "{config}",
     ],
-    config = "//cmd/daemon:pkg/mirum.json",
+    config = "//cmd/daemon:pkg/daemon.json",
     manifest = ":controller_manifest",
     tags = ["manual"],
     visibility = ["//visibility:public"],

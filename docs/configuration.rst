@@ -12,7 +12,7 @@ must match ``[A-Za-z][A-Za-z0-9_-]*``: an ASCII letter first, then ASCII letters
 digits, underscores or hyphens.
 
 For example, a manual YAML config can be started with
-``sudo mirum-daemon -config mirum.yaml`` on Unix:
+``sudo mirum-daemon -config daemon.yaml`` on Unix:
 
 .. code-block:: yaml
 
@@ -39,6 +39,7 @@ Contents
 --------
 
 - `Host settings <#host-settings>`__
+- `Components <#components>`__
 - `Spaces and forges <#spaces-and-forges>`__
 - `GitHub provider <#github-provider>`__
 - `Resources <#resources>`__
@@ -67,9 +68,6 @@ Host settings
    * - ``forges``
      - No forges
      - Named provider connections, each assigned to one slot pool.
-   * - ``directories.runtime``
-     - ``./runner``
-     - Shared read-only Worker resources.
    * - ``directories.logs``
      - ``./mirum/log``
      - Parent of per-job diagnostics under ``jobs/``.
@@ -80,6 +78,55 @@ account's home. The supplied services use their state directory
 as working directory. Keep state and job directory paths free of spaces on macOS.
 The Ansible role supplies installation-specific defaults for these paths;
 the table above describes the daemon's own defaults.
+
+Components
+----------
+
+The daemon starts the monitor and providers from component archives that
+``mirum components install`` downloads and records in the components file. At
+startup, and with ``-config-check``, the daemon verifies every recorded archive
+against its SHA-256 and the daemon version, and requires the monitor when spaces
+are configured and a provider for each forge type. It unpacks what it runs into
+``unpacked`` and ``queue`` under its working directory and removes unpacked
+directories that are no longer recorded. Each component must be recorded once
+for the host platform; install a single Linux ABI.
+
+The optional ``components`` section changes where the CLI and the daemon find
+components. The CLI reads it from the daemon configuration in the default
+configuration directory, or from ``--config``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Field
+     - Default
+     - Meaning
+   * - ``components.file``
+     - ``components.json`` beside the configuration file
+     - The machine-written components file. Archive paths in it are absolute,
+       or relative to its directory. A relative ``file`` uses the working directory.
+   * - ``components.mirror``
+     - Built in, ``https://pkg.dimidiumlabs.io`` for releases
+     - HTTP(S) URL or absolute directory with ``packages.gpg`` and
+       ``mirum/builds/<version>/``, as published.
+   * - ``components.signingKey``
+     - Built in, the release signing key
+     - Fingerprint of the key that signs ``SHASUMS256``. The CLI rejects a
+       revoked key.
+
+The CLI installs components of its own version only:
+
+- ``mirum components install --os OS --arch ARCH [--abi ABI,...] [COMPONENT...]``
+  downloads, verifies and records the monitor and every provider, or the named
+  components, such as ``provider-github``. ``--archives`` selects the archive
+  directory, ``archives`` under the state directory by default; ``--mirror`` and
+  ``--signing-key`` override the configuration.
+- ``mirum components list`` shows the recorded components.
+- ``mirum components verify`` checks the recorded archives as the daemon does.
+- ``mirum components remove --os OS --arch ARCH [--abi ABI,...] [COMPONENT...]``
+  forgets components and deletes their archives.
+
+``--json`` prints the result as JSON. Restart the daemon after changing components.
 
 Spaces and forges
 -----------------
@@ -278,14 +325,18 @@ Ansible variables
      - ``{}``
      - Config: mapping written as JSON and validated by the installed ``mirum-daemon -config-check``. Not read by package.
    * - ``mirum_artifact_source``
-     - URL embedded by release CI
-     - Base HTTP(S) URL or absolute directory on the Ansible controller containing release archives.
+     - Mirror embedded by release CI
+     - HTTP(S) URL or absolute directory on the Ansible controller with the mirror layout: ``packages.gpg`` and ``mirum/builds/<version>/``.
+   * - ``mirum_components``
+     - ``[]``
+     - Package: component slugs to install, such as ``provider-github``; empty installs the monitor and every provider. Linux hosts get the glibc builds.
    * - ``mirum_remove_data``
      - ``false``
-     - With ``absent``, also delete ``mirum.json``, state and logs at default locations. Secret files are retained.
+     - With ``absent``, also delete ``daemon.json``, ``components.json``, state and logs at default locations. Secret files are retained.
 
-The config role supplies ``directories.runtime`` and ``directories.logs``;
-``mirum_config`` can override them. Logical secret references are resolved before
+The config role supplies ``directories.logs`` and an absolute
+``components.file``; ``mirum_config`` can override them, but package installs
+components at the default location before the configuration exists. Logical secret references are resolved before
 writing the configuration; other fields pass through unchanged.
 Removal does not require configuration or release artifacts.
 
@@ -303,15 +354,18 @@ changes; standalone secret calls do not. Explicit sources remain unmanaged.
 Values are plaintext on disk; writes suppress logs/diffs and are not transactional
 with config installation.
 
-Each collection pins a binary release and its checksums. To vendor binaries,
-copy the release tarballs without renaming them and set ``mirum_artifact_source``
-to their directory. Changing the source does not disable checksum verification.
-There is no separate binary version override.
+Each collection pins a release: the controller archive's checksum, and through
+the CLI, the release signing key. To vendor binaries, copy ``packages.gpg`` and
+``mirum/builds/<version>/`` with ``manifest.json``, ``SHASUMS256``,
+``SHASUMS256.asc`` and the archives, keeping their names, and set
+``mirum_artifact_source`` to the copy's root. Package copies the files for the
+host to it. Changing the source does not disable verification. There is no
+separate binary version override.
 
 Command line
 ------------
 
 - ``mirum-daemon -config PATH`` starts the daemon using the specified config file.
-- ``mirum-daemon -config-check -config PATH`` validates configuration and space identities.
+- ``mirum-daemon -config-check -config PATH`` validates configuration, space identities and components.
 - ``mirum-daemon -version`` prints the build version.
 - ``mirum-daemon -help`` shows the available flags.

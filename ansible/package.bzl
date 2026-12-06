@@ -8,7 +8,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 def _collection_impl(ctx):
     source = ctx.attr._artifact_source[BuildSettingInfo].value
     if not source:
-        fail("Set --//ansible:artifact_source to the release artifact source")
+        fail("Set --//ansible:artifact_source to the release mirror")
     archive = ctx.actions.declare_file(ctx.label.name + ".tar.gz")
     args = ctx.actions.args()
     args.add("--source", ctx.file._readme.dirname)
