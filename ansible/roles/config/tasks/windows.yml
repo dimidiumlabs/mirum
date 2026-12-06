@@ -32,15 +32,21 @@
           Users: "{{ _mirum_service_secret_plan.config.spaces | default([]) | selectattr('user', 'defined') | map(attribute='user') | unique | list }}"
       register: _mirum_service_space_accounts
 
+    # The daemon unpacks the monitor and Worker there for host spaces.
+    - name: Create directory of components unpacked for spaces
+      ansible.windows.win_file:
+        path: '{{ _mirum_service_path.state }}\unpacked'
+        state: directory
+
     - name: Allow space accounts to run the monitor and Worker
       ansible.windows.win_acl:
-        path: "{{ item.0 }}"
-        user: "{{ item.1.sid }}"
+        path: '{{ _mirum_service_path.state }}\unpacked'
+        user: "{{ item.sid }}"
         rights: ReadAndExecute
         type: allow
         state: present
         inherit: ContainerInherit, ObjectInherit
-      loop: "{{ [_mirum_service_path.bin, _mirum_service_path.runtime] | product(_mirum_service_space_accounts.output | selectattr('sid') | list) | list }}"
+      loop: "{{ _mirum_service_space_accounts.output | selectattr('sid') | list }}"
       notify: mirum service restart
 
     - name: Report execution access for accounts predicted in check mode
@@ -103,7 +109,7 @@
     - name: Write configuration
       ansible.windows.win_copy:
         content: "{{ _mirum_service_config_defaults | combine(_mirum_service_secret_plan.config, recursive=true) | to_nice_json }}\n"
-        dest: '{{ _mirum_service_path.config }}\mirum.json'
+        dest: '{{ _mirum_service_path.config }}\daemon.json'
       no_log: true
       diff: false
       notify: mirum service restart

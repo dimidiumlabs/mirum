@@ -21,6 +21,13 @@ Added
   secrets; Ansible displays safe identity errors without exposing configuration.
 - ``subcommand`` secret source, optional cache ``ttl`` for all secret sources,
   and externally signed GitHub App JWT authentication via ``jwt``.
+- Add ``mirum components install``, ``list``, ``verify`` and ``remove``. The CLI
+  downloads the monitor and provider archives of its own release for an explicit
+  OS and architecture, verifies the signed checksum chain from the mirror and
+  records them in the machine-written ``components.json``. The mirror URL and
+  release signing key fingerprint are built in; the optional ``components``
+  configuration section overrides them and the components file. A revoked
+  signing key is rejected.
 - Drain the daemon with ``SIGUSR1`` on Linux and macOS: stop acquisition, finish
   already accepted jobs, and then release queues and spaces. ``SIGTERM`` or
   ``SIGINT`` interrupts draining and requests cancellation.
@@ -82,9 +89,23 @@ Changed
   ``mirum-provider-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
   Each archive carries a ``manifest.json`` with its identity and part commands,
   replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
-  and lists every component with its kind, name, OS, architecture and ABI. The
-  installed layout is unchanged. ``//cmd:release`` builds a directory with the
-  platform's named archives and ``VERSION``.
+  and lists every component with its kind, name, OS, architecture and ABI.
+  ``//cmd:release`` builds a directory with the platform's named archives and
+  ``VERSION``.
+- Install only the daemon and CLI from the controller archive, and the monitor
+  and providers with ``mirum components install``. The daemon verifies the
+  recorded archives at startup and in ``-config-check``, unpacks the monitor and
+  Worker into root-owned ``unpacked/<sha256>`` directories under its state that
+  space accounts can read, and each queue into ``queue/<sha256>``. It no longer
+  looks up component executables beside itself or in ``PATH``, and the
+  ``directories.runtime`` setting is removed. The daemon configuration is
+  ``daemon.json``. The Unix state directory is ``0711`` so space accounts can
+  reach the unpacked components; on Windows, the config role grants them access
+  to ``state\unpacked``.
+- The Ansible package role installs the controller from the pinned build
+  manifest and components through the CLI; ``mirum_components`` selects them.
+  ``mirum_artifact_source`` is now a mirror root with ``packages.gpg`` and
+  ``mirum/builds/<version>/``.
 
 Fixed
 ~~~~~

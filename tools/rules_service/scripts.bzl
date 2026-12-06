@@ -6,11 +6,12 @@
 def _shell(value):
     return "'" + value.replace("'", "'\"'\"'") + "'"
 
-def script_substitutions(name, user, group, description, prefix, os, arch, privileged = False):
+def script_substitutions(name, config, user, group, description, prefix, os, arch, privileged = False):
     """Render target metadata and shell-quoted paths for platform-specific hooks.
 
     Args:
-        name: Service name and configuration basename.
+        name: Service name.
+        config: Configuration file name in the configuration directory.
         user: Unprivileged service account.
         group: Service account's primary group.
         description: Human-readable account description.
@@ -32,7 +33,7 @@ def script_substitutions(name, user, group, description, prefix, os, arch, privi
         "@NAME@": name,
         "@OS@": os,
         "@SHELL_ACCOUNT_HOME@": _shell((("/Users/" if os == "darwin" else "/home/") + user) if privileged else state_dir),
-        "@SHELL_CONFIG@": _shell(config_dir + "/" + name + ".json"),
+        "@SHELL_CONFIG@": _shell(config_dir + "/" + config),
         "@SHELL_CONFIG_DIR@": _shell(config_dir),
         "@SHELL_DESCRIPTION@": _shell(description),
         "@SHELL_LOG_DIR@": _shell(log_dir),

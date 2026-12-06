@@ -6,26 +6,24 @@ package main
 import (
 	"fmt"
 
+	"dimidiumlabs.io/mirum/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
 type Directories struct {
-	Logs    string `json:"logs"`
-	Runtime string `json:"runtime"`
+	Logs string `json:"logs"`
 }
 
 type Config struct {
-	InstanceID  mirumconfig.ID `json:"instanceId"`
-	Forges      []ForgeConfig  `json:"forges"`
-	Spaces      []SpaceConfig  `json:"spaces"`
-	Slots       []SlotConfig   `json:"slots"`
-	Directories Directories    `json:"directories"`
+	InstanceID  mirumconfig.ID     `json:"instanceId"`
+	Forges      []ForgeConfig      `json:"forges"`
+	Spaces      []SpaceConfig      `json:"spaces"`
+	Slots       []SlotConfig       `json:"slots"`
+	Directories Directories        `json:"directories"`
+	Components  component.Settings `json:"components"`
 }
 
 func (c *Config) defaults() {
-	if c.Directories.Runtime == "" {
-		c.Directories.Runtime = "./runner"
-	}
 	if c.Directories.Logs == "" {
 		c.Directories.Logs = "./mirum/log"
 	}

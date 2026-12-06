@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//tools/check:sources.bzl", "check_sources")
+
+check_sources()
+
+go_library(
+    name = "componenttest",
+    testonly = True,
+    srcs = glob(["*.go"]),  # keep
+    importpath = "dimidiumlabs.io/mirum/internal/component/componenttest",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//internal/component",
+        "@com_github_protonmail_go_crypto//openpgp",
+        "@com_github_protonmail_go_crypto//openpgp/armor",
+    ],
+)

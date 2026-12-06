@@ -7,7 +7,7 @@ load("//tools/check:sources.bzl", "check_sources")
 check_sources()
 
 exports_files(
-    ["pkg/mirum.json"],
+    ["pkg/daemon.json"],
     visibility = ["//cmd:__pkg__"],
 )
 
@@ -20,6 +20,7 @@ go_library(
     importpath = "dimidiumlabs.io/mirum/cmd/daemon",
     visibility = ["//:__pkg__"],  # keep
     deps = [
+        "//internal/component",
         "//internal/config",
         "//internal/provider",
         "//internal/resource",
@@ -47,9 +48,11 @@ go_test(
     name = "daemon_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
-    data = ["pkg/mirum.json"],
+    data = ["pkg/daemon.json"],
     embed = [":daemon_lib"],
     deps = [
+        "//internal/component",
+        "//internal/component/componenttest",
         "//internal/config",
         "//internal/provider",
         "//internal/resource",

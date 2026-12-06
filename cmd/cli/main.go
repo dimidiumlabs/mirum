@@ -42,7 +42,7 @@ func newCommand() *cobra.Command {
 		},
 	}
 	version.Flags().BoolVar(&gnu, "gnu", false, "Show version in GNU format")
-	root.AddCommand(version)
+	root.AddCommand(version, newComponentsCommand())
 	return root
 }
 

@@ -179,7 +179,7 @@ jobs:
         run: |
           : "${S3_PUBLIC_URL:?S3_PUBLIC_URL is required as the public mirror base URL}"
           bazel build //:distribution \
-            "--//ansible:artifact_source=${S3_PUBLIC_URL%/}/mirum/builds/$MIRUM_VERSION"
+            "--//ansible:artifact_source=${S3_PUBLIC_URL%/}"
           mkdir -p dist/package
           cp bazel-bin/distribution/* dist/package/
 

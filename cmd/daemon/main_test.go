@@ -34,19 +34,28 @@ func TestCheckConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	damaged := `{"components":[{"kind":"monitor","name":"monitor","os":"linux","arch":"amd64","abi":"any","sha256":"` +
+		strings.Repeat("0", 64) + `","archive":"missing.tar.gz"}]}`
 	for _, tt := range []struct {
-		name, ext, data, format, want string
+		name, ext, data, format, components, want string
 	}{
-		{"json", ".json", `{"instanceId":"host"}`, "", ""},
-		{"temporary json", "", `{"instanceId":"host"}`, "json", ""},
-		{"missing account", ".json", strings.Replace(poolConfigJSON, `"user":"builder"`, `"user":"mirum_missing_7f4e3d"`, 1), "", "mirum_missing_7f4e3d"},
-		{"invalid reference", ".json", strings.Replace(poolConfigJSON, `"slot":"workers"`, `"slot":"missing"`, 1), "", "unknown slot pool"},
+		{"json", ".json", `{"instanceId":"host"}`, "", "", ""},
+		{"temporary json", "", `{"instanceId":"host"}`, "json", "", ""},
+		{"missing account", ".json", strings.Replace(poolConfigJSON, `"user":"builder"`, `"user":"mirum_missing_7f4e3d"`, 1), "", "", "mirum_missing_7f4e3d"},
+		{"invalid reference", ".json", strings.Replace(poolConfigJSON, `"slot":"workers"`, `"slot":"missing"`, 1), "", "", "unknown slot pool"},
+		{"removed runtime directory", ".json", `{"instanceId":"host","directories":{"runtime":"./runner"}}`, "", "", "runtime"},
+		{"broken components", ".json", `{"instanceId":"host"}`, "", damaged, "Invalid components"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "candidate"+tt.ext)
 			if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
 				t.Fatal(err)
+			}
+			if tt.components != "" {
+				if err := os.WriteFile(filepath.Join(dir, "components.json"), []byte(tt.components), 0600); err != nil {
+					t.Fatal(err)
+				}
 			}
 			args := []string{"-test.run=^TestCheckConfigProcess$", "--", "-config-check", "-config", path}
 			if tt.format != "" {
@@ -105,10 +114,10 @@ func TestSpaceUsesConfiguredAccount(t *testing.T) {
 		name += ".exe"
 	}
 	// NewSpace only resolves the executable; it does not start it or create HOME.
-	if err := os.WriteFile(filepath.Join(bin, name), nil, 0755); err != nil {
+	monitor := filepath.Join(bin, name)
+	if err := os.WriteFile(monitor, nil, 0755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
 	var cfg Config
 	if err := json.Unmarshal([]byte(poolConfigJSON), &cfg); err != nil {
 		t.Fatal(err)
@@ -116,7 +125,7 @@ func TestSpaceUsesConfiguredAccount(t *testing.T) {
 	cfg.Spaces[0].Base().User = account.Username
 	pool := &runtime.Pool{}
 	defer pool.Close()
-	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, nil, pool)
+	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, []string{monitor}, nil, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +142,7 @@ func TestSpaceRejectsMissingAccount(t *testing.T) {
 	cfg.Spaces[0].Base().User = "mirum_missing_7f4e3d"
 	pool := &runtime.Pool{}
 	defer pool.Close()
-	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, nil, pool)
+	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, []string{"/monitor"}, nil, pool)
 	if err == nil || s != nil || !strings.Contains(err.Error(), `space "build"`) || !strings.Contains(err.Error(), cfg.Spaces[0].Base().User) {
 		t.Fatalf("missing space account: space=%v error=%v", s, err)
 	}

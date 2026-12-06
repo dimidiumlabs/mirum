@@ -31,15 +31,15 @@ func TestConfigValidate(t *testing.T) {
 	checkError(t, cfg.Validate(), "instanceId: id is required")
 	cfg.InstanceID = "host"
 	checkError(t, cfg.Validate(), "")
-	if cfg.Directories != (Directories{Runtime: "./runner", Logs: "./mirum/log"}) {
+	if cfg.Directories != (Directories{Logs: "./mirum/log"}) {
 		t.Fatal("invalid defaults")
 	}
-	cfg.Directories.Runtime = "/runtime"
+	cfg.Directories.Logs = "/logs"
 	if err := json.Unmarshal([]byte(poolConfigJSON), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	checkError(t, cfg.Validate(), "")
-	if cfg.Directories.Runtime != "/runtime" {
+	if cfg.Directories.Logs != "/logs" {
 		t.Fatal("custom directory changed")
 	}
 	if cfg.Spaces[0].Base().User != "builder" {

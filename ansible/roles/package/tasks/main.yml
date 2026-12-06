@@ -16,28 +16,57 @@
     - name: Load pinned release
       ansible.builtin.include_vars: "{{ role_path }}/vars/release.yml"
 
-    - name: Validate artifact source
+    - name: Validate artifact source and components
       ansible.builtin.assert:
-        that: mirum_artifact_source is match('^https?://') or mirum_artifact_source is match('^/')
-        fail_msg: Supply an HTTP(S) source or absolute controller directory.
+        that:
+          - mirum_artifact_source is match('^https?://') or mirum_artifact_source is match('^/')
+          - mirum_components is sequence and mirum_components is not string
+        fail_msg: Supply an HTTP(S) mirror or absolute controller directory, and a list of component slugs.
 
-    # Linux hosts use glibc; other systems have a single platform ABI.
+    # The controller is installed from the pinned build manifest; the CLI then
+    # installs the components through the signed mirror. Ansible manages glibc
+    # Linux hosts; other systems have a single platform ABI.
     - name: Select release archives
       ansible.builtin.set_fact:
-        _mirum_service_artifacts: >-
+        _mirum_service_controller: >-
           {{ _mirum_service_release_artifacts
+             | selectattr('kind', 'equalto', 'controller')
              | selectattr('os', 'equalto', _mirum_service_os)
              | selectattr('arch', 'equalto', _mirum_service_arch)
-             | selectattr('abi', 'in', ['gnu', 'any'] if _mirum_service_os == 'linux' else ['any'])
              | list }}
-        _mirum_service_source: "{{ mirum_artifact_source | regex_replace('/+$', '') }}"
+        _mirum_service_components: >-
+          {{ _mirum_service_release_artifacts
+             | selectattr('kind', 'in', ['monitor', 'provider'])
+             | selectattr('os', 'equalto', _mirum_service_os)
+             | selectattr('arch', 'equalto', _mirum_service_arch)
+             | selectattr('abi', 'in', _mirum_service_abis)
+             | list }}
+        _mirum_service_builds: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/mirum/builds/{{ _mirum_service_release_version }}"
+      vars:
+        _mirum_service_abis: "{{ ['gnu', 'any'] if _mirum_service_os == 'linux' else ['any'] }}"
 
-    - name: Require the controller, monitor and GitHub provider
+    - name: Select requested components
+      ansible.builtin.set_fact:
+        _mirum_service_components: >-
+          {{ _mirum_service_slugs | zip(_mirum_service_components)
+             | selectattr('0', 'in', mirum_components or _mirum_service_slugs)
+             | map(attribute='1') | list }}
+        _mirum_service_unknown: "{{ mirum_components | difference(_mirum_service_slugs) }}"
+      vars:
+        _mirum_service_slugs: >-
+          {{ _mirum_service_components | map(attribute='kind')
+             | zip(_mirum_service_components | map(attribute='name'))
+             | map('join', '-') | map('regex_replace', '^([a-z]+)-\\1$', '\\1') | list }}
+
+    - name: Require the controller and the requested components
       ansible.builtin.assert:
-        that: >-
-          _mirum_service_artifacts | map(attribute='kind') | zip(_mirum_service_artifacts | map(attribute='name'))
-          | map('join', '-') | sort == ['controller-controller', 'monitor-monitor', 'provider-github']
-        fail_msg: The pinned release has no complete set of archives for this platform.
+        that:
+          - _mirum_service_controller | length == 1
+          - _mirum_service_components | length > 0
+          - _mirum_service_unknown | length == 0
+        fail_msg: >-
+          The pinned release has no controller or no requested components for this
+          platform{{ (': ' ~ _mirum_service_unknown | join(', ')) if _mirum_service_unknown else '' }}.
 
     - name: Install on this OS
       ansible.builtin.include_tasks:

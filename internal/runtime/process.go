@@ -114,7 +114,7 @@ func (p *Child) startProcess(ctx context.Context, config Command) error {
 			return errors.New("uninitialized process group")
 		}
 	}
-	path, err := LookPath(config.Path)
+	path, err := ExecutablePath(config.Path)
 	if err != nil {
 		return err
 	}

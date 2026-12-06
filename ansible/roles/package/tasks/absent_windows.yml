@@ -36,7 +36,8 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - '{{ _mirum_service_path.config }}\mirum.json'
+    - '{{ _mirum_service_path.config }}\daemon.json'
+    - '{{ _mirum_service_path.config }}\components.json'
     - "{{ _mirum_service_path.state }}"
     - "{{ _mirum_service_path.logs }}"
   when: mirum_remove_data

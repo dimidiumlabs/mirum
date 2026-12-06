@@ -170,6 +170,6 @@ Daemon output:
    - ``/var/log/mirum/stdout.log``
    - ``/var/log/mirum/stderr.log``
 
-Job logs are stored under ``<directories.logs>/jobs/`` as configured in ``mirum.json``.
+Job logs are stored under ``<directories.logs>/jobs/`` as configured in ``daemon.json``.
 Retain logs from a failed job before removing them; deleting a workspace does
 not delete its diagnostic logs.

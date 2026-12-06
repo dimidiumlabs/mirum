@@ -28,6 +28,20 @@ func Load(path string, target any) error {
 // LoadFormat reads a config with an explicit syntax, for example a temporary
 // file whose name does not retain the configuration's extension.
 func LoadFormat(path, format string, target any) error {
+	return load(path, format, target, true)
+}
+
+// LoadSection reads only the members target declares, for a tool that uses one
+// section of another program's configuration.
+func LoadSection(path string, target any) error {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".json" && ext != ".yaml" && ext != ".yml" {
+		return fmt.Errorf("unsupported config extension %q", ext)
+	}
+	return load(path, strings.TrimPrefix(ext, "."), target, false)
+}
+
+func load(path, format string, target any, strict bool) error {
 	if format != "json" && format != "yaml" && format != "yml" {
 		return fmt.Errorf("unsupported config format %q", format)
 	}
@@ -40,7 +54,7 @@ func LoadFormat(path, format string, target any) error {
 		data, err = yamlJSON(data)
 	}
 	if err == nil {
-		err = json.Unmarshal(data, target, json.RejectUnknownMembers(true))
+		err = json.Unmarshal(data, target, json.RejectUnknownMembers(strict))
 	}
 	if err != nil {
 		return fmt.Errorf("failed to parse config %q: %w", path, err)

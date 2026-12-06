@@ -95,7 +95,7 @@ func (c *Controller) Jobs() []*acquiredJob {
 	return jobs
 }
 
-func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_ *Controller, err error) {
+func NewController(cfg *Config, demands Demands, host *hostComponents) (_ *Controller, err error) {
 	c := &Controller{spaces: make(map[string]*managedSpace), failed: make(chan struct{})}
 	defer func() {
 		if err != nil {
@@ -109,7 +109,7 @@ func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_
 			continue
 		}
 		processes := &runtime.Pool{}
-		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), providers, processes)
+		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), host.monitor, host.providers, processes)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +140,7 @@ func NewController(cfg *Config, demands Demands, providers map[string][]byte) (_
 			return nil, fmt.Errorf("forge %q: no demand for space %q", forge.ID, spaceID)
 		}
 		processes := &runtime.Pool{}
-		queue, err := variant.NewQueue(string(cfg.InstanceID), mirumconfig.Version, processes, c.recordFailure)
+		queue, err := variant.NewQueue(string(cfg.InstanceID), mirumconfig.Version, host.queues[forge.Type], processes, c.recordFailure)
 		if err != nil {
 			return nil, fmt.Errorf("forge %q: %w", forge.ID, err)
 		}

@@ -49,10 +49,13 @@ def _service_files_impl(ctx):
         fail("prefix must be an absolute Unix path")
     prefix = ctx.attr.prefix.rstrip("/")
     binary = prefix + "/bin/" + executable
+
+    # The installed configuration keeps the name of the packaged example.
+    config_name = ctx.file.config.basename if ctx.file.config else name + ".json"
     outputs = {}
     for kind, filename in [("systemd", name + ".systemd"), ("openrc", name + ".alpine"), ("launchd", "io.dimidiumlabs." + name + ".plist")]:
         macos = kind == "launchd"
-        config = (prefix + "/etc/" if macos else "/etc/") + name + "/" + name + ".json"
+        config = (prefix + "/etc/" if macos else "/etc/") + name + "/" + config_name
 
         # The GitHub runner passes script paths to the shell unquoted, so job
         # directories, and with them the state, must not contain spaces.
@@ -100,6 +103,7 @@ def _service_files_impl(ctx):
     if ctx.attr.os != "windows":
         settings = script_substitutions(
             name = name,
+            config = config_name,
             user = user,
             group = group,
             description = ctx.attr.description,
@@ -124,7 +128,7 @@ _service_files = rule(
     implementation = _service_files_impl,
     attrs = {
         "arch": attr.string(mandatory = True, values = ["amd64", "arm64"]),
-        "args": attr.string_list(doc = "Arguments; {config} expands to the OS-specific JSON configuration path."),
+        "args": attr.string_list(doc = "Arguments; {config} expands to the OS-specific configuration path, named after config or the service."),
         "bin": attr.label(mandatory = True, allow_single_file = True),
         "config": attr.label(allow_single_file = True),
         "deps": attr.label_list(allow_files = True),
@@ -161,7 +165,8 @@ def service(name, bin, os, arch, deps = [], config = None, tags = [], visibility
         os: Target OS: linux, darwin or windows.
         arch: Target architecture: amd64 or arm64; substituted into hooks.
         deps: Explicit additional targets or files to include in the archive.
-        config: Optional configuration file, placed at the archive root.
+        config: Optional example configuration, placed at the archive root; its
+            basename names the installed configuration.
         tags: Tags applied to the archive and its private contents target.
         visibility: Visibility of the archive target.
         **kwargs: Service description settings: required description and optional

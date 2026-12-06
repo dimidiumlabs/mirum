@@ -53,7 +53,7 @@ func New(name string, command runtime.Command, config *space.Config, pool *runti
 
 	command.Args = slices.Clone(command.Args)
 	command.Env = slices.Clone(command.Env)
-	path, err := runtime.LookPath(command.Path)
+	path, err := runtime.ExecutablePath(command.Path)
 	if err != nil {
 		return nil, fmt.Errorf("%w: find monitor: %w", space.ErrInvalidConfig, err)
 	}

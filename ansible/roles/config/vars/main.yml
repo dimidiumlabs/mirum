@@ -14,7 +14,6 @@ _mirum_service_paths:
     state: /var/lib/mirum
     logs: /var/log/mirum
     bin: /usr/local/bin
-    runtime: /usr/local/lib/mirum
     service: "{{ '/etc/init.d/mirum' if ansible_facts.service_mgr | default('') == 'openrc' else '/etc/systemd/system/mirum.service' }}"
 
   darwin:
@@ -22,7 +21,6 @@ _mirum_service_paths:
     state: /usr/local/var/mirum
     logs: /Library/Logs/mirum
     bin: /usr/local/bin
-    runtime: /usr/local/lib/mirum
     service: /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
   windows:
@@ -30,4 +28,3 @@ _mirum_service_paths:
     state: C:\ProgramData\mirum\state
     logs: C:\ProgramData\mirum\logs
     bin: C:\Program Files\mirum
-    runtime: C:\Program Files\mirum\lib\mirum

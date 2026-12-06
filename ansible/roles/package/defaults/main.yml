@@ -3,4 +3,6 @@
 
 mirum_package_state: present
 mirum_artifact_source: "{{ _mirum_service_release_source }}"
+# Component slugs, such as provider-github; empty installs every published one.
+mirum_components: []
 mirum_remove_data: false

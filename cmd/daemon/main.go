@@ -13,9 +13,9 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	goruntime "runtime"
 
+	"dimidiumlabs.io/mirum/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/provider"
 	"dimidiumlabs.io/mirum/internal/runtime"
@@ -58,7 +58,7 @@ func (c *ForgeConfig) Validate() error {
 	return nil
 }
 
-func (c ForgeConfig) NewQueue(id, version string, pool *runtime.Pool, onError func(error)) (provider.Queue, error) {
+func (c ForgeConfig) NewQueue(id, version string, command []string, pool *runtime.Pool, onError func(error)) (provider.Queue, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (c ForgeConfig) NewQueue(id, version string, pool *runtime.Pool, onError fu
 	return &provider.ProcessQueue{
 		User: user,
 		Pool: pool, OnError: onError,
-		Command: []string{"mirum-github-queue"}, Config: bytes.Clone(c.raw),
+		Command: command, Config: bytes.Clone(c.raw),
 		Instance: id, Version: version, Name: string(c.placement.ID),
 	}, nil
 }
@@ -99,14 +99,17 @@ type SpaceConfig struct {
 	}]
 }
 
-func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
+func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
 	switch spec := c.Value().(type) {
 	case *spacehost.Config:
 		user, err := lookupSpaceUser(spec.User)
 		if err != nil {
 			return nil, fmt.Errorf("space %q: %w", spec.ID, err)
 		}
-		command := runtime.Command{Path: "mirum-monitor", Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
+		if len(monitor) == 0 {
+			return nil, fmt.Errorf("%w: space %q: no monitor command", space.ErrInvalidConfig, spec.ID)
+		}
+		command := runtime.Command{Path: monitor[0], Args: monitor[1:], Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
 		slotConfig, err := pool.executionConfig()
 		if err != nil {
 			return nil, err
@@ -133,25 +136,6 @@ func lookupSpaceUser(name string) (*runtime.User, error) {
 		return nil, err
 	}
 	return user, nil
-}
-
-// Built-in provider processes are an implementation detail, not user configuration.
-func executionConfigs(dirs Directories) (map[string][]byte, error) {
-	runtime, err := filepath.Abs(dirs.Runtime)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := json.Marshal(struct{ Dir string }{runtime})
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(provider.ProcessConfig{
-		Command: []string{"mirum-github-worker"}, Config: settings,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string][]byte{"github": data}, nil
 }
 
 var (
@@ -198,19 +182,25 @@ func main() {
 		os.Exit(1)
 	}
 
+	installed, err := verifyComponents(cfg, componentsPath(cfg, *config))
+	if err != nil {
+		slog.Error("Invalid components", "err", err)
+		os.Exit(1)
+	}
+
 	if *configCheck {
 		return
 	}
 
 	if err := service.Run(context.Background(), "mirum", cfg.Directories.Logs, func(ctx context.Context) error {
-		return runDaemon(ctx, cfg)
+		return runDaemon(ctx, cfg, installed)
 	}); err != nil {
 		slog.Error("Daemon stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func runDaemon(ctx context.Context, cfg *Config) (err error) {
+func runDaemon(ctx context.Context, cfg *Config, installed []installedComponent) (err error) {
 	if goruntime.GOOS != "windows" && os.Geteuid() != 0 {
 		return errors.New("mirum-daemon must run as root on Unix")
 	}
@@ -220,11 +210,15 @@ func runDaemon(ctx context.Context, cfg *Config) (err error) {
 	}
 	defer demands.Close()
 
-	providers, err := executionConfigs(cfg.Directories)
+	gid, err := queueGroup()
 	if err != nil {
-		return err
+		return fmt.Errorf("find the queue group: %w", err)
 	}
-	controller, err := NewController(cfg, demands, providers)
+	host, err := prepareComponents(cfg, installed, component.StateDir(), gid)
+	if err != nil {
+		return fmt.Errorf("prepare components: %w", err)
+	}
+	controller, err := NewController(cfg, demands, host)
 	if err != nil {
 		return fmt.Errorf("create controller: %w", err)
 	}

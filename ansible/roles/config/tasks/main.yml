@@ -31,24 +31,26 @@
     _mirum_service_run: "{{ mirum_config_state == 'started' }}"
     _mirum_service_config_defaults:
       directories:
-        runtime: "{{ _mirum_service_path.runtime }}"
         logs: "{{ _mirum_service_path.logs }}"
+      # Absolute, so that checks of a temporary copy find the installed components.
+      components:
+        file: "{{ _mirum_service_path.config ~ ('\\\\' if _mirum_service_os == 'windows' else '/') ~ 'components.json' }}"
 
-- name: Check installed Unix runtime
+- name: Check completed Unix installation
   ansible.builtin.stat:
-    path: "{{ _mirum_service_path.runtime }}/.mirum-release"
-  register: _mirum_service_unix_runtime
+    path: "{{ _mirum_service_path.state }}/.mirum-release"
+  register: _mirum_service_unix_complete
   when: _mirum_service_os != 'windows'
 
-- name: Check installed Windows runtime
+- name: Check completed Windows installation
   ansible.windows.win_stat:
-    path: '{{ _mirum_service_path.runtime }}\.mirum-release'
-  register: _mirum_service_windows_runtime
+    path: '{{ _mirum_service_path.state }}\.mirum-release'
+  register: _mirum_service_windows_complete
   when: _mirum_service_os == 'windows'
 
 - name: Check installation readiness
   ansible.builtin.set_fact:
-    _mirum_service_ready: "{{ (_mirum_service_windows_runtime if _mirum_service_os == 'windows' else _mirum_service_unix_runtime).stat.exists }}"
+    _mirum_service_ready: "{{ (_mirum_service_windows_complete if _mirum_service_os == 'windows' else _mirum_service_unix_complete).stat.exists }}"
 
 - name: Require a completed package installation
   ansible.builtin.assert:

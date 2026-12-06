@@ -15,6 +15,7 @@ go_library(
     importpath = "dimidiumlabs.io/mirum/cmd/cli",
     visibility = ["//visibility:private"],
     deps = [
+        "//internal/component",
         "//internal/config",
         "@com_github_spf13_cobra//:cobra",
     ],
@@ -33,5 +34,9 @@ go_test(
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     embed = [":cli_lib"],
-    deps = ["//internal/config"],
+    deps = [
+        "//internal/component",
+        "//internal/component/componenttest",
+        "//internal/config",
+    ],
 )

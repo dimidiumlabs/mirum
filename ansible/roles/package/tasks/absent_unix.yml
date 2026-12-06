@@ -56,13 +56,7 @@
   ansible.builtin.file:
     path: "{{ _mirum_service_path.bin }}/{{ item }}"
     state: absent
-  loop: [mirum, mirum-daemon, mirum-monitor, mirum-github-queue, mirum-github-worker]
-  diff: false
-
-- name: Remove runtime
-  ansible.builtin.file:
-    path: "{{ _mirum_service_path.runtime }}"
-    state: absent
+  loop: [mirum, mirum-daemon]
   diff: false
 
 - name: Remove configuration and data but retain independently managed secrets
@@ -70,7 +64,8 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "{{ _mirum_service_path.config }}/mirum.json"
+    - "{{ _mirum_service_path.config }}/daemon.json"
+    - "{{ _mirum_service_path.config }}/components.json"
     - "{{ _mirum_service_path.state }}"
     - "{{ _mirum_service_path.logs }}"
   when: mirum_remove_data

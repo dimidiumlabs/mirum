@@ -8,3 +8,9 @@ var Version = "0.0.0-dev.0+unknown"
 
 // Commit holds the source revision injected by the linker.
 var Commit = "unknown"
+
+// Mirror is the default component mirror injected by the linker.
+var Mirror = ""
+
+// SigningKey is the fingerprint of the release signing key injected by the linker.
+var SigningKey = ""

@@ -67,5 +67,6 @@ fi
 install -d -m 0750 -o root -g @GROUP@ @SHELL_CONFIG_DIR@
 install -d -m 0750 -o root -g @GROUP@ @SHELL_CONFIG_DIR@/secrets
 install -d -m 0700 -o @USER@ -g @GROUP@ @SHELL_ACCOUNT_HOME@
-install -d -m 0700 -o @STATE_USER@ -g @STATE_GROUP@ @SHELL_STATE_DIR@
+# Space accounts traverse the state to components unpacked for them.
+install -d -m 0711 -o @STATE_USER@ -g @STATE_GROUP@ @SHELL_STATE_DIR@
 install -d -m 0700 -o @STATE_USER@ -g @STATE_GROUP@ @SHELL_LOG_DIR@

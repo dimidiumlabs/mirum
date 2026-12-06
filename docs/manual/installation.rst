@@ -27,8 +27,10 @@ updates and removal, ``config`` for configuration and explicit service state,
 per call. Run package, identity, secret and config in that order; no role invokes
 the others. Identity and secret preparation can use the installed CLI without
 requiring a running daemon.
-Each collection archive pins the filenames and SHA-256 hashes of one mirum
-release's binaries. On the Ansible controller (Linux or macOS), use a fresh
+Each collection archive pins the filename and SHA-256 hash of one mirum
+release's controller archive. The package role then runs
+``mirum components install``, which downloads the monitor and providers from
+the same mirror and verifies them against the signed checksums. On the Ansible controller (Linux or macOS), use a fresh
 working directory with ``curl`` installed to download and install the collection
 for this version of mirum:
 
@@ -45,7 +47,7 @@ for this version of mirum:
 
 Stop if download or checksum verification fails.
 Verify the `checksum signature <#verify-the-checksum-signature>`__ before
-installing the collection; the embedded checksums verify the binaries, not
+installing the collection; the embedded checksum verifies the controller, not
 the collection itself. After verification, install the collection:
 
 .. code-block:: sh
@@ -176,9 +178,11 @@ Manual installation
 -------------------
 
 Use a fresh working directory and the same shell session. A release consists
-of component archives: the controller (daemon, service definitions and hooks),
-the monitor and the GitHub provider. Download and verify the archives for your
-platform, install their files, then configure and start the service below.
+of component archives: the controller (daemon, CLI, service definitions and
+hooks), the monitor and the providers. Download and verify the controller for
+your platform and install its files. The CLI then downloads the other
+components, verifies their signed checksums and records them for the daemon.
+Configure and start the service below.
 
 Download
 ~~~~~~~~
@@ -198,15 +202,11 @@ Download
 
       $release = "https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
       $controller = "mirum-controller-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
-      $monitor = "mirum-monitor-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
-      $provider = "mirum-provider-github-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
       Invoke-WebRequest "$release/SHASUMS256" -OutFile SHASUMS256
-      foreach ($archive in $controller, $monitor, $provider) {
-          Invoke-WebRequest "$release/$archive" -OutFile $archive
-          Get-FileHash $archive -Algorithm SHA256
-      }
+      Invoke-WebRequest "$release/$controller" -OutFile $controller
+      Get-FileHash $controller -Algorithm SHA256
 
-   Compare each hash with the archive's entry in ``SHASUMS256`` before continuing.
+   Compare the hash with the archive's entry in ``SHASUMS256`` before continuing.
 
    macOS
    ~~~~~
@@ -218,10 +218,7 @@ Download
       case $(uname -m) in x86_64) arch=amd64 ;; arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
       controller="mirum-controller-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
-      monitor="mirum-monitor-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
-      provider="mirum-provider-github-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
-      curl -fL -O "$release/SHASUMS256" -O "$release/$controller" \
-          -O "$release/$monitor" -O "$release/$provider"
+      curl -fL -O "$release/SHASUMS256" -O "$release/$controller"
       shasum -a 256 -c --ignore-missing SHASUMS256
 
    Linux
@@ -234,10 +231,7 @@ Download
       case $(uname -m) in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
       controller="mirum-controller-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
-      monitor="mirum-monitor-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
-      provider="mirum-provider-github-linux-$arch-gnu-@MIRUM_VERSION@.tar.gz"
-      curl -fL -O "$release/SHASUMS256" -O "$release/$controller" \
-          -O "$release/$monitor" -O "$release/$provider"
+      curl -fL -O "$release/SHASUMS256" -O "$release/$controller"
       sha256sum -c --ignore-missing SHASUMS256
 
 Stop if download or checksum verification fails.
@@ -272,7 +266,8 @@ Verify the signature in the same shell used for the download:
 
 
 Stop on a bad signature or an unverified signing key. Before extracting, match
-each archive's checksum against the signed ``SHASUMS256``.
+the archive's checksum against the signed ``SHASUMS256``. The CLI verifies the
+other components itself, with the signing key fingerprint built into it.
 
 **Optional: verify build provenance**
 
@@ -281,13 +276,9 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 .. code-block:: sh
 
    gh attestation verify "$controller" -R dimidiumlabs/mirum
-   gh attestation verify "$monitor" -R dimidiumlabs/mirum
-   gh attestation verify "$provider" -R dimidiumlabs/mirum
 
 
-**Extract the archives**
-
-Extract each component into its own directory:
+**Extract the archive**
 
 .. tabs::
    :group: command-shell
@@ -298,22 +289,18 @@ Extract each component into its own directory:
 
    .. code-block:: powershell
 
-      New-Item -ItemType Directory mirum-install\controller, mirum-install\monitor, mirum-install\provider-github | Out-Null
+      New-Item -ItemType Directory mirum-install\controller | Out-Null
       Set-Location mirum-install
       tar -xzf "..\$controller" -C controller
-      tar -xzf "..\$monitor" -C monitor
-      tar -xzf "..\$provider" -C provider-github
 
    POSIX shell
    ~~~~~~~~~~~
 
    .. code-block:: sh
 
-      mkdir -p mirum-install/controller mirum-install/monitor mirum-install/provider-github
+      mkdir -p mirum-install/controller
       cd mirum-install
       tar -xzf "../$controller" -C controller
-      tar -xzf "../$monitor" -C monitor
-      tar -xzf "../$provider" -C provider-github
 
 
 .. _installation-1:
@@ -339,21 +326,19 @@ Installation
 
    .. code-block:: powershell
 
-      New-Item -ItemType Directory -Path $installRoot, "$installRoot\lib", $dataRoot, "$dataRoot\secrets", "$dataRoot\state", "$dataRoot\logs" | Out-Null
+      New-Item -ItemType Directory -Path $installRoot, $dataRoot, "$dataRoot\secrets", "$dataRoot\state", "$dataRoot\state\unpacked", "$dataRoot\logs" | Out-Null
 
    Copy the program files:
 
    .. code-block:: powershell
 
-      Copy-Item .\controller\mirum.exe, .\controller\mirum-daemon.exe, .\monitor\monitor\mirum-monitor.exe, .\provider-github\queue\mirum-github-queue.exe, .\provider-github\worker\mirum-github-worker.exe -Destination $installRoot -Force
-      Copy-Item .\provider-github\worker -Destination "$installRoot\lib\mirum" -Recurse
-      Remove-Item "$installRoot\lib\mirum\mirum-github-worker.exe"
+      Copy-Item .\controller\mirum.exe, .\controller\mirum-daemon.exe -Destination $installRoot -Force
 
    Register the native service on the first installation only:
 
    .. code-block:: powershell
 
-      $serviceCommand = '"{0}\mirum-daemon.exe" -config "{1}\mirum.json"' -f $installRoot, $dataRoot
+      $serviceCommand = '"{0}\mirum-daemon.exe" -config "{1}\daemon.json"' -f $installRoot, $dataRoot
       New-Service -Name mirum -BinaryPathName $serviceCommand -DisplayName mirum -Description 'Mirum' -StartupType Manual
       sc.exe config mirum obj= 'NT SERVICE\mirum'
       sc.exe failure mirum reset= 86400 actions= restart/10000
@@ -366,8 +351,9 @@ Installation
 
    The service and queues use the virtual account ``NT SERVICE\mirum``;
    spaces use the existing accounts named by ``spaces[].user``, which need
-   read/execute access to the installation. SYSTEM and Administrators retain
-   full access.
+   read/execute access to ``state\unpacked``, where the daemon unpacks the
+   monitor and Worker for them (see `Configure and start
+   <#configure-and-start>`__). SYSTEM and Administrators retain full access.
 
    .. code-block:: powershell
 
@@ -375,6 +361,12 @@ Installation
       icacls $dataRoot /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)RX'
       icacls "$dataRoot\state" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
       icacls "$dataRoot\logs" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
+
+   Install the monitor and providers of this release:
+
+   .. code-block:: powershell
+
+      & "$installRoot\mirum.exe" components install --os windows --arch $arch
 
    macOS
    ~~~~~
@@ -385,13 +377,9 @@ Installation
    .. code-block:: sh
 
       sudo ./controller/scripts/preinstall.sh
-      sudo install -d -m 0755 -o root -g wheel /usr/local/bin /usr/local/lib/mirum
-      sudo install -m 0755 -o root -g wheel controller/mirum controller/mirum-daemon monitor/monitor/mirum-monitor \
-          provider-github/queue/mirum-github-queue provider-github/worker/mirum-github-worker /usr/local/bin/
-      sudo cp -R provider-github/worker/. /usr/local/lib/mirum/
-      sudo rm /usr/local/lib/mirum/mirum-github-worker
-      sudo chown -R root:wheel /usr/local/lib/mirum
-      sudo chmod -R u=rwX,go=rX /usr/local/lib/mirum
+      sudo install -d -m 0755 -o root -g wheel /usr/local/bin
+      sudo install -m 0755 -o root -g wheel controller/mirum controller/mirum-daemon /usr/local/bin/
+      sudo /usr/local/bin/mirum components install --os darwin --arch "$arch"
       sudo install -m 0644 -o root -g wheel controller/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
       sudo plutil -lint /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
@@ -415,6 +403,14 @@ Installation
       sudo install -m 0755 -o root -g root controller/services/mirum.alpine /etc/init.d/mirum
 
 Other Linux init systems require manual service setup.
+
+``mirum components install`` writes ``components.json`` next to the daemon
+configuration and keeps the archives in ``archives`` under the state directory.
+Without component names it installs the monitor and every provider; name
+components, such as ``provider-github``, to install only those. The daemon
+verifies the recorded archives at startup and unpacks what it runs into the
+state directory. Restart the daemon after changing components. See
+`Components <../configuration.rst#components>`__ for mirrors and signing keys.
 
 
 Configure and start
@@ -444,7 +440,6 @@ substitute the ``app`` mapping and private key from
           spaces = @(@{ id = 'build'; type = 'host'; user = 'mirum-build' })
           slots = @(@{ id = 'workers'; space = 'build'; type = 'pgroup'; ephemeral = $true; quota = @{ cpu = 1; memory = '1GiB' } })
           directories = @{
-              runtime = "$installRoot\lib\mirum"
               logs = "$dataRoot\logs"
           }
           forges = @(
@@ -457,10 +452,16 @@ substitute the ``app`` mapping and private key from
               }
           )
       } | ConvertTo-Json -Depth 10
-      [IO.File]::WriteAllText("$dataRoot\mirum.json", $config + "`n", (New-Object Text.UTF8Encoding($false)))
+      [IO.File]::WriteAllText("$dataRoot\daemon.json", $config + "`n", (New-Object Text.UTF8Encoding($false)))
 
       Copy-Item C:\path\to\github-token -Destination "$dataRoot\secrets\github-token"
       icacls "$dataRoot\secrets\github-token" /reset
+
+   Allow each space account to run the monitor and Worker:
+
+   .. code-block:: powershell
+
+      icacls "$dataRoot\state\unpacked" /grant 'mirum-build:(OI)(CI)RX'
 
    POSIX shell
    ~~~~~~~~~~~
@@ -471,13 +472,12 @@ substitute the ``app`` mapping and private key from
 
       case $(uname -s) in Darwin) config_dir=/usr/local/etc/mirum; log_dir=/Library/Logs/mirum ;; Linux) config_dir=/etc/mirum; log_dir=/var/log/mirum ;; esac
 
-      sudo tee "$config_dir/mirum.json" > /dev/null <<EOF
+      sudo tee "$config_dir/daemon.json" > /dev/null <<EOF
       {
         "instanceId": "build-01",
         "spaces": [{"id": "build", "type": "host", "user": "mirum-build"}],
         "slots": [{"id": "workers", "space": "build", "type": "pgroup", "ephemeral": true, "quota": {"cpu": 1, "memory": "1GiB"}}],
         "directories": {
-          "runtime": "/usr/local/lib/mirum",
           "logs": "$log_dir"
         },
         "forges": [{
@@ -489,8 +489,8 @@ substitute the ``app`` mapping and private key from
         }]
       }
       EOF
-      sudo chown root:mirum "$config_dir/mirum.json"
-      sudo chmod 0640 "$config_dir/mirum.json"
+      sudo chown root:mirum "$config_dir/daemon.json"
+      sudo chmod 0640 "$config_dir/daemon.json"
       sudo install -m 0640 -o root -g mirum /path/to/github-token "$config_dir/secrets/github-token"
 
 Choose quotas appropriate for your host and builds. See the

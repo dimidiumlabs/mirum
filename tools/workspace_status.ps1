@@ -6,6 +6,9 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $Root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+# Official component mirror and the fingerprint of its release signing key.
+$DefaultMirror = 'https://pkg.dimidiumlabs.io'
+$DefaultSigningKey = '81A6F03132C937A3BDFDAA61AB7E0B75CF1A3760'
 
 function Parse-Version {
     param([string] $Value)
@@ -80,6 +83,13 @@ function Main {
     $fullCommit = Get-GitValue @('rev-parse', 'HEAD')
     if (-not $fullCommit) { $fullCommit = 'unknown' }
     Write-Output "STABLE_MIRUM_COMMIT $fullCommit"
+    # Builds of signed third-party components replace both defaults.
+    $mirror = $env:MIRUM_MIRROR
+    if (-not $mirror) { $mirror = $DefaultMirror }
+    Write-Output "STABLE_MIRUM_MIRROR $mirror"
+    $signingKey = $env:MIRUM_SIGNING_KEY
+    if (-not $signingKey) { $signingKey = $DefaultSigningKey }
+    Write-Output "STABLE_MIRUM_SIGNING_KEY $signingKey"
 }
 
 try {

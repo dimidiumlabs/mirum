@@ -14,7 +14,7 @@ path = [
 
   # mirum configs
   "VERSION",
-  "cmd/daemon/pkg/mirum.json",
+  "cmd/daemon/pkg/daemon.json",
   "tools/site/assets/**",
 
   # any lock files
