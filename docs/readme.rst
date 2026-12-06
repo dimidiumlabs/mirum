@@ -17,6 +17,10 @@ acquisition and execution.
 - **Managed lifecycle.** One configuration covers GitHub App or PAT
   authentication, runner registration, concurrent execution, and cleanup.
   Runners share a read-only runtime instead of needing separate installations.
+- **Improved security for host builds.** Separate queue and build accounts keep
+  GitHub registration credentials out of build processes. Externally signed
+  GitHub App JWTs let you keep signing keys in Vault or a similar service
+  instead of storing them on the build host.
 - **Warm builds.** Reusable slots retain both workspace files and child
   processes, such as a Bazel server. Use ephemeral slots for jobs that need
   cleanup after each run; both policies can coexist on one host.
@@ -88,7 +92,6 @@ On this page
 - `Runners and slots <#runners-and-slots>`__
 - `Compatibility <#compatibility>`__
 - `Package signing <#package-signing>`__
-- `License <#license>`__
 
 Manual
 ------
@@ -168,18 +171,3 @@ has the primary-key fingerprint:
 See `release verification <./manual/installation.rst#download>`__ for checksum,
 signature, and build provenance checks. Verify the signing key's fingerprint
 through an independent trusted source before trusting it.
-
-License
--------
-
-The shared mirum core and tooling are licensed under
-`BSD-3-Clause <../LICENSES/BSD-3-Clause.txt>`__.
-
-For convenience, providers are licensed under the license of the main runner:
-
-- The GitHub provider in ``cmd/provider-github/`` is licensed under
-  `MIT <../LICENSES/MIT.txt>`__. This covers the queue, Worker adapter,
-  and upstream runner patches.
-
-Documentation is licensed under `CC-BY-4.0 <../LICENSES/CC-BY-4.0.txt>`__.
-Bundled third-party software retains its own licenses.
