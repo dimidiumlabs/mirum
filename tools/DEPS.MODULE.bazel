@@ -1,6 +1,32 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Node for development tools, independent of Worker runtimes.
+# Preserve the complete distribution: setup.sh also uses npm and the RE2 headers.
+NODE_VERSION = "26.14.0"
+
+NODE_PLATFORMS = {
+    "darwin_arm64": ("darwin-arm64", "tar.gz", "1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"),
+    "darwin_x64": ("darwin-x64", "tar.gz", "beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"),
+    "linux_arm64": ("linux-arm64", "tar.xz", "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b"),
+    "linux_x64": ("linux-x64", "tar.xz", "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"),
+    "win32_arm64": ("win-arm64", "zip", "0ac064b041fe012ca8f95ee97f021f1d9538bb01b891d069a26a1874d1a17c20"),
+    "win32_x64": ("win-x64", "zip", "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"),
+}
+
+[
+    http_archive(
+        name = "tools_node_" + platform,
+        build_file_content = 'exports_files(["%s"])' % ("node.exe" if platform.startswith("win32") else "bin/node"),
+        sha256 = checksum,
+        strip_prefix = "node-v%s-%s" % (NODE_VERSION, distribution),
+        urls = ["https://nodejs.org/dist/v%s/node-v%s-%s.%s" % (NODE_VERSION, NODE_VERSION, distribution, extension)],
+    )
+    for platform, (distribution, extension, checksum) in NODE_PLATFORMS.items()
+]
+
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 pip.parse(
     download_only = True,

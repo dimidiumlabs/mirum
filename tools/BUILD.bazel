@@ -136,14 +136,14 @@ filegroup(
 export_tool(
     name = "site_test_node",
     src = select({
-        ":esbuild_" + platform: "@" + repository + "//:node_bin"
-        for platform, repository in [
-            ("linux_x64", "node24_linux_glibc_x64"),
-            ("linux_arm64", "node24_linux_glibc_arm64"),
-            ("darwin_x64", "node24_darwin_x64"),
-            ("darwin_arm64", "node24_darwin_arm64"),
-            ("win32_x64", "node24_win_x64"),
-            ("win32_arm64", "node24_win_arm64"),
+        ":esbuild_" + platform: "@tools_node_" + platform + "//:" + ("node.exe" if platform.startswith("win32") else "bin/node")
+        for platform in [
+            "linux_x64",
+            "linux_arm64",
+            "darwin_x64",
+            "darwin_arm64",
+            "win32_x64",
+            "win32_arm64",
         ]
     }),
 )
