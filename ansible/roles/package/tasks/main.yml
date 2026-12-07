@@ -56,7 +56,7 @@
         _mirum_service_slugs: >-
           {{ _mirum_service_components | map(attribute='kind')
              | zip(_mirum_service_components | map(attribute='name'))
-             | map('join', '-') | map('regex_replace', '^([a-z]+)-\\1$', '\\1') | list }}
+             | map('join', '-') | map('regex_replace', '^([a-z]+)-\1$', '\1') | list }}
 
     - name: Require the controller and the requested components
       ansible.builtin.assert:

@@ -83,6 +83,7 @@ jobs:
     env:
       # Git Bash rewrites arguments starting with // as paths.
       MSYS2_ARG_CONV_EXCL: "//"
+      MIRUM_SIGNING_KEY: ${{ vars.MIRUM_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -110,6 +111,7 @@ jobs:
       - id: build
         name: Build release archives
         run: |
+          : "${MIRUM_SIGNING_KEY:?Set MIRUM_SIGNING_KEY to the trusted release primary fingerprint}"
           release=bazel-bin/cmd/release
           mkdir -p dist/release
 

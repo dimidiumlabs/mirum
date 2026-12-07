@@ -6,9 +6,8 @@
 set -eu
 
 ROOT=$(CDPATH='' cd -P "$(dirname "$0")/.." && pwd)
-# Official component mirror and the fingerprint of its release signing key.
+# Official component mirror.
 DEFAULT_MIRROR=https://pkg.dimidiumlabs.io
-DEFAULT_SIGNING_KEY=81A6F03132C937A3BDFDAA61AB7E0B75CF1A3760
 
 fail() {
   printf '%s\n' "$*" >&2
@@ -99,9 +98,8 @@ main() (
   printf 'STABLE_MIRUM_VERSION %s\n' "$version"
   full_commit=$(git_value rev-parse HEAD)
   printf 'STABLE_MIRUM_COMMIT %s\n' "${full_commit:-unknown}"
-  # Builds of signed third-party components replace both defaults.
   printf 'STABLE_MIRUM_MIRROR %s\n' "${MIRUM_MIRROR:-$DEFAULT_MIRROR}"
-  printf 'STABLE_MIRUM_SIGNING_KEY %s\n' "${MIRUM_SIGNING_KEY:-$DEFAULT_SIGNING_KEY}"
+  printf 'STABLE_MIRUM_SIGNING_KEY %s\n' "${MIRUM_SIGNING_KEY:-}"
 )
 
 main
