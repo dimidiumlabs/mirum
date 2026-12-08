@@ -171,13 +171,19 @@ restart. Each space requires ``user``, an existing host account. Startup and
 On Unix it must not be root, the mirum account, or a member of the mirum group;
 HOME must be owned by the account and not writable by group or others.
 The monitor
-runs as that user in its home directory and prepares ``cache/``, ``tmp/``,
-``log/slots/``, ``log/jobs/``, and ``slots/``. Each slot has ``cache/``,
-``tmp/``, and ``work/`` under ``slots/NAME/``; workers start in ``work/``.
-Slot names have the form ``slt-XXXXXX``. At startup the monitor clears
-``tmp/`` and old ``slots/``; before each job it clears that slot's ``tmp/``.
-Space cache and logs survive these cleanups. Job diagnostics go to
-``log/jobs/JOB_ID/``; ``log/slots/NAME/`` survives slot destruction.
+runs as that user in its home directory and prepares ``c/`` (cache), ``t/``
+(temporary files), ``s/`` (slots), ``l/space/``, ``l/slots/``, and
+``l/jobs/``. Each slot has ``c/``, ``t/``, and ``w/`` (work) under
+``s/NAME/``; workers start in ``w/``. The one-letter names keep paths short
+for Windows tools without long-path support. Slot names are four Crockford
+base32 digits in lower case (``0000``, ``0001``, ..., ``zzzz``) that count up
+and sort in creation order. The last name issued is kept in
+``.mirum-last-slot`` in the space root, so names do not repeat while the space
+exists; if that file is lost, counting resumes after the highest name in ``s/``
+and ``l/slots/``. At startup the monitor clears
+``t/`` and old ``s/``; before each job it clears that slot's ``t/``. Space
+cache and logs survive these cleanups. Job diagnostics go to
+``l/jobs/JOB_ID/``; ``l/slots/NAME/`` survives slot destruction.
 
 Workers inherit ``MIRUM_VERSION``, ``MIRUM_SPACE_TYPE``, ``MIRUM_SLOT_TYPE``, and
 absolute paths in ``MIRUM_SPACE_DIR_CACHE``, ``MIRUM_SPACE_DIR_LOG``,

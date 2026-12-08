@@ -114,7 +114,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 		t.Fatalf("worker profile: %+v", report)
 	}
 	rel, err := filepath.Rel(root, report.Cwd)
-	if err != nil || strings.HasPrefix(rel, "..") || filepath.Base(report.Cwd) != "work" {
+	if err != nil || strings.HasPrefix(rel, "..") || filepath.Base(report.Cwd) != "w" {
 		t.Fatalf("worker cwd=%q", report.Cwd)
 	}
 	if os.Getenv("MIRUM_TEST_WINDOWS_SECRET") != "" && !report.SecretDenied {
