@@ -213,9 +213,6 @@
         username: 'NT SERVICE\mirum'
         start_mode: disabled
         failure_actions: []
-        failure_reset_period_sec: 86400
-        failure_actions_on_non_crash_failure: true
-        pre_shutdown_timeout_ms: 60000
 
     # The virtual account can be resolved after the service is registered.
     - name: Allow mirum to read installation and configuration
@@ -302,6 +299,17 @@
         state: absent
       when: _mirum_service_mirror.path is defined
       diff: false
+
+- name: Configure Windows recovery
+  ansible.windows.win_service:
+    name: mirum
+    failure_actions:
+      - type: restart
+        delay_ms: 10000
+    failure_reset_period_sec: 86400
+    failure_actions_on_non_crash_failure: true
+    pre_shutdown_timeout_ms: 60000
+  when: not ansible_check_mode or _mirum_service_info.exists
 
 - name: Mark completed installation
   ansible.windows.win_copy:
