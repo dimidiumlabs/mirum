@@ -61,10 +61,10 @@ jobs:
           bazelisk-version: '1.x'
 
       # Install the lock generator and mise CLI, but not the CI linters.
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.5.0
         with:
-          version: v2026.12.0
-          sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
+          version: v2026.12.1
+          sha256: 54d8ad3a649752eebefb30d4e9bc6febc9f158fc6f472ff51a38e6a777c3a610
           working_directory: tools
           install_args: --locked github:github/gh-actions-lock
           cache: false
