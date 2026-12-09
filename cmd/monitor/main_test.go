@@ -62,7 +62,7 @@ func TestMonitorPreparesDirectoryAfterInit(t *testing.T) {
 	if _, err := client.Inspect(ctx, &space.InspectRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"cache", "tmp", "slots", filepath.Join("log", "jobs")} {
+	for _, dir := range []string{"c", "t", "s", filepath.Join("l", "jobs"), filepath.Join("l", "slots"), filepath.Join("l", "space")} {
 		if info, err := os.Stat(filepath.Join(root, dir)); err != nil || !info.IsDir() {
 			t.Fatalf("space directory %s: %v", dir, err)
 		}

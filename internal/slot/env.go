@@ -4,7 +4,9 @@
 package slot
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 )
@@ -17,27 +19,27 @@ func NewEnvSlot(name, rootDir, logsDir, slotType string) *EnvSlot {
 	return &EnvSlot{name: name, rootDir: rootDir, logsDir: logsDir, slotType: slotType}
 }
 
-func (f *EnvSlot) Name() string     { return f.name }
-func (f *EnvSlot) DirWork() string  { return filepath.Join(f.rootDir, "work") }
-func (f *EnvSlot) DirTemp() string  { return filepath.Join(f.rootDir, "tmp") }
-func (f *EnvSlot) DirCache() string { return filepath.Join(f.rootDir, "cache") }
+func (f *EnvSlot) Name() string { return f.name }
+
+// One-letter names keep the slot's paths short on Windows; see space.EnvSpace.
+func (f *EnvSlot) DirWork() string  { return filepath.Join(f.rootDir, "w") }
+func (f *EnvSlot) DirTemp() string  { return filepath.Join(f.rootDir, "t") }
+func (f *EnvSlot) DirCache() string { return filepath.Join(f.rootDir, "c") }
 
 func (f *EnvSlot) ClearTmp() error {
-	return os.RemoveAll(f.DirTemp())
+	return Cleanup(f.DirTemp())
 }
 
 func (f *EnvSlot) ClearCache() error {
-	return os.RemoveAll(f.DirCache())
+	return Cleanup(f.DirCache())
 }
 
 func (f *EnvSlot) Clear(cache bool) error {
-	if err := f.ClearTmp(); err != nil {
-		return err
-	}
+	err := f.ClearTmp()
 	if cache {
-		return f.ClearCache()
+		err = errors.Join(err, f.ClearCache())
 	}
-	return nil
+	return err
 }
 
 func (f *EnvSlot) Environ() map[string]string {
@@ -53,7 +55,7 @@ func (f *EnvSlot) Environ() map[string]string {
 // Prepare resets job-scoped storage without touching the reusable workspace.
 func (f *EnvSlot) Prepare() error {
 	if err := f.Clear(false); err != nil {
-		return fmt.Errorf("clean slot: %w", err)
+		slog.Warn("Slot cleanup incomplete", "path", f.rootDir, "err", err)
 	}
 	dirs := []string{f.DirWork(), f.DirTemp(), f.DirCache()}
 	for _, name := range dirs {

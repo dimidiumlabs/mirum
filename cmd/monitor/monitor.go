@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -403,5 +404,9 @@ func (f *slotEnvironment) Environment() []string {
 }
 
 func (f *slotEnvironment) Destroy() error {
-	return os.RemoveAll(filepath.Join(f.space.DirSlots(), f.Name()))
+	path := filepath.Join(f.space.DirSlots(), f.Name())
+	if err := slot.Cleanup(path); err != nil {
+		slog.Warn("Slot cleanup incomplete", "path", path, "err", err)
+	}
+	return nil
 }

@@ -225,7 +225,7 @@ func TestHandshake(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer m.close()
-		for _, dir := range []string{"cache", "tmp", "slots"} {
+		for _, dir := range []string{"c", "t", "s"} {
 			if info, err := os.Stat(filepath.Join(root, dir)); err != nil || !info.IsDir() {
 				t.Fatalf("environment directory %s: %v", dir, err)
 			}
