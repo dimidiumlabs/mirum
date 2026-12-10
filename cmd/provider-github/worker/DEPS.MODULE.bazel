@@ -5,7 +5,7 @@ http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
-RUNNER_VERSION = "2.338.2"
+RUNNER_VERSION = "2.339.0"
 
 http_file(
     name = "actions_runner_license",
