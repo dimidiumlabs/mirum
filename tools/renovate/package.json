@@ -4,6 +4,6 @@
   "version": "0.0.0",
   "license": "BSD-3-Clause",
   "dependencies": {
-    "renovate": "45.4.0"
+    "renovate": "45.14.1"
   }
 }
