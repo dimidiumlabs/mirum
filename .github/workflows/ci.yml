@@ -40,8 +40,8 @@ jobs:
 
       - uses: jdx/mise-action@v5.5.0
         with:
-          version: v2026.12.1
-          sha256: 54d8ad3a649752eebefb30d4e9bc6febc9f158fc6f472ff51a38e6a777c3a610
+          version: v2026.12.2
+          sha256: dac16fb5eb713f043378f016d1c0b62119e19023e6a469e56504f0f10cb1bab5
           working_directory: tools
           cache: false
           add_shims_to_path: false
