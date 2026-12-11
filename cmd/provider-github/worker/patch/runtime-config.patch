@@ -29,32 +29,37 @@ index 4acf494..dce6689 100644
 
      public enum WellKnownConfigFile
 diff --git a/src/Runner.Common/HostContext.cs b/src/Runner.Common/HostContext.cs
-index ffb0868..6d8a0a0 100644
+index ffb0868..2ea74d2 100644
 --- a/src/Runner.Common/HostContext.cs
 +++ b/src/Runner.Common/HostContext.cs
-@@ -58,6 +58,7 @@ namespace GitHub.Runner.Common
+@@ -58,6 +58,8 @@ namespace GitHub.Runner.Common
          private static int _defaultLogRetentionDays = 30;
          private static int[] _vssHttpMethodEventIds = new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 24 };
          private static int[] _vssHttpCredentialEventIds = new int[] { 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 27, 29 };
++        private static readonly AsyncLocal<HostContext> _current = new();
 +        private readonly IReadOnlyDictionary<WellKnownDirectory, string> _directories;
          private readonly ConcurrentDictionary<Type, object> _serviceInstances = new();
          private readonly ConcurrentDictionary<Type, Type> _serviceTypes = new();
          private readonly ISecretMasker _secretMasker = new SecretMasker();
-@@ -91,11 +92,12 @@ namespace GitHub.Runner.Common
+@@ -91,11 +93,16 @@ namespace GitHub.Runner.Common
          public List<ProductInfoHeaderValue> UserAgents => _userAgents;
          public RunnerWebProxy WebProxy => _webProxy;
          public bool AllowAuthMigration => _allowAuthMigration.IsSet;
 -        public HostContext(string hostType, string logFile = null)
++        // The job's own context, for code that is not handed one: expression
++        // functions see only the state of the evaluation that calls them.
++        public static IHostContext Current => _current.Value;
 +        public HostContext(string hostType, string logFile = null, RunnerSettings settings = null, IReadOnlyDictionary<WellKnownDirectory, string> directories = null)
          {
              // Validate args.
              ArgUtil.NotNullOrEmpty(hostType, nameof(hostType));
              _hostType = hostType;
 +            _directories = directories == null ? new Dictionary<WellKnownDirectory, string>() : new Dictionary<WellKnownDirectory, string>(directories);
++            _current.Value = this;
 
              _loadContext = AssemblyLoadContext.GetLoadContext(typeof(HostContext).GetTypeInfo().Assembly);
              _loadContext.Unloading += LoadContext_Unloading;
-@@ -137,7 +139,7 @@ namespace GitHub.Runner.Common
+@@ -137,7 +144,7 @@ namespace GitHub.Runner.Common
                  }
 
                  // this should give us _diag folder under runner root directory
@@ -63,7 +68,7 @@ index ffb0868..6d8a0a0 100644
                  _traceManager = new TraceManager(new HostTraceListener(diagLogDirectory, hostType, logPageSize, logRetentionDays), stdoutTraceListener, this.SecretMasker);
              }
              else
-@@ -219,6 +221,12 @@ namespace GitHub.Runner.Common
+@@ -219,6 +226,12 @@ namespace GitHub.Runner.Common
                  _trace.Warning($"Runner is running under insecure mode: HTTPS server certificate validation has been turned off by GITHUB_ACTIONS_RUNNER_TLS_NO_VERIFY environment variable.");
              }
 
@@ -76,7 +81,7 @@ index ffb0868..6d8a0a0 100644
              LoadDefaultUserAgents();
          }
 
-@@ -299,7 +307,8 @@ namespace GitHub.Runner.Common
+@@ -299,7 +312,8 @@ namespace GitHub.Runner.Common
              }
 
              var credFile = GetConfigFile(WellKnownConfigFile.Credentials);
@@ -86,7 +91,7 @@ index ffb0868..6d8a0a0 100644
              {
                  var credData = IOUtil.LoadObject<CredentialData>(credFile);
                  if (credData != null &&
-@@ -339,10 +348,11 @@ namespace GitHub.Runner.Common
+@@ -339,10 +353,11 @@ namespace GitHub.Runner.Common
                  }
              }
 
@@ -100,7 +105,7 @@ index ffb0868..6d8a0a0 100644
                  _userAgents.Add(new ProductInfoHeaderValue("RunnerId", runnerSettings.AgentId.ToString(CultureInfo.InvariantCulture)));
                  _userAgents.Add(new ProductInfoHeaderValue("GroupId", runnerSettings.PoolId.ToString(CultureInfo.InvariantCulture)));
              }
-@@ -371,11 +381,12 @@ namespace GitHub.Runner.Common
+@@ -371,11 +386,12 @@ namespace GitHub.Runner.Common
 
          public string GetDirectory(WellKnownDirectory directory)
          {
@@ -114,7 +119,7 @@ index ffb0868..6d8a0a0 100644
                      break;
 
                  case WellKnownDirectory.Diag:
-@@ -385,13 +396,15 @@ namespace GitHub.Runner.Common
+@@ -385,13 +401,15 @@ namespace GitHub.Runner.Common
                      break;
 
                  case WellKnownDirectory.Externals:
@@ -160,29 +165,8 @@ index 41b914a..9c83ad1 100644
              DockerInstanceLabel = IOUtil.GetSha256Hash(json).Substring(0, 6);
          }
 
-diff --git a/src/Runner.Worker/ExecutionContext.cs b/src/Runner.Worker/ExecutionContext.cs
-index 0f94108..677b9f8 100644
---- a/src/Runner.Worker/ExecutionContext.cs
-+++ b/src/Runner.Worker/ExecutionContext.cs
-@@ -52,6 +52,7 @@ namespace GitHub.Runner.Worker
-         TaskResult? CommandResult { get; set; }
-         CancellationToken CancellationToken { get; }
-         GlobalContext Global { get; }
-+        string GetDirectory(WellKnownDirectory directory);
-
-         Dictionary<string, string> IntraActionState { get; }
-         Dictionary<string, VariableValue> JobOutputs { get; }
-@@ -141,6 +142,8 @@ namespace GitHub.Runner.Worker
-
-     public sealed class ExecutionContext : RunnerService, IExecutionContext
-     {
-+        public string GetDirectory(WellKnownDirectory directory) => HostContext.GetDirectory(directory);
-+
-         private const int _maxCountPerIssueType = 10;
-         private const int _throttlingDelayReportThreshold = 10 * 1000; // Don't report throttling with less than 10 seconds delay
-         private const int _maxIssueMessageLength = 4096; // Don't send issue with huge message since we can't forward them from actions to check annotation.
 diff --git a/src/Runner.Worker/Expressions/HashFilesFunction.cs b/src/Runner.Worker/Expressions/HashFilesFunction.cs
-index ddd318c..ec14c82 100644
+index ddd318c..624e8ca 100644
 --- a/src/Runner.Worker/Expressions/HashFilesFunction.cs
 +++ b/src/Runner.Worker/Expressions/HashFilesFunction.cs
 @@ -7,6 +7,7 @@ using GitHub.Runner.Sdk;
@@ -193,7 +177,7 @@ index ddd318c..ec14c82 100644
  using GitHub.Runner.Common.Util;
 
  namespace GitHub.Runner.Worker.Expressions
-@@ -67,11 +68,9 @@ namespace GitHub.Runner.Worker.Expressions
+@@ -67,11 +68,10 @@ namespace GitHub.Runner.Worker.Expressions
              context.Trace.Info($"Search root directory: '{githubWorkspace}'");
              context.Trace.Info($"Search pattern: '{string.Join(", ", patterns)}'");
 
@@ -202,13 +186,14 @@ index ddd318c..ec14c82 100644
 -
 -            string node = Path.Combine(runnerRoot, "externals", NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
 -            string hashFilesScript = Path.Combine(binDir, "hashFiles");
-+            var executionContext = (IExecutionContext)templateContext.State[nameof(IExecutionContext)];
-+            string node = Path.Combine(executionContext.GetDirectory(WellKnownDirectory.Externals), NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
-+            string hashFilesScript = Path.Combine(executionContext.GetDirectory(WellKnownDirectory.Scripts), "hashFiles.js");
++            var hostContext = HostContext.Current;
++            ArgUtil.NotNull(hostContext, nameof(hostContext));
++            string node = Path.Combine(hostContext.GetDirectory(WellKnownDirectory.Externals), NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
++            string hashFilesScript = Path.Combine(hostContext.GetDirectory(WellKnownDirectory.Scripts), "hashFiles.js");
              var hashResult = string.Empty;
              var p = new ProcessInvoker(new HashFilesTrace(context.Trace));
              p.ErrorDataReceived += ((_, data) =>
-@@ -200,11 +199,9 @@ namespace GitHub.Runner.Worker.Expressions
+@@ -200,11 +200,10 @@ namespace GitHub.Runner.Worker.Expressions
              context.Trace.Info($"Search root directory: '{githubWorkspace}'");
              context.Trace.Info($"Search pattern: '{string.Join(", ", patterns)}'");
 
@@ -217,9 +202,10 @@ index ddd318c..ec14c82 100644
 -
 -            string node = Path.Combine(runnerRoot, "externals", NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
 -            string hashFilesScript = Path.Combine(binDir, "hashFiles");
-+            var executionContext = (IExecutionContext)templateContext.State[nameof(IExecutionContext)];
-+            string node = Path.Combine(executionContext.GetDirectory(WellKnownDirectory.Externals), NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
-+            string hashFilesScript = Path.Combine(executionContext.GetDirectory(WellKnownDirectory.Scripts), "hashFiles.js");
++            var hostContext = HostContext.Current;
++            ArgUtil.NotNull(hostContext, nameof(hostContext));
++            string node = Path.Combine(hostContext.GetDirectory(WellKnownDirectory.Externals), NodeUtil.GetInternalNodeVersion(), "bin", $"node{IOUtil.ExeExtension}");
++            string hashFilesScript = Path.Combine(hostContext.GetDirectory(WellKnownDirectory.Scripts), "hashFiles.js");
              var hashResult = string.Empty;
              var p = new ProcessInvoker(new NewHashFilesTrace(context.Trace));
              p.ErrorDataReceived += ((_, data) =>

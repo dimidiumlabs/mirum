@@ -8,11 +8,24 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using GitHub.DistributedTask.Expressions2;
+using GitHub.DistributedTask.ObjectTemplating.Tokens;
+using GitHub.DistributedTask.Pipelines.ContextData;
+using GitHub.DistributedTask.Pipelines.ObjectTemplating;
 using GitHub.Runner.Common;
 using GitHub.Runner.Worker;
+using GitHub.Runner.Worker.Expressions;
+using Newtonsoft.Json;
 
 internal static class Program
 {
+    private sealed class NoTrace : GitHub.DistributedTask.ObjectTemplating.ITraceWriter
+    {
+        public void Error(string format, params object[] args) { }
+        public void Info(string format, params object[] args) { }
+        public void Verbose(string format, params object[] args) { }
+    }
+
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
@@ -112,6 +125,23 @@ internal static class Program
                 channel.Request(MessageType.RunnerShutdown);
                 channel.Initialize(context);
                 Check(context.RunnerShutdownToken.IsCancellationRequested, "early shutdown lost during initialization");
+            }
+            using (var context = CreateContext(root, Path.Combine(root, "expressions"), settings))
+            {
+                // Upstream passes the execution context only to `if:`. hashFiles
+                // in `with:` must still find the job's externals; this root has
+                // no Node, so reaching it ends in a failure to start that file.
+                var inputs = new MappingToken(null, null, null);
+                inputs.Add(new StringToken(null, null, null, "key"),
+                    JsonConvert.DeserializeObject<TemplateToken>("{\"type\":3,\"expr\":\"hashFiles('*')\"}"));
+                var github = new DictionaryContextData { [PipelineTemplateConstants.Workspace] = new StringContextData(root) };
+                var values = new DictionaryContextData { [PipelineTemplateConstants.GitHub] = github };
+                var functions = new List<IFunctionInfo> { new FunctionInfo<HashFilesFunction>(PipelineTemplateConstants.HashFiles, 1, byte.MaxValue) };
+                var evaluator = new PipelineTemplateEvaluator(new NoTrace(), PipelineTemplateSchemaFactory.GetSchema(), new List<string>());
+                string error = "";
+                try { evaluator.EvaluateStepInputs(inputs, values, functions); }
+                catch (Exception ex) { error = ex.ToString(); }
+                Check(error.Contains(Path.Combine(root, "externals")), "hashFiles in step inputs did not use the job's externals: " + error);
             }
             foreach (string reason in new[] { "RunnerShutdown", "OperatingSystemShutdown", "early" })
                 Check(Directory.GetFiles(Path.Combine(root, reason), "Worker_*.log").Length == 1, "diagnostics are not isolated per invocation");
