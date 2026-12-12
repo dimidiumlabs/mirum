@@ -17,18 +17,18 @@ import (
 	"golang.org/x/sys/windows"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestWindowsQueueKeepsServiceIdentity(t *testing.T) {
-	c := ForgeConfig{placement: mirumconfig.Provider{Type: "github"}}
+	c := ForgeConfig{placement: mirumconfig.Driver{Type: "github"}}
 	queue, err := c.NewQueue("test", "test", []string{`C:\queue.exe`}, &runtime.Pool{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if queue.(*provider.ProcessQueue).User != nil {
+	if queue.(*driver.ProcessQueue).User != nil {
 		t.Fatal("Windows queue must retain the service account")
 	}
 }
@@ -66,7 +66,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	workerConfig, err := json.Marshal(provider.ProcessConfig{Command: []string{self, "-test.run=^TestWindowsSpaceWorker$"}})
+	workerConfig, err := json.Marshal(driver.ProcessConfig{Command: []string{self, "-test.run=^TestWindowsSpaceWorker$"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := s.Run(ctx, &provider.OpaqueJob{Key: "test", Provider: "test", Payload: payload})
+	run, err := s.Run(ctx, &driver.OpaqueJob{Key: "test", Driver: "test", Payload: payload})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 	result, data := run.Result()
-	if result != provider.Succeeded {
+	if result != driver.Succeeded {
 		t.Fatalf("worker result=%v: %s", result, data)
 	}
 	var report windowsSpaceIdentity
@@ -145,9 +145,9 @@ type windowsSpaceRun struct {
 	done chan error
 }
 
-func (r *windowsSpaceRun) Done() <-chan error                            { return r.done }
-func (r *windowsSpaceRun) Result() (provider.Result, []byte)             { return provider.Succeeded, r.data }
-func (*windowsSpaceRun) Stop(context.Context, provider.StopReason) error { return nil }
+func (r *windowsSpaceRun) Done() <-chan error                          { return r.done }
+func (r *windowsSpaceRun) Result() (driver.Result, []byte)             { return driver.Succeeded, r.data }
+func (*windowsSpaceRun) Stop(context.Context, driver.StopReason) error { return nil }
 
 func TestWindowsSpaceWorker(t *testing.T) {
 	if len(flag.Args()) != 2 {
@@ -158,7 +158,7 @@ func TestWindowsSpaceWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	client := provider.WorkerClient{Start: func(_ context.Context, task *provider.TaskStart) (provider.Run, error) {
+	client := driver.WorkerClient{Start: func(_ context.Context, task *driver.TaskStart) (driver.Run, error) {
 		token, err := windows.GetCurrentProcessToken().GetTokenUser()
 		if err != nil {
 			return nil, err

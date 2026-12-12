@@ -12,13 +12,13 @@ import (
 
 const testVersion = "1.2.3"
 
-var testProvider = component.Identity{Kind: "provider", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"}
+var testDriver = component.Identity{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"}
 
-func providerEntries(t *testing.T) []ct.Entry {
+func driverEntries(t *testing.T) []ct.Entry {
 	t.Helper()
 	return []ct.Entry{
 		ct.Dir("./"),
-		ct.File("./manifest.json", ct.Manifest(t, testProvider, testVersion, map[string][]string{
+		ct.File("./manifest.json", ct.Manifest(t, testDriver, testVersion, map[string][]string{
 			"queue":  {"queue/mirum-github-queue"},
 			"worker": {"worker/mirum-github-worker"},
 		}), 0644),

@@ -15,7 +15,7 @@ import (
 	"dimidiumlabs.io/mirum/internal/component"
 	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 func hostIdentity(kind, name, abi string) component.Identity {
@@ -35,7 +35,7 @@ func writeComponents(t *testing.T, version string, identities ...component.Ident
 	}
 	for _, identity := range identities {
 		programs := map[string]string{"monitor": "mirum-monitor"}
-		if identity.Kind == "provider" {
+		if identity.Kind == "driver" {
 			programs = map[string]string{"queue": "mirum-github-queue", "worker": "mirum-github-worker"}
 		}
 		name := ct.Filename(identity, version)
@@ -62,7 +62,7 @@ func poolConfig(t *testing.T) *Config {
 
 func TestPrepareComponents(t *testing.T) {
 	cfg := poolConfig(t)
-	monitor, github := hostIdentity("monitor", "monitor", "any"), hostIdentity("provider", "github", "gnu")
+	monitor, github := hostIdentity("monitor", "monitor", "any"), hostIdentity("driver", "github", "gnu")
 	path := writeComponents(t, mirumconfig.Version, monitor, github)
 	installed, err := verifyComponents(cfg, path)
 	if err != nil {
@@ -92,8 +92,8 @@ func TestPrepareComponents(t *testing.T) {
 	if want := filepath.Join(state, "queue", shas[github], "queue", "mirum-github-queue"+exe); !slices.Equal(host.queues["github"], []string{want}) {
 		t.Fatalf("queue=%q, want %q", host.queues["github"], want)
 	}
-	var worker provider.ProcessConfig
-	if err := json.Unmarshal(host.providers["github"], &worker); err != nil {
+	var worker driver.ProcessConfig
+	if err := json.Unmarshal(host.drivers["github"], &worker); err != nil {
 		t.Fatal(err)
 	}
 	var settings struct{ Dir string }
@@ -126,7 +126,7 @@ func TestPrepareComponents(t *testing.T) {
 
 func TestComponentsRejected(t *testing.T) {
 	cfg := poolConfig(t)
-	monitor, github := hostIdentity("monitor", "monitor", "any"), hostIdentity("provider", "github", "gnu")
+	monitor, github := hostIdentity("monitor", "monitor", "any"), hostIdentity("driver", "github", "gnu")
 	if _, err := verifyComponents(cfg, writeComponents(t, "0.0.1", monitor, github)); err == nil || !strings.Contains(err.Error(), "expected "+mirumconfig.Version) {
 		t.Fatalf("other version: %v", err)
 	}
@@ -137,8 +137,8 @@ func TestComponentsRejected(t *testing.T) {
 		t.Fatalf("an empty configuration needs no components: %v", err)
 	}
 	for name, identities := range map[string][]component.Identity{
-		"no monitor":  {github},
-		"no provider": {monitor},
+		"no monitor": {github},
+		"no driver":  {monitor},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := verifyComponents(cfg, writeComponents(t, mirumconfig.Version, identities...)); err == nil {
@@ -147,7 +147,7 @@ func TestComponentsRejected(t *testing.T) {
 		})
 	}
 	if goruntime.GOOS == "linux" {
-		musl := hostIdentity("provider", "github", "musl")
+		musl := hostIdentity("driver", "github", "musl")
 		if _, err := verifyComponents(cfg, writeComponents(t, mirumconfig.Version, monitor, github, musl)); err == nil || !strings.Contains(err.Error(), "ABI") {
 			t.Fatalf("two ABIs: %v", err)
 		}

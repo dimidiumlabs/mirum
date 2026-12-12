@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 )
@@ -64,7 +64,7 @@ func newDemand(limit int) *demand {
 }
 
 // Reserve accounts for acquisition demand without preparing an execution slot.
-func (p *demand) Reserve() provider.Reservation {
+func (p *demand) Reserve() driver.Reservation {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	r := &reservation{pool: p}

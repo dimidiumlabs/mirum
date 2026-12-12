@@ -78,7 +78,7 @@ class ScriptsTest(unittest.TestCase):
         self.assertEqual(
             set(files), {"manifest.json", "LICENSE", "queue/fixture-queue"}
         )
-        self.assertEqual(document["kind"], "provider")
+        self.assertEqual(document["kind"], "driver")
         self.assertEqual(document["name"], "fixture")
         self.assertEqual(document["abi"], "any")
         self.assertEqual(
@@ -116,7 +116,7 @@ class ScriptsTest(unittest.TestCase):
     def test_release_directory(self):
         _files, document = self.read_archive(COMPONENT_ARCHIVE)
         version, os_name, arch = document["version"], document["os"], document["arch"]
-        archive = f"mirum-provider-fixture-{os_name}-{arch}-any-{version}.tar.gz"
+        archive = f"mirum-driver-fixture-{os_name}-{arch}-any-{version}.tar.gz"
         self.assertEqual(
             {path.name for path in RELEASE_DIRECTORY.iterdir()},
             {archive, "VERSION"},

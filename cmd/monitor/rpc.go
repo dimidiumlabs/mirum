@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/grpc"
@@ -38,7 +38,7 @@ type rpc struct {
 // rpcMonitor is the execution side attached only after a successful handshake.
 type rpcMonitor interface {
 	state() space.State
-	run(context.Context, string, []byte, <-chan provider.StopReason) (provider.Result, []byte, error)
+	run(context.Context, string, []byte, <-chan driver.StopReason) (driver.Result, []byte, error)
 }
 
 var _ space.MonitorServer = (*rpc)(nil)
@@ -157,7 +157,7 @@ func (s *rpc) Run(stream grpc.BidiStreamingServer[space.RunCommand, space.RunEve
 	}
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
-	stops := make(chan provider.StopReason, 1)
+	stops := make(chan driver.StopReason, 1)
 	receiveErr := make(chan error, 1)
 	go func() {
 		for {
@@ -168,14 +168,14 @@ func (s *rpc) Run(stream grpc.BidiStreamingServer[space.RunCommand, space.RunEve
 				return
 			}
 			stop := command.GetStop()
-			var reason provider.StopReason
+			var reason driver.StopReason
 			switch stop.GetReason() {
 			case space.RunStopReason_CANCEL:
-				reason = provider.StopCancel
+				reason = driver.StopCancel
 			case space.RunStopReason_SHUTDOWN:
-				reason = provider.StopShutdown
+				reason = driver.StopShutdown
 			case space.RunStopReason_FORCE:
-				reason = provider.StopForce
+				reason = driver.StopForce
 			default:
 				receiveErr <- status.Error(codes.InvalidArgument, "expected a valid Stop command")
 				cancel()
@@ -188,7 +188,7 @@ func (s *rpc) Run(stream grpc.BidiStreamingServer[space.RunCommand, space.RunEve
 			}
 		}
 	}()
-	result, data, err := target.run(ctx, start.Provider, start.Payload, stops)
+	result, data, err := target.run(ctx, start.Driver, start.Payload, stops)
 	select {
 	case readErr := <-receiveErr:
 		return readErr

@@ -12,7 +12,7 @@ import (
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 
-// Pool owns direct children, not OS groups, provider state or restart policy.
+// Pool owns direct children, not OS groups, driver state or restart policy.
 // Its zero value is ready for use. Close prevents starts and joins all children.
 type Pool struct {
 	mu       sync.Mutex

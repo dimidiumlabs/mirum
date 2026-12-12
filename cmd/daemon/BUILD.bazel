@@ -22,7 +22,7 @@ go_library(
     deps = [
         "//internal/component",
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/resource",
         "//internal/runtime",
         "//internal/service",
@@ -54,7 +54,7 @@ go_test(
         "//internal/component",
         "//internal/component/componenttest",
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/resource",
         "//internal/runtime",
         "//internal/space",

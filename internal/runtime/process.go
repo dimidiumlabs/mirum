@@ -52,7 +52,7 @@ type Command struct {
 }
 
 // User is a resolved host identity. Account selection belongs to the launcher,
-// not to a space or provider implementation.
+// not to a space or driver implementation.
 type User struct {
 	Name, HomeDir string
 	uid, gid      uint32

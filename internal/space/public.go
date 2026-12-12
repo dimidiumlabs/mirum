@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 // ErrUnavailable is a terminal loss of this monitor generation. Its Runs
@@ -48,7 +48,7 @@ type State struct {
 }
 
 // Space owns the environment and monitor process. Run ensures readiness
-// and submits a provider Job. The returned Run can still be waiting for a slot.
+// and submits a driver Job. The returned Run can still be waiting for a slot.
 // Destroy stops all execution and returns the space to Idle on success, or
 // leaves it Broken on error. Cleanup can be retried from Broken, and an Idle
 // space can be started again. Connections and IPC are implementation details.
@@ -61,6 +61,6 @@ type Space interface {
 	Status() Status
 	State(context.Context) (State, error)
 
-	Run(context.Context, provider.Job) (provider.Run, error)
+	Run(context.Context, driver.Job) (driver.Run, error)
 	Destroy() error
 }

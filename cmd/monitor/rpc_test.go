@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/grpc"
@@ -43,7 +43,7 @@ func dial(conn net.Conn) (*grpc.ClientConn, error) {
 	)
 }
 
-type rpcExecute func(context.Context, string, []byte, <-chan provider.StopReason) (provider.Result, []byte, error)
+type rpcExecute func(context.Context, string, []byte, <-chan driver.StopReason) (driver.Result, []byte, error)
 
 type rpcExecutor struct {
 	capacity uint64
@@ -51,7 +51,7 @@ type rpcExecutor struct {
 }
 
 func (e rpcExecutor) state() space.State { return space.State{Capacity: e.capacity} }
-func (e rpcExecutor) run(ctx context.Context, name string, data []byte, stops <-chan provider.StopReason) (provider.Result, []byte, error) {
+func (e rpcExecutor) run(ctx context.Context, name string, data []byte, stops <-chan driver.StopReason) (driver.Result, []byte, error) {
 	return e.execute(ctx, name, data, stops)
 }
 
@@ -135,14 +135,14 @@ func TestRPCMessageSizeLimits(t *testing.T) {
 				if direction == "receive" {
 					input, output = output, []byte("accepted")
 				}
-				client := testRPC(t, func(context.Context, string, []byte, <-chan provider.StopReason) (provider.Result, []byte, error) {
-					return provider.Succeeded, output, nil
+				client := testRPC(t, func(context.Context, string, []byte, <-chan driver.StopReason) (driver.Result, []byte, error) {
+					return driver.Succeeded, output, nil
 				})
 				stream, err := client.Run(t.Context())
 				if err != nil {
 					t.Fatal(err)
 				}
-				err = stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Provider: "test", Payload: input}}})
+				err = stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Driver: "test", Payload: input}}})
 				if err != nil && !errors.Is(err, io.EOF) {
 					t.Fatal(err)
 				}
@@ -237,14 +237,14 @@ func TestStreamCancellationIsIsolated(t *testing.T) {
 	started := make(chan string, 2)
 	stopped := make(chan string, 2)
 	release := make(chan struct{})
-	client, _ := testDaemon(t, func(ctx context.Context, name string, _ []byte, _ <-chan provider.StopReason) (provider.Result, []byte, error) {
+	client, _ := testDaemon(t, func(ctx context.Context, name string, _ []byte, _ <-chan driver.StopReason) (driver.Result, []byte, error) {
 		started <- name
 		select {
 		case <-ctx.Done():
 			stopped <- name
-			return provider.Canceled, nil, nil
+			return driver.Canceled, nil, nil
 		case <-release:
-			return provider.Succeeded, []byte(name), nil
+			return driver.Succeeded, []byte(name), nil
 		}
 	})
 	first, err := client.Start(t.Context(), "first", nil)
@@ -259,7 +259,7 @@ func TestStreamCancellationIsIsolated(t *testing.T) {
 	<-started
 	force, cancelForce := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancelForce()
-	if err := first.Stop(force, provider.StopForce); !errors.Is(err, space.ErrUnavailable) {
+	if err := first.Stop(force, driver.StopForce); !errors.Is(err, space.ErrUnavailable) {
 		t.Fatalf("force timeout: %v", err)
 	}
 	if err := <-first.Done(); !errors.Is(err, space.ErrUnavailable) {
@@ -281,7 +281,7 @@ func TestStreamCancellationIsIsolated(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, data := second.Result()
-	if result != provider.Succeeded || string(data) != "second" {
+	if result != driver.Succeeded || string(data) != "second" {
 		t.Fatalf("neighbor result: %v %q", result, data)
 	}
 }
@@ -290,14 +290,14 @@ func TestDisconnectStopsAllRunsAndWaitsForCleanup(t *testing.T) {
 	started := make(chan struct{}, 2)
 	canceled := make(chan struct{}, 2)
 	cleanup := make(chan struct{})
-	client, done := testDaemon(t, func(ctx context.Context, _ string, _ []byte, _ <-chan provider.StopReason) (provider.Result, []byte, error) {
+	client, done := testDaemon(t, func(ctx context.Context, _ string, _ []byte, _ <-chan driver.StopReason) (driver.Result, []byte, error) {
 		started <- struct{}{}
 		<-ctx.Done()
 		canceled <- struct{}{}
 		<-cleanup
-		return provider.Canceled, nil, nil
+		return driver.Canceled, nil, nil
 	})
-	runs := make([]provider.Run, 2)
+	runs := make([]driver.Run, 2)
 	for i := range runs {
 		var err error
 		runs[i], err = client.Start(t.Context(), "test", nil)
@@ -335,7 +335,7 @@ func TestInitConfigAndFailure(t *testing.T) {
 		r := newRPC(runtime.WatchConnection(right))
 		done := make(chan error, 1)
 		go func() { done <- r.Handshake(t.Context()) }()
-		cfg := &space.Config{Capacity: 3, SpaceType: "vm", Ephemeral: true, Slot: "test", SlotConfig: []byte{0, 255}, Providers: map[string][]byte{"test": {128, 0}}}
+		cfg := &space.Config{Capacity: 3, SpaceType: "vm", Ephemeral: true, Slot: "test", SlotConfig: []byte{0, 255}, Drivers: map[string][]byte{"test": {128, 0}}}
 		if !valid {
 			cfg.Capacity = 0
 		}
@@ -346,7 +346,7 @@ func TestInitConfigAndFailure(t *testing.T) {
 				t.Fatalf("handshake: %v %v", err, handshakeErr)
 			}
 			got := r.config
-			if got.Capacity != 3 || got.SpaceType != "vm" || !got.Ephemeral || got.Slot != "test" || !bytes.Equal(got.SlotConfig, cfg.SlotConfig) || !bytes.Equal(got.Providers["test"], cfg.Providers["test"]) {
+			if got.Capacity != 3 || got.SpaceType != "vm" || !got.Ephemeral || got.Slot != "test" || !bytes.Equal(got.SlotConfig, cfg.SlotConfig) || !bytes.Equal(got.Drivers["test"], cfg.Drivers["test"]) {
 				t.Fatalf("config: %v", got)
 			}
 		} else if !errors.Is(err, space.ErrInvalidConfig) || !errors.Is(handshakeErr, space.ErrInvalidConfig) {
@@ -361,9 +361,9 @@ func TestInitConfigAndFailure(t *testing.T) {
 }
 
 func TestInvalidRunDoesNotBreakConnection(t *testing.T) {
-	rpc := testRPC(t, func(ctx context.Context, _ string, _ []byte, _ <-chan provider.StopReason) (provider.Result, []byte, error) {
+	rpc := testRPC(t, func(ctx context.Context, _ string, _ []byte, _ <-chan driver.StopReason) (driver.Result, []byte, error) {
 		<-ctx.Done()
-		return provider.Canceled, nil, nil
+		return driver.Canceled, nil, nil
 	})
 	for _, first := range []*space.RunCommand{{}, {Command: &space.RunCommand_Stop{Stop: &space.StopRequest{Reason: space.RunStopReason_CANCEL}}}} {
 		stream, err := rpc.Run(t.Context())
@@ -381,7 +381,7 @@ func TestInvalidRunDoesNotBreakConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Provider: "test"}}}); err != nil {
+	if err := stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Driver: "test"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := stream.Send(&space.RunCommand{Command: &space.RunCommand_Stop{Stop: &space.StopRequest{}}}); err != nil {
@@ -399,25 +399,25 @@ func TestInvalidRunDoesNotBreakConnection(t *testing.T) {
 }
 
 func TestStopReasonsAndForceAcknowledgement(t *testing.T) {
-	for name, reason := range map[string]provider.StopReason{
-		"cancel": provider.StopCancel, "shutdown": provider.StopShutdown, "force": provider.StopForce,
+	for name, reason := range map[string]driver.StopReason{
+		"cancel": driver.StopCancel, "shutdown": driver.StopShutdown, "force": driver.StopForce,
 	} {
 		t.Run(name, func(t *testing.T) {
-			requested := make(chan provider.StopReason, 1)
+			requested := make(chan driver.StopReason, 1)
 			release := make(chan struct{})
-			client, _ := testDaemon(t, func(ctx context.Context, _ string, _ []byte, stops <-chan provider.StopReason) (provider.Result, []byte, error) {
+			client, _ := testDaemon(t, func(ctx context.Context, _ string, _ []byte, stops <-chan driver.StopReason) (driver.Result, []byte, error) {
 				select {
 				case reason := <-stops:
 					requested <- reason
 				case <-ctx.Done():
-					return provider.Canceled, nil, ctx.Err()
+					return driver.Canceled, nil, ctx.Err()
 				}
 				select {
 				case <-release:
 				case <-ctx.Done():
-					return provider.Canceled, nil, ctx.Err()
+					return driver.Canceled, nil, ctx.Err()
 				}
-				return provider.Canceled, []byte{0, 255}, nil
+				return driver.Canceled, []byte{0, 255}, nil
 			})
 			run, err := client.Start(t.Context(), "test", nil)
 			if err != nil {
@@ -428,7 +428,7 @@ func TestStopReasonsAndForceAcknowledgement(t *testing.T) {
 			if got := <-requested; got != reason {
 				t.Fatalf("stop reason: %v", got)
 			}
-			if reason == provider.StopForce {
+			if reason == driver.StopForce {
 				select {
 				case <-stopped:
 					t.Fatal("Force acknowledged before cleanup")
@@ -438,7 +438,7 @@ func TestStopReasonsAndForceAcknowledgement(t *testing.T) {
 				t.Fatal(err)
 			}
 			close(release)
-			if reason == provider.StopForce {
+			if reason == driver.StopForce {
 				if err := <-stopped; err != nil {
 					t.Fatal(err)
 				}
@@ -447,7 +447,7 @@ func TestStopReasonsAndForceAcknowledgement(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, data := run.Result()
-			if result != provider.Canceled || !bytes.Equal(data, []byte{0, 255}) {
+			if result != driver.Canceled || !bytes.Equal(data, []byte{0, 255}) {
 				t.Fatalf("result: %v %v", result, data)
 			}
 		})
@@ -455,37 +455,37 @@ func TestStopReasonsAndForceAcknowledgement(t *testing.T) {
 }
 
 func TestStopRacingWithFinishedPreservesResult(t *testing.T) {
-	client, _ := testDaemon(t, func(context.Context, string, []byte, <-chan provider.StopReason) (provider.Result, []byte, error) {
-		return provider.Succeeded, []byte("completed"), nil
+	client, _ := testDaemon(t, func(context.Context, string, []byte, <-chan driver.StopReason) (driver.Result, []byte, error) {
+		return driver.Succeeded, []byte("completed"), nil
 	})
 	for range 32 {
 		run, err := client.Start(t.Context(), "test", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := run.Stop(t.Context(), provider.StopCancel); err != nil {
+		if err := run.Stop(t.Context(), driver.StopCancel); err != nil {
 			t.Fatal(err)
 		}
 		if err := <-run.Done(); err != nil {
 			t.Fatal(err)
 		}
 		result, data := run.Result()
-		if result != provider.Succeeded || string(data) != "completed" {
+		if result != driver.Succeeded || string(data) != "completed" {
 			t.Fatalf("lost result: %v %q", result, data)
 		}
 	}
 }
 
 func TestExclusiveFinishEvents(t *testing.T) {
-	for _, failure := range []error{nil, provider.ErrUnknown} {
-		client := testRPC(t, func(context.Context, string, []byte, <-chan provider.StopReason) (provider.Result, []byte, error) {
-			return provider.Failed, []byte("completion-data"), failure
+	for _, failure := range []error{nil, driver.ErrUnknown} {
+		client := testRPC(t, func(context.Context, string, []byte, <-chan driver.StopReason) (driver.Result, []byte, error) {
+			return driver.Failed, []byte("completion-data"), failure
 		})
 		stream, err := client.Run(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Provider: "test"}}}); err != nil {
+		if err := stream.Send(&space.RunCommand{Command: &space.RunCommand_Start{Start: &space.StartRequest{Driver: "test"}}}); err != nil {
 			t.Fatal(err)
 		}
 		event, err := stream.Recv()
@@ -496,7 +496,7 @@ func TestExclusiveFinishEvents(t *testing.T) {
 			if event.GetFinishError() == nil || !errors.Is(event.GetFinishError().Error.Err(), failure) || event.GetFinishResult() != nil {
 				t.Fatalf("FinishError: %v", event)
 			}
-		} else if event.GetFinishResult() == nil || event.GetFinishResult().Result != uint32(provider.Failed) || string(event.GetFinishResult().Data) != "completion-data" || event.GetFinishError() != nil {
+		} else if event.GetFinishResult() == nil || event.GetFinishResult().Result != uint32(driver.Failed) || string(event.GetFinishResult().Data) != "completion-data" || event.GetFinishError() != nil {
 			t.Fatalf("FinishResult: %v", event)
 		}
 		if event, err := stream.Recv(); !errors.Is(err, io.EOF) {

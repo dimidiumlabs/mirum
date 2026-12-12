@@ -10,7 +10,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 runner_lock() (
-  version=$(jq -Rr 'capture("^RUNNER_VERSION = \"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\"$")? | .version' cmd/provider-github/worker/DEPS.MODULE.bazel)
+  version=$(jq -Rr 'capture("^RUNNER_VERSION = \"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\"$")? | .version' cmd/driver-github/worker/DEPS.MODULE.bazel)
   printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
     echo 'Cannot read RUNNER_VERSION' >&2
     exit 1
@@ -36,8 +36,8 @@ runner_lock() (
             | if ([match($pattern; "g")] | length) != 1 then error("Cannot locate SHA256 for " + $name)
               else sub($pattern; "\(.prefix)\($hash)") end;
         update("actions_runner"; $archive) | update("actions_runner_license"; $license)
-    ' cmd/provider-github/worker/DEPS.MODULE.bazel)
-  printf '%s\n' "$updated" >cmd/provider-github/worker/DEPS.MODULE.bazel
+    ' cmd/driver-github/worker/DEPS.MODULE.bazel)
+  printf '%s\n' "$updated" >cmd/driver-github/worker/DEPS.MODULE.bazel
 )
 
 cd -- "$(dirname -- "$0")/../.."

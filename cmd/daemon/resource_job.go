@@ -9,7 +9,7 @@ import (
 	"log/slog"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/resource"
 )
 
@@ -44,9 +44,9 @@ func (e *finalizationError) Error() string { return e.err.Error() }
 func (e *finalizationError) Unwrap() error { return e.err }
 
 type jobFinalization struct {
-	handle                    provider.Handle
-	local                     provider.Run
-	result                    provider.Result
+	handle                    driver.Handle
+	local                     driver.Run
+	result                    driver.Result
 	data                      []byte
 	loss                      error
 	stopped, finished, closed bool
@@ -55,7 +55,7 @@ type jobFinalization struct {
 func (f *jobFinalization) Shutdown(ctx context.Context, level resource.Level) error {
 	if f.local != nil && !f.stopped {
 		stop, cancel := context.WithTimeout(ctx, mirumconfig.ControlTimeout)
-		err := f.local.Stop(stop, provider.StopForce)
+		err := f.local.Stop(stop, driver.StopForce)
 		if err != nil {
 			cancel()
 			return &finalizationError{err: err}

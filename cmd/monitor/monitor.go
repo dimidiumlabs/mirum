@@ -14,7 +14,7 @@ import (
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/slot"
 	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
@@ -34,7 +34,7 @@ type Monitor struct {
 	limit, used, next int
 	waiting           int
 	reuse             bool
-	decode            func(string, []byte) (provider.Job, error)
+	decode            func(string, []byte) (driver.Job, error)
 	create            func(context.Context, string) (slot.Slot, error)
 	all               map[*allocation]struct{}
 	free              []*allocation
@@ -176,18 +176,18 @@ func NewMonitor(r *rpc) (*Monitor, error) {
 		return nil, err
 	}
 
-	providers := make(map[string]provider.ProcessConfig, len(config.Providers))
-	for name, data := range config.Providers {
-		var cfg provider.ProcessConfig
+	drivers := make(map[string]driver.ProcessConfig, len(config.Drivers))
+	for name, data := range config.Drivers {
+		var cfg driver.ProcessConfig
 		if err := json.Unmarshal(data, &cfg); err != nil {
 			return nil, err
 		}
 
 		if err := cfg.Validate(); err != nil {
-			return nil, fmt.Errorf("provider %q: %w", name, err)
+			return nil, fmt.Errorf("driver %q: %w", name, err)
 		}
 
-		providers[name] = cfg
+		drivers[name] = cfg
 	}
 
 	switch config.Slot {
@@ -211,7 +211,7 @@ func NewMonitor(r *rpc) (*Monitor, error) {
 		if err != nil {
 			return nil, err
 		}
-		target, err := slotpgroup.New(slotEnv, providers, pool)
+		target, err := slotpgroup.New(slotEnv, drivers, pool)
 		if err != nil {
 			return nil, errors.Join(err, slotEnv.Destroy())
 		}
@@ -225,11 +225,11 @@ func NewMonitor(r *rpc) (*Monitor, error) {
 	}
 	s.rpc = r
 	s.pool = pool
-	s.decode = func(name string, payload []byte) (provider.Job, error) {
-		if _, ok := providers[name]; !ok {
-			return nil, fmt.Errorf("%w: %s", slot.ErrProviderUnavailable, name)
+	s.decode = func(name string, payload []byte) (driver.Job, error) {
+		if _, ok := drivers[name]; !ok {
+			return nil, fmt.Errorf("%w: %s", slot.ErrDriverUnavailable, name)
 		}
-		return &provider.OpaqueJob{Provider: name, Payload: payload}, nil
+		return &driver.OpaqueJob{Driver: name, Payload: payload}, nil
 	}
 	return s, nil
 }
@@ -237,10 +237,10 @@ func NewMonitor(r *rpc) (*Monitor, error) {
 // Serve attaches this monitor to its initialized RPC and serves until shutdown.
 func (s *Monitor) Serve(ctx context.Context) error { return s.rpc.serve(ctx, s) }
 
-func (s *Monitor) run(ctx context.Context, name string, payload []byte, stops <-chan provider.StopReason) (provider.Result, []byte, error) {
+func (s *Monitor) run(ctx context.Context, name string, payload []byte, stops <-chan driver.StopReason) (driver.Result, []byte, error) {
 	job, err := s.decode(name, payload)
 	if err != nil {
-		return provider.Failed, nil, err
+		return driver.Failed, nil, err
 	}
 	lifetime, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -268,19 +268,19 @@ type execution struct {
 	lifetime  context.Context
 	cancel    context.CancelFunc
 	mu        sync.Mutex
-	requested provider.StopReason
+	requested driver.StopReason
 	changed   chan struct{}
 	running   bool
 }
 
-func (e *execution) request(kind provider.StopReason) {
+func (e *execution) request(kind driver.StopReason) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if kind > e.requested {
 		e.requested = kind
 	}
 	// Interrupt waiting and preparation. An active Run receives the corresponding
-	// provider command, allowing its own cancellation/cleanup semantics.
+	// driver command, allowing its own cancellation/cleanup semantics.
 	if !e.running {
 		e.cancel()
 	}
@@ -290,12 +290,12 @@ func (e *execution) request(kind provider.StopReason) {
 	}
 }
 
-func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Result, data []byte, err error) {
-	result = provider.Failed
+func (s *Monitor) execute(e *execution, job driver.Job) (result driver.Result, data []byte, err error) {
+	result = driver.Failed
 	allocation, err := s.acquire(e.ctx)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return provider.Canceled, nil, nil
+			return driver.Canceled, nil, nil
 		}
 		return result, data, err
 	}
@@ -306,12 +306,12 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return provider.Canceled, nil, nil
+			return driver.Canceled, nil, nil
 		}
 		return result, data, err
 	}
 	if local == nil {
-		return result, data, errors.New("provider returned no Run")
+		return result, data, errors.New("driver returned no Run")
 	}
 	e.mu.Lock()
 	e.running = true
@@ -321,7 +321,7 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 		case err = <-local.Done():
 			result, data = local.Result()
 			if !result.Valid() {
-				result = provider.Failed
+				result = driver.Failed
 			}
 			return result, data, err
 		case <-e.lifetime.Done():
@@ -329,7 +329,7 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 			waitErr := <-local.Done()
 			result, data = local.Result()
 			if !result.Valid() {
-				result = provider.Canceled
+				result = driver.Canceled
 			}
 			return result, data, errors.Join(err, waitErr)
 		case <-e.changed:
@@ -338,22 +338,22 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 			e.mu.Unlock()
 			send, stop := context.WithTimeout(context.Background(), mirumconfig.ControlTimeout)
 			switch kind {
-			case provider.StopCancel:
-				err = local.Stop(send, provider.StopCancel)
-			case provider.StopShutdown:
-				err = local.Stop(send, provider.StopShutdown)
-			case provider.StopForce:
+			case driver.StopCancel:
+				err = local.Stop(send, driver.StopCancel)
+			case driver.StopShutdown:
+				err = local.Stop(send, driver.StopShutdown)
+			case driver.StopForce:
 				err = allocation.Stop(context.Background(), local)
 			}
 			stop()
 			if err != nil {
-				// Cancellation can race with normal completion. Preserve the provider's
+				// Cancellation can race with normal completion. Preserve the driver's
 				// completion data so Job does not report the same completion again.
 				select {
 				case err = <-local.Done():
 					result, data = local.Result()
 					if !result.Valid() {
-						result = provider.Failed
+						result = driver.Failed
 					}
 					return result, data, err
 				default:
@@ -363,7 +363,7 @@ func (s *Monitor) execute(e *execution, job provider.Job) (result provider.Resul
 				err = <-local.Done()
 				result, data = local.Result()
 				if !result.Valid() {
-					result = provider.Failed
+					result = driver.Failed
 				}
 				return result, data, errors.Join(cause, closeErr, err)
 			}

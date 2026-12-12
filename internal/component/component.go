@@ -41,13 +41,13 @@ func (i Identity) String() string {
 
 // Validate checks the platform vocabulary of docs/draft/components.md.
 func (i Identity) Validate() error {
-	if !slices.Contains([]string{"controller", "monitor", "provider"}, i.Kind) {
+	if !slices.Contains([]string{"controller", "monitor", "driver"}, i.Kind) {
 		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, i.Kind)
 	}
 	if !namePattern.MatchString(i.Name) {
 		return fmt.Errorf("%w: invalid name %q", ErrInvalid, i.Name)
 	}
-	if i.Kind != "provider" && i.Name != i.Kind {
+	if i.Kind != "driver" && i.Name != i.Kind {
 		return fmt.Errorf("%w: %s must be named %q", ErrInvalid, i.Kind, i.Kind)
 	}
 	if !slices.Contains([]string{"linux", "darwin", "windows"}, i.OS) {
@@ -69,5 +69,5 @@ func (i Identity) Validate() error {
 // Installable reports whether the components file may list this kind; the
 // controller is installed by the installer itself.
 func (i Identity) Installable() bool {
-	return i.Kind == "monitor" || i.Kind == "provider"
+	return i.Kind == "monitor" || i.Kind == "driver"
 }

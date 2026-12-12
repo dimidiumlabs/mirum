@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/slot"
 )
 
@@ -51,13 +51,13 @@ func (r *controlledRun) finish() {
 	r.once.Do(func() { r.ready.Store(true); r.done <- r.err; close(r.done) })
 }
 func (r *controlledRun) Done() <-chan error { return r.done }
-func (r *controlledRun) Result() (provider.Result, []byte) {
+func (r *controlledRun) Result() (driver.Result, []byte) {
 	if r.ready.Load() {
-		return provider.Succeeded, nil
+		return driver.Succeeded, nil
 	}
-	return provider.Unknown, nil
+	return driver.Unknown, nil
 }
-func (r *controlledRun) Stop(context.Context, provider.StopReason) error {
+func (r *controlledRun) Stop(context.Context, driver.StopReason) error {
 	r.closed.CompareAndSwap(0, 1)
 	r.finish()
 	return nil
@@ -65,7 +65,7 @@ func (r *controlledRun) Stop(context.Context, provider.StopReason) error {
 
 func TestSlotOwnsSuccessiveRuns(t *testing.T) {
 	var children []*controlledRun
-	s, err := newSlot(newTestEnvironment(t), func(context.Context, *Slot, provider.Job) (provider.Run, error) {
+	s, err := newSlot(newTestEnvironment(t), func(context.Context, *Slot, driver.Job) (driver.Run, error) {
 		r := &controlledRun{done: make(chan error, 1)}
 		children = append(children, r)
 		return r, nil
@@ -140,14 +140,14 @@ func TestSlotOwnsSuccessiveRuns(t *testing.T) {
 	}
 	for _, child := range children {
 		if child.closed.Load() != 1 {
-			t.Fatal("provider cleanup was not performed exactly once")
+			t.Fatal("driver cleanup was not performed exactly once")
 		}
 	}
 }
 
 func TestDestroyInterruptsPreparation(t *testing.T) {
 	entered := make(chan struct{})
-	s, err := newSlot(newTestEnvironment(t), func(ctx context.Context, _ *Slot, _ provider.Job) (provider.Run, error) {
+	s, err := newSlot(newTestEnvironment(t), func(ctx context.Context, _ *Slot, _ driver.Job) (driver.Run, error) {
 		close(entered)
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -175,7 +175,7 @@ func TestDestroyInterruptsPreparation(t *testing.T) {
 
 func TestStopPreservesDoneError(t *testing.T) {
 	failure := errors.New("execution failed")
-	s, err := newSlot(newTestEnvironment(t), func(context.Context, *Slot, provider.Job) (provider.Run, error) {
+	s, err := newSlot(newTestEnvironment(t), func(context.Context, *Slot, driver.Job) (driver.Run, error) {
 		return &controlledRun{done: make(chan error, 1), err: failure}, nil
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestStopPreservesDoneError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, data := run.Result(); result != provider.Unknown || data != nil {
+	if result, data := run.Result(); result != driver.Unknown || data != nil {
 		t.Fatal("unfinished Run has a result")
 	}
 	if err := s.Stop(t.Context(), run); err != nil {
@@ -196,7 +196,7 @@ func TestStopPreservesDoneError(t *testing.T) {
 		t.Fatalf("Stop consumed completion error: %v", err)
 	}
 	for range 2 {
-		if result, _ := run.Result(); result != provider.Succeeded {
+		if result, _ := run.Result(); result != driver.Succeeded {
 			t.Fatal("result was not retained")
 		}
 	}
@@ -211,7 +211,7 @@ func TestUnsupportedWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer target.Destroy(context.Background())
-	if _, err := target.Run(t.Context(), &testJob{}); !errors.Is(err, slot.ErrProviderUnavailable) {
+	if _, err := target.Run(t.Context(), &testJob{}); !errors.Is(err, slot.ErrDriverUnavailable) {
 		t.Fatalf("unknown worker: %v", err)
 	}
 	if target.Status() != slot.Idle {

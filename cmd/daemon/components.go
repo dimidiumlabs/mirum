@@ -14,7 +14,7 @@ import (
 
 	"dimidiumlabs.io/mirum/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 // installedComponent is a record whose archive matched it at startup.
@@ -47,7 +47,7 @@ func verifyComponents(cfg *Config, path string) ([]installedComponent, error) {
 	return installed, nil
 }
 
-// selectComponents finds the monitor for host spaces and the provider of each
+// selectComponents finds the monitor for host spaces and the driver of each
 // configured forge type among the components recorded for this host.
 func selectComponents(cfg *Config, installed []installedComponent) (*installedComponent, map[string]*installedComponent, error) {
 	var monitor *installedComponent
@@ -57,28 +57,28 @@ func selectComponents(cfg *Config, installed []installedComponent) (*installedCo
 			return nil, nil, err
 		}
 	}
-	providers := make(map[string]*installedComponent)
+	drivers := make(map[string]*installedComponent)
 	for _, forge := range cfg.Forges {
 		name := forge.Base().Type
-		if providers[name] != nil {
+		if drivers[name] != nil {
 			continue
 		}
-		c, err := forHost(installed, "provider", name)
+		c, err := forHost(installed, "driver", name)
 		if err != nil {
 			return nil, nil, fmt.Errorf("forge %q: %w", forge.Base().ID, err)
 		}
-		providers[name] = c
+		drivers[name] = c
 	}
-	return monitor, providers, nil
+	return monitor, drivers, nil
 }
 
 // hostComponents are the commands of the components that run on this host.
 type hostComponents struct {
 	// monitor starts mirum-monitor for host spaces.
 	monitor []string
-	// providers holds the worker process configuration for host spaces.
-	providers map[string][]byte
-	// queues holds the queue command of each provider.
+	// drivers holds the worker process configuration for host spaces.
+	drivers map[string][]byte
+	// queues holds the queue command of each driver.
 	queues map[string][]string
 }
 
@@ -117,8 +117,8 @@ func command(dir string, c *installedComponent, part string) ([]string, error) {
 // so it never writes into a directory owned by a space account. Directories no
 // longer referenced are removed.
 func prepareComponents(cfg *Config, installed []installedComponent, state string, queueGID int) (*hostComponents, error) {
-	host := &hostComponents{providers: make(map[string][]byte), queues: make(map[string][]string)}
-	monitor, providers, err := selectComponents(cfg, installed)
+	host := &hostComponents{drivers: make(map[string][]byte), queues: make(map[string][]string)}
+	monitor, drivers, err := selectComponents(cfg, installed)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func prepareComponents(cfg *Config, installed []installedComponent, state string
 			return nil, err
 		}
 	}
-	for name, c := range providers {
+	for name, c := range drivers {
 		dir, err := component.Extract(c.archive, c.SHA256, queues, []string{"queue"}, 0750, queueGID)
 		if err != nil {
 			return nil, err
@@ -152,12 +152,12 @@ func prepareComponents(cfg *Config, installed []installedComponent, state string
 			return nil, err
 		}
 		// The worker finds its scripts and externals through Dir until the
-		// provider runtime requirements are separated from the component.
+		// driver runtime requirements are separated from the component.
 		settings, err := json.Marshal(struct{ Dir string }{filepath.Join(dir, "worker")})
 		if err != nil {
 			return nil, err
 		}
-		if host.providers[name], err = json.Marshal(provider.ProcessConfig{Command: worker, Config: settings}); err != nil {
+		if host.drivers[name], err = json.Marshal(driver.ProcessConfig{Command: worker, Config: settings}); err != nil {
 			return nil, err
 		}
 	}

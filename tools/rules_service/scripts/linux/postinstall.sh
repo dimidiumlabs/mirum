@@ -17,7 +17,7 @@ if [ -f @SHELL_CONFIG@ ]; then
 fi
 
 # The caller places service definitions and config. Do not enable or start jobs
-# before the administrator configures providers and secrets.
+# before the administrator configures drivers and secrets.
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
 fi

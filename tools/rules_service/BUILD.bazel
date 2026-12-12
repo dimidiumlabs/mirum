@@ -138,10 +138,10 @@ pkg_files(
     tags = ["manual"],
 )
 
-# A provider component for the target platform with one part.
+# A driver component for the target platform with one part.
 component(
     name = "fixture_component",
-    kind = "provider",
+    kind = "driver",
     component = "fixture",
     parts = {
         "queue": (

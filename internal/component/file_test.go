@@ -24,8 +24,8 @@ func TestFile(t *testing.T) {
 		t.Fatalf("installer load of a missing file: %+v %v", f, err)
 	}
 	monitor := Entry{Identity: Identity{Kind: "monitor", Name: "monitor", OS: "linux", Arch: "amd64", ABI: "any"}, SHA256: strings.Repeat("a", 64), Archive: "archives/monitor.tar.gz"}
-	provider := Entry{Identity: testProvider, SHA256: strings.Repeat("b", 64), Archive: filepath.Join(dir, "var", "provider.tar.gz")}
-	f.Put(provider)
+	driver := Entry{Identity: testDriver, SHA256: strings.Repeat("b", 64), Archive: filepath.Join(dir, "var", "driver.tar.gz")}
+	f.Put(driver)
 	f.Put(monitor)
 	monitor.SHA256 = strings.Repeat("c", 64)
 	f.Put(monitor)
@@ -36,13 +36,13 @@ func TestFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Components) != 2 || loaded.Components[0] != monitor || loaded.Components[1] != provider {
+	if len(loaded.Components) != 2 || loaded.Components[0] != driver || loaded.Components[1] != monitor {
 		t.Fatalf("components=%+v", loaded.Components)
 	}
 	if got := loaded.ArchivePath(monitor); got != filepath.Join(filepath.Dir(path), "archives", "monitor.tar.gz") {
 		t.Fatalf("relative archive=%q", got)
 	}
-	if got := loaded.ArchivePath(provider); got != provider.Archive {
+	if got := loaded.ArchivePath(driver); got != driver.Archive {
 		t.Fatalf("absolute archive=%q", got)
 	}
 

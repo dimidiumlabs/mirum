@@ -17,7 +17,7 @@ import (
 
 	"dimidiumlabs.io/mirum/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/service"
 	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
@@ -26,9 +26,9 @@ import (
 )
 
 // ForgeConfig reads placement only. The complete original document belongs to
-// the provider, including its schema, credentials, defaults and validation.
+// the driver, including its schema, credentials, defaults and validation.
 type ForgeConfig struct {
-	placement mirumconfig.Provider
+	placement mirumconfig.Driver
 	raw       []byte
 }
 
@@ -36,7 +36,7 @@ func (c *ForgeConfig) UnmarshalJSON(data []byte) error {
 	if trimmed := bytes.TrimSpace(data); len(trimmed) == 0 || trimmed[0] != '{' {
 		return fmt.Errorf("forge configuration must be an object")
 	}
-	var placement mirumconfig.Provider
+	var placement mirumconfig.Driver
 	if err := json.Unmarshal(data, &placement, json.RejectUnknownMembers(false)); err != nil {
 		return err
 	}
@@ -46,19 +46,19 @@ func (c *ForgeConfig) UnmarshalJSON(data []byte) error {
 }
 
 func (c ForgeConfig) MarshalJSON() ([]byte, error) { return bytes.Clone(c.raw), nil }
-func (c *ForgeConfig) Base() *mirumconfig.Provider { return &c.placement }
+func (c *ForgeConfig) Base() *mirumconfig.Driver   { return &c.placement }
 
 func (c *ForgeConfig) Validate() error {
 	if c.placement.Type == "" {
-		return fmt.Errorf("%w: configuration type is required", provider.ErrInvalidConfig)
+		return fmt.Errorf("%w: configuration type is required", driver.ErrInvalidConfig)
 	}
 	if c.placement.Type != "github" {
-		return fmt.Errorf("%w: unknown configuration type %q", provider.ErrInvalidConfig, c.placement.Type)
+		return fmt.Errorf("%w: unknown configuration type %q", driver.ErrInvalidConfig, c.placement.Type)
 	}
 	return nil
 }
 
-func (c ForgeConfig) NewQueue(id, version string, command []string, pool *runtime.Pool, onError func(error)) (provider.Queue, error) {
+func (c ForgeConfig) NewQueue(id, version string, command []string, pool *runtime.Pool, onError func(error)) (driver.Queue, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (c ForgeConfig) NewQueue(id, version string, command []string, pool *runtim
 			return nil, err
 		}
 	}
-	return &provider.ProcessQueue{
+	return &driver.ProcessQueue{
 		User: user,
 		Pool: pool, OnError: onError,
 		Command: command, Config: bytes.Clone(c.raw),
@@ -99,7 +99,7 @@ type SpaceConfig struct {
 	}]
 }
 
-func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, providers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
+func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, drivers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
 	switch spec := c.Value().(type) {
 	case *spacehost.Config:
 		user, err := lookupSpaceUser(spec.User)
@@ -119,7 +119,7 @@ func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, p
 			Ephemeral:  pool.Base().Ephemeral,
 			Slot:       pool.Base().Type,
 			SlotConfig: slotConfig,
-			Providers:  providers,
+			Drivers:    drivers,
 		}
 		return spacehost.New(string(spec.ID), command, config, processes)
 	default:

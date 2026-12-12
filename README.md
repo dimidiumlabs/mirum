@@ -8,7 +8,7 @@ Choose fresh workspaces or keep files and build processes warm between jobs.
 
 The root **daemon**, `mirum-daemon`, coordinates acquisition and fans jobs out to
 **monitors**, `mirum-monitor`, with one monitor per space. Each monitor schedules jobs
-in its slots and owns their workers. Provider processes handle forge-specific
+in its slots and owns their workers. Driver processes handle forge-specific
 acquisition and execution.
 
 - **Three operating systems.** Linux, macOS, and Windows are first-class
@@ -27,7 +27,7 @@ acquisition and execution.
   mirum calculates how many runners fit. These settings control concurrency,
   not the resources an individual job can consume.
 - **Independent hosts.** No mirum cluster, shared database, or host-to-host
-  connections. Providers connect outbound to GitHub; receiving jobs
+  connections. Drivers connect outbound to GitHub; receiving jobs
   needs no inbound ports or webhook receiver. Hosts need not share a network
   or location.
 - **Ansible-ready.** The bundled collection installs, configures, starts,
@@ -104,7 +104,7 @@ still need automation to prepare, register, start, and clean up each instance,
 including obtaining tokens through a GitHub App if that is how you authenticate.
 
 mirum provides that operational layer. Its Ansible collection handles deployment
-and service setup; the GitHub provider uses your configured credentials to manage
+and service setup; the GitHub driver uses your configured credentials to manage
 runner registration, capacity, slots, and cleanup as jobs arrive. Execution uses
 a bundled Worker built from GitHub's runner source, not a new workflow engine.
 
@@ -162,9 +162,9 @@ through an independent trusted source before trusting it.
 The shared mirum core and tooling are licensed under
 [BSD-3-Clause](LICENSES/BSD-3-Clause.txt).
 
-For convenience, providers are licensed under the license of the main runner:
+For convenience, drivers are licensed under the license of the main runner:
 
-- The GitHub provider in `cmd/provider-github/` is licensed under
+- The GitHub driver in `cmd/driver-github/` is licensed under
   [MIT](LICENSES/MIT.txt). This covers the queue, Worker adapter,
   and upstream runner patches.
 

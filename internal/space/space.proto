@@ -13,14 +13,14 @@ service Monitor {
   rpc Run(stream RunCommand) returns (stream RunEvent);
 }
 
-// Concrete slot/provider settings are decoded only by the composition root.
+// Concrete slot/driver settings are decoded only by the composition root.
 message Config {
   string space_type = 1;
   uint64 capacity = 2;
   bool ephemeral = 3;
   string slot = 4;
   bytes slot_config = 5;
-  map<string, bytes> providers = 6;
+  map<string, bytes> drivers = 6;
 }
 
 message InitRequest {
@@ -43,7 +43,7 @@ message Snapshot {
 }
 
 message StartRequest {
-  string provider = 1;
+  string driver = 1;
   bytes payload = 2;
 }
 

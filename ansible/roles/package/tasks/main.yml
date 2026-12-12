@@ -36,7 +36,7 @@
              | list }}
         _mirum_service_components: >-
           {{ _mirum_service_release_artifacts
-             | selectattr('kind', 'in', ['monitor', 'provider'])
+             | selectattr('kind', 'in', ['monitor', 'driver'])
              | selectattr('os', 'equalto', _mirum_service_os)
              | selectattr('arch', 'equalto', _mirum_service_arch)
              | selectattr('abi', 'in', _mirum_service_abis)

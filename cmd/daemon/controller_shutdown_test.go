@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 func TestControllerRoutesAndDrainsJob(t *testing.T) {
@@ -23,7 +23,7 @@ func TestControllerRoutesAndDrainsJob(t *testing.T) {
 	c := &Controller{
 		forges: []managedForge{{id: "forge", space: "target", queue: &openQueue{handle}, demand: capacity}},
 		spaces: map[string]*managedSpace{"target": {environment: &closingSpace{Space: environment, destroy: func() error {
-			if handle.result != provider.Canceled {
+			if handle.result != driver.Canceled {
 				t.Error("space destroyed before job completion")
 			}
 			destroyed = true
@@ -157,7 +157,7 @@ func TestControllerDrainsAcceptedJob(t *testing.T) {
 		demand: capacity,
 		environment: &closingSpace{Space: environment, destroy: func() error {
 			destroyed = true
-			if handle.result != provider.Succeeded {
+			if handle.result != driver.Succeeded {
 				t.Error("space closed before successful job completion")
 			}
 			return nil
@@ -181,7 +181,7 @@ func TestControllerDrainsAcceptedJob(t *testing.T) {
 		t.Fatalf("controller finished before its task: %v", err)
 	default:
 	}
-	handle.local.finish(provider.Succeeded)
+	handle.local.finish(driver.Succeeded)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestControllerStopsJobsAfterAcquisitionStops(t *testing.T) {
 			if err := c.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if len(c.Jobs()) != 0 || handle.result != provider.Canceled {
+			if len(c.Jobs()) != 0 || handle.result != driver.Canceled {
 				t.Fatalf("drain incomplete: tasks=%d result=%v", len(c.Jobs()), handle.result)
 			}
 			if !preparing && !slices.Contains(*calls, "shutdown") {
@@ -297,14 +297,14 @@ func TestControllerDrainAndTermination(t *testing.T) {
 				if terminate {
 					cancel()
 				} else {
-					handle.local.finish(provider.Succeeded)
+					handle.local.finish(driver.Succeeded)
 				}
 				if err := <-done; err != nil {
 					t.Fatal(err)
 				}
-				want := provider.Succeeded
+				want := driver.Succeeded
 				if terminate {
-					want = provider.Canceled
+					want = driver.Canceled
 				}
 				if handle.result != want || !destroyed || c.resources.Len() != 0 || len(c.Jobs()) != 0 {
 					t.Fatalf("result=%v destroyed=%v remaining=%d", handle.result, destroyed, c.resources.Len())
@@ -324,7 +324,7 @@ func TestControllerDrainStartsAlreadyAcceptedQueuedJob(t *testing.T) {
 		started, queued, resumed := make(chan struct{}), make(chan struct{}), make(chan struct{})
 		a := &finalizationHandle{fakeJob: first, key: "a"}
 		b := &finalizationHandle{fakeJob: second, key: "b", gate: started}
-		environment := &runSpace{Space: &fakeSpace{}, run: func(ctx context.Context, job provider.Job) (provider.Run, error) {
+		environment := &runSpace{Space: &fakeSpace{}, run: func(ctx context.Context, job driver.Job) (driver.Run, error) {
 			if job.ID() == "a" {
 				close(started)
 				return first.local, nil
@@ -352,18 +352,18 @@ func TestControllerDrainStartsAlreadyAcceptedQueuedJob(t *testing.T) {
 		}
 		c.Drain()
 		synctest.Wait()
-		first.local.finish(provider.Succeeded)
+		first.local.finish(driver.Succeeded)
 		synctest.Wait()
 		select {
 		case <-resumed:
 		default:
 			t.Fatal("drain prevented an accepted job from acquiring capacity")
 		}
-		second.local.finish(provider.Succeeded)
+		second.local.finish(driver.Succeeded)
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
-		if first.result != provider.Succeeded || second.result != provider.Succeeded || c.resources.Len() != 0 {
+		if first.result != driver.Succeeded || second.result != driver.Succeeded || c.resources.Len() != 0 {
 			t.Fatal("queued drain did not finish and release both jobs")
 		}
 	})

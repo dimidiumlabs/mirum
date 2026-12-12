@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -17,7 +17,7 @@ type managedSpace struct {
 	id          string
 	level       resource.Level
 	environment space.Space
-	demand      provider.Demand
+	demand      driver.Demand
 	processes   *runtime.Pool
 	ref         *resource.Ref
 }

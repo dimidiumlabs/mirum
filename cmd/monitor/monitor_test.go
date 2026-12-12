@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/slot"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -44,24 +44,24 @@ type testRun struct {
 	done   chan error
 	ready  chan struct{}
 	once   sync.Once
-	result provider.Result
+	result driver.Result
 	data   []byte
 }
 
-func (r *testRun) finish(result provider.Result) {
+func (r *testRun) finish(result driver.Result) {
 	r.once.Do(func() { r.result = result; close(r.ready); r.done <- nil; close(r.done) })
 }
 func (r *testRun) Done() <-chan error { return r.done }
-func (r *testRun) Result() (provider.Result, []byte) {
+func (r *testRun) Result() (driver.Result, []byte) {
 	select {
 	case <-r.ready:
 		return r.result, r.data
 	default:
-		return provider.Unknown, nil
+		return driver.Unknown, nil
 	}
 }
-func (r *testRun) Stop(context.Context, provider.StopReason) error {
-	r.finish(provider.Canceled)
+func (r *testRun) Stop(context.Context, driver.StopReason) error {
+	r.finish(driver.Canceled)
 	return nil
 }
 
@@ -85,25 +85,25 @@ func (s *executionSlot) Status() slot.Status {
 	}
 	return slot.Idle
 }
-func (s *executionSlot) Run(_ context.Context, job provider.Job) (provider.Run, error) {
+func (s *executionSlot) Run(_ context.Context, job driver.Job) (driver.Run, error) {
 	s.active.Store(true)
 	j := job.(*testJob)
 	run := &testRun{done: make(chan error, 1), ready: make(chan struct{}), data: j.payload}
 	s.harness.started <- s.name
 	if j.request.Mode == "crash" {
 		run.once.Do(func() {
-			run.result = provider.Unknown
+			run.result = driver.Unknown
 			close(run.ready)
-			run.done <- provider.ErrUnknown
+			run.done <- driver.ErrUnknown
 			close(run.done)
 		})
 	} else if j.request.Mode != "wait" {
-		run.finish(provider.Succeeded)
+		run.finish(driver.Succeeded)
 	}
 	return run, nil
 }
-func (s *executionSlot) Stop(ctx context.Context, run provider.Run) error {
-	err := run.Stop(ctx, provider.StopForce)
+func (s *executionSlot) Stop(ctx context.Context, run driver.Run) error {
+	err := run.Stop(ctx, driver.StopForce)
 	s.active.Store(false)
 	return err
 }
@@ -146,9 +146,9 @@ func newMonitorHarness(t *testing.T, reuse bool) *monitorHarness {
 			return
 		}
 		s.rpc = r
-		s.decode = func(name string, data []byte) (provider.Job, error) {
+		s.decode = func(name string, data []byte) (driver.Job, error) {
 			if name != "test" {
-				return nil, slot.ErrProviderUnavailable
+				return nil, slot.ErrDriverUnavailable
 			}
 			job := &testJob{}
 			return job, job.Unmarshal(data)
@@ -165,7 +165,7 @@ func newMonitorHarness(t *testing.T, reuse bool) *monitorHarness {
 	t.Cleanup(h.close)
 	return h
 }
-func (h *monitorHarness) start(t *testing.T, payload []byte) provider.Run {
+func (h *monitorHarness) start(t *testing.T, payload []byte) driver.Run {
 	t.Helper()
 	run, err := h.client.Start(t.Context(), "test", payload)
 	if err != nil {
@@ -198,19 +198,19 @@ func TestMonitorIPCStateAndQueuedCancellation(t *testing.T) {
 	<-h.started
 	second := h.start(t, []byte(`{"Mode":"wait"}`))
 	h.awaitState(t, space.State{Capacity: 1, Slots: 1, BusySlots: 1, Running: 1, Queued: 1})
-	if err := second.Stop(t.Context(), provider.StopCancel); err != nil {
+	if err := second.Stop(t.Context(), driver.StopCancel); err != nil {
 		t.Fatal(err)
 	}
-	if result, _, err := waitRun(second); err != nil || result != provider.Canceled {
+	if result, _, err := waitRun(second); err != nil || result != driver.Canceled {
 		t.Fatalf("queued cancellation: %v %v", result, err)
 	}
 	if h.created.Load() != 1 {
 		t.Fatal("queued job created a slot")
 	}
-	if err := first.Stop(t.Context(), provider.StopCancel); err != nil {
+	if err := first.Stop(t.Context(), driver.StopCancel); err != nil {
 		t.Fatal(err)
 	}
-	if result, _, err := waitRun(first); err != nil || result != provider.Canceled {
+	if result, _, err := waitRun(first); err != nil || result != driver.Canceled {
 		t.Fatalf("active cancellation: %v %v", result, err)
 	}
 	h.awaitState(t, space.State{Capacity: 1, Slots: 1})
@@ -226,7 +226,7 @@ func TestMonitorDestroysCrashedSlot(t *testing.T) {
 			h := newMonitorHarness(t, reuse)
 			failed := h.start(t, []byte(`{"Mode":"crash"}`))
 			<-h.started
-			if _, _, err := waitRun(failed); !errors.Is(err, provider.ErrUnknown) {
+			if _, _, err := waitRun(failed); !errors.Is(err, driver.ErrUnknown) {
 				t.Fatalf("Worker failure lost: %v", err)
 			}
 			h.awaitState(t, space.State{Capacity: 1})
@@ -235,7 +235,7 @@ func TestMonitorDestroysCrashedSlot(t *testing.T) {
 			}
 			next := h.start(t, []byte(`{"Mode":"success"}`))
 			<-h.started
-			if result, _, err := waitRun(next); err != nil || result != provider.Succeeded {
+			if result, _, err := waitRun(next); err != nil || result != driver.Succeeded {
 				t.Fatalf("space failed with its slot: %v %v", result, err)
 			}
 			if h.created.Load() != 2 {
@@ -252,7 +252,7 @@ func TestMonitorIPCPayloadAndReuse(t *testing.T) {
 		var previous string
 		for i := 0; i < 2; i++ {
 			run := h.start(t, payload)
-			if result, data, err := waitRun(run); err != nil || result != provider.Succeeded || !bytes.Equal(data, payload) {
+			if result, data, err := waitRun(run); err != nil || result != driver.Succeeded || !bytes.Equal(data, payload) {
 				t.Fatalf("outcome lost: %v %s %v", result, data, err)
 			}
 			name := <-h.started
@@ -277,22 +277,22 @@ func TestMonitorIPCPayloadAndReuse(t *testing.T) {
 
 func TestMonitorIPCRejectsJobsBeforeCreatingSlots(t *testing.T) {
 	h := newMonitorHarness(t, false)
-	run, err := h.client.Start(t.Context(), "missing-provider", nil)
+	run, err := h.client.Start(t.Context(), "missing-driver", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := waitRun(run); !errors.Is(err, slot.ErrProviderUnavailable) {
+	if _, _, err := waitRun(run); !errors.Is(err, slot.ErrDriverUnavailable) {
 		t.Fatalf("typed error lost: %v", err)
 	}
 	run = h.start(t, []byte("{"))
-	if result, _, err := waitRun(run); result != provider.Unknown || err == nil {
+	if result, _, err := waitRun(run); result != driver.Unknown || err == nil {
 		t.Fatal("invalid job accepted")
 	}
 	if h.created.Load() != 0 {
 		t.Fatal("invalid job created a slot")
 	}
 	run = h.start(t, []byte(`{"Mode":"success"}`))
-	if result, _, err := waitRun(run); result != provider.Succeeded || err != nil {
+	if result, _, err := waitRun(run); result != driver.Succeeded || err != nil {
 		t.Fatalf("valid job after rejection: %v %v", result, err)
 	}
 }
@@ -306,7 +306,7 @@ func TestMonitorIPCDisconnectStopsExecution(t *testing.T) {
 			queued := h.start(t, []byte(`{"Mode":"wait"}`))
 			h.awaitState(t, space.State{Capacity: 1, Slots: 1, BusySlots: 1, Running: 1, Queued: 1})
 			h.close()
-			for _, run := range []provider.Run{active, queued} {
+			for _, run := range []driver.Run{active, queued} {
 				if _, _, err := waitRun(run); !errors.Is(err, space.ErrUnavailable) {
 					t.Fatalf("disconnected Run: %v", err)
 				}
@@ -322,7 +322,7 @@ func TestMonitorIPCDisconnectDestroysIdleSlots(t *testing.T) {
 	h := newMonitorHarness(t, true)
 	run := h.start(t, []byte(`{"Mode":"success"}`))
 	<-h.started
-	if result, _, err := waitRun(run); err != nil || result != provider.Succeeded {
+	if result, _, err := waitRun(run); err != nil || result != driver.Succeeded {
 		t.Fatalf("initial Run: %v %v", result, err)
 	}
 	h.awaitState(t, space.State{Capacity: 1, Slots: 1})
@@ -342,15 +342,15 @@ type cancelRaceRun struct {
 }
 
 func (r *cancelRaceRun) Done() <-chan error { return r.done }
-func (r *cancelRaceRun) Result() (provider.Result, []byte) {
+func (r *cancelRaceRun) Result() (driver.Result, []byte) {
 	if r.ready.Load() {
-		return provider.Succeeded, []byte{1}
+		return driver.Succeeded, []byte{1}
 	}
-	return provider.Unknown, nil
+	return driver.Unknown, nil
 }
-func (r *cancelRaceRun) Stop(_ context.Context, reason provider.StopReason) error {
+func (r *cancelRaceRun) Stop(_ context.Context, reason driver.StopReason) error {
 	r.once.Do(func() { r.ready.Store(true); r.done <- nil; close(r.done) })
-	if reason != provider.StopForce {
+	if reason != driver.StopForce {
 		return os.ErrProcessDone
 	}
 	return nil
@@ -369,7 +369,7 @@ func TestCancellationRacingWithCompletionPreservesOutcome(t *testing.T) {
 	defer cancel()
 	e := &execution{ctx: ctx, lifetime: t.Context(), cancel: cancel, changed: make(chan struct{}, 1)}
 	done := make(chan struct{})
-	var result provider.Result
+	var result driver.Result
 	var data []byte
 	var failure error
 	go func() {
@@ -377,9 +377,9 @@ func TestCancellationRacingWithCompletionPreservesOutcome(t *testing.T) {
 		close(done)
 	}()
 	<-created
-	e.request(provider.StopCancel)
+	e.request(driver.StopCancel)
 	<-done
-	if failure != nil || result != provider.Succeeded || !bytes.Equal(data, []byte{1}) {
+	if failure != nil || result != driver.Succeeded || !bytes.Equal(data, []byte{1}) {
 		t.Fatalf("completion lost: %v, %v", result, failure)
 	}
 }
@@ -389,12 +389,12 @@ type raceSlot struct {
 	created chan struct{}
 }
 
-func (s *raceSlot) Run(context.Context, provider.Job) (provider.Run, error) {
+func (s *raceSlot) Run(context.Context, driver.Job) (driver.Run, error) {
 	close(s.created)
 	return &cancelRaceRun{done: make(chan error, 1)}, nil
 }
-func (*raceSlot) Stop(ctx context.Context, run provider.Run) error {
-	return run.Stop(ctx, provider.StopForce)
+func (*raceSlot) Stop(ctx context.Context, run driver.Run) error {
+	return run.Stop(ctx, driver.StopForce)
 }
 func (*raceSlot) Destroy(context.Context) error { return nil }
 
@@ -499,7 +499,7 @@ func TestPreparationCancellationAndFailure(t *testing.T) {
 	}
 }
 
-func waitRun(run provider.Run) (provider.Result, []byte, error) {
+func waitRun(run driver.Run) (driver.Result, []byte, error) {
 	err := <-run.Done()
 	result, data := run.Result()
 	return result, data, err

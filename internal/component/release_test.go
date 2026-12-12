@@ -21,7 +21,7 @@ import (
 func newMirror(t *testing.T) (*ct.Mirror, Artifact) {
 	t.Helper()
 	m := ct.NewMirror(t, testVersion)
-	artifact := m.Add(t, testProvider, providerEntries(t))
+	artifact := m.Add(t, testDriver, driverEntries(t))
 	m.Publish(t)
 	return m, artifact
 }

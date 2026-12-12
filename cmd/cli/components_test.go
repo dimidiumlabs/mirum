@@ -37,13 +37,13 @@ func newComponentsFixture(t *testing.T) *componentsFixture {
 	f := &componentsFixture{mirror: ct.NewMirror(t, config.Version)}
 	for _, identity := range []component.Identity{
 		{Kind: "monitor", Name: "monitor", OS: "linux", Arch: "amd64", ABI: "any"},
-		{Kind: "provider", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"},
-		{Kind: "provider", Name: "github", OS: "linux", Arch: "amd64", ABI: "musl"},
+		{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"},
+		{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "musl"},
 		{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "any"},
 		{Kind: "controller", Name: "controller", OS: "linux", Arch: "amd64", ABI: "any"},
 	} {
 		programs := map[string]string{"monitor": "mirum-monitor"}
-		if identity.Kind == "provider" {
+		if identity.Kind == "driver" {
 			programs = map[string]string{"queue": "mirum-github-queue", "worker": "mirum-github-worker"}
 		} else if identity.Kind == "controller" {
 			programs = nil
@@ -108,7 +108,7 @@ func statuses(result componentsResult) string {
 func TestComponentsInstall(t *testing.T) {
 	f := newComponentsFixture(t)
 	result := f.install(t)
-	if !result.Changed || statuses(result) != "monitor/any=installed provider-github/gnu=installed provider-github/musl=installed" {
+	if !result.Changed || statuses(result) != "monitor/any=installed driver-github/gnu=installed driver-github/musl=installed" {
 		t.Fatalf("first install: %+v", result)
 	}
 	file, err := component.Load(f.file, false)
@@ -118,10 +118,10 @@ func TestComponentsInstall(t *testing.T) {
 	if len(file.Components) != 3 || !filepath.IsAbs(file.Components[0].Archive) {
 		t.Fatalf("components file: %+v", file.Components)
 	}
-	if result := f.install(t); result.Changed || statuses(result) != "monitor/any=unchanged provider-github/gnu=unchanged provider-github/musl=unchanged" {
+	if result := f.install(t); result.Changed || statuses(result) != "monitor/any=unchanged driver-github/gnu=unchanged driver-github/musl=unchanged" {
 		t.Fatalf("repeated install: %+v", result)
 	}
-	if result := f.install(t, "--abi", "gnu", "provider-github"); result.Changed || statuses(result) != "provider-github/gnu=unchanged" {
+	if result := f.install(t, "--abi", "gnu", "driver-github"); result.Changed || statuses(result) != "driver-github/gnu=unchanged" {
 		t.Fatalf("filtered install: %+v", result)
 	}
 	if result, err := f.run(t, "list"); err != nil || len(result.Components) != 3 {
@@ -132,11 +132,11 @@ func TestComponentsInstall(t *testing.T) {
 	}
 
 	// A damaged archive fails verification and is replaced by install.
-	monitor := filepath.Join(f.archives, ct.Filename(file.Components[0].Identity, config.Version))
+	monitor := filepath.Join(f.archives, ct.Filename(file.Components[2].Identity, config.Version))
 	if err := os.WriteFile(monitor, []byte("damaged"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := f.run(t, "verify"); err == nil || statuses(result) != "monitor/any=failed provider-github/gnu=verified provider-github/musl=verified" {
+	if result, err := f.run(t, "verify"); err == nil || statuses(result) != "driver-github/gnu=verified driver-github/musl=verified monitor/any=failed" {
 		t.Fatalf("verify damaged: %+v %v", result, err)
 	}
 	if result := f.install(t, "monitor"); !result.Changed || statuses(result) != "monitor/any=repaired" {
@@ -144,7 +144,7 @@ func TestComponentsInstall(t *testing.T) {
 	}
 
 	result, err = f.run(t, "remove", "--os", "linux", "--arch", "amd64", "--abi", "musl")
-	if err != nil || !result.Changed || statuses(result) != "provider-github/musl=removed" {
+	if err != nil || !result.Changed || statuses(result) != "driver-github/musl=removed" {
 		t.Fatalf("remove: %+v %v", result, err)
 	}
 	if _, err := os.Stat(result.Components[0].Archive); !errors.Is(err, os.ErrNotExist) {
@@ -159,7 +159,7 @@ func TestComponentsInstallErrors(t *testing.T) {
 	f := newComponentsFixture(t)
 	_, otherFingerprint := ct.NewKey(t)
 	for name, args := range map[string][]string{
-		"unknown component":  {"--os", "linux", "--arch", "amd64", "provider-forgejo"},
+		"unknown component":  {"--os", "linux", "--arch", "amd64", "driver-forgejo"},
 		"controller":         {"--os", "linux", "--arch", "amd64", "controller"},
 		"unpublished":        {"--os", "windows", "--arch", "amd64"},
 		"missing platform":   {"--os", "linux"},

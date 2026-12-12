@@ -14,7 +14,7 @@ go_library(
     ),
     importpath = "dimidiumlabs.io/mirum/internal/slot",
     visibility = ["//visibility:public"],
-    deps = ["//internal/provider"] + select({
+    deps = ["//internal/driver"] + select({
         "@rules_go//go/platform:windows": [],
         "//conditions:default": ["@org_golang_x_sys//unix"],
     }),

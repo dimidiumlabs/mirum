@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: MIT
+
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
+load("//tools/check:sources.bzl", "check_sources")
+load("//tools/rules_service:component.bzl", "component")
+
+check_sources(
+    deps = [
+        "//cmd/driver-github/queue",
+        "//cmd/driver-github/queue/internal/job",
+        "//cmd/driver-github/queue/internal/listener",
+        "//cmd/driver-github/worker",
+    ],
+)
+
+# Publish the Worker self-contained, with its .NET runtime; false requires one on the host.
+bool_flag(
+    name = "bundled-dotnet",
+    build_setting_default = True,
+    visibility = ["//cmd/driver-github:__subpackages__"],
+)
+
+# The driver is delivered as one unit: the queue runs beside the daemon and
+# the worker, with its runtime and resources, in a slot.
+component(
+    name = "component",
+    kind = "driver",
+    component = "github",
+    abi = select({
+        "@platforms//os:linux": "gnu",
+        "//conditions:default": "any",
+    }),
+    parts = {
+        "queue": (
+            ["//cmd/driver-github/queue:queue_files"],
+            ["queue/mirum-github-queue"],
+        ),
+        "worker": (
+            ["//cmd/driver-github/worker:worker_files"],
+            ["worker/mirum-github-worker"],
+        ),
+    },
+    license = "//:LICENSES/MIT.txt",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//cmd/driver-github/queue:queue_test",
+        "//cmd/driver-github/queue/internal/listener:listener_test",
+        "//cmd/driver-github/worker:runtime_config_test",
+        "//cmd/driver-github/worker:worker_test",
+    ],
+)

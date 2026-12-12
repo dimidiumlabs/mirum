@@ -20,8 +20,8 @@ func (r *Resources) Validate() error {
 	return nil
 }
 
-// Provider describes a named queue and its placement.
-type Provider struct {
+// Driver describes a named queue and its placement.
+type Driver struct {
 	ID   ID     `json:"id"`
 	Type string `json:"type"`
 	Slot ID     `json:"slot"`

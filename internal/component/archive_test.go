@@ -18,23 +18,23 @@ import (
 )
 
 func TestParseManifest(t *testing.T) {
-	m, err := ParseManifest([]byte(ct.Manifest(t, testProvider, testVersion, map[string][]string{
+	m, err := ParseManifest([]byte(ct.Manifest(t, testDriver, testVersion, map[string][]string{
 		"queue": {"queue/mirum-github-queue", "-flag"},
 	})))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Identity != testProvider || !slices.Equal(m.Parts["queue"].Command, []string{"queue/mirum-github-queue", "-flag"}) {
+	if m.Identity != testDriver || !slices.Equal(m.Parts["queue"].Command, []string{"queue/mirum-github-queue", "-flag"}) {
 		t.Fatalf("manifest=%+v", m)
 	}
 	for name, document := range map[string]string{
-		"command outside part": ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"worker/x"}}),
-		"escaping command":     ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
-		"empty command":        ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {}}),
-		"bad version":          ct.Manifest(t, testProvider, "latest", nil),
+		"command outside part": ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"worker/x"}}),
+		"escaping command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
+		"empty command":        ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {}}),
+		"bad version":          ct.Manifest(t, testDriver, "latest", nil),
 		"controller abi":       ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
-		"unknown part member":  strings.Replace(ct.Manifest(t, testProvider, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
-		"schema":               strings.Replace(ct.Manifest(t, testProvider, testVersion, nil), `"schemaVersion":1`, `"schemaVersion":2`, 1),
+		"unknown part member":  strings.Replace(ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
+		"schema":               strings.Replace(ct.Manifest(t, testDriver, testVersion, nil), `"schemaVersion":1`, `"schemaVersion":2`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseManifest([]byte(document)); !errors.Is(err, ErrInvalid) {
@@ -45,8 +45,8 @@ func TestParseManifest(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
-	entry := Entry{Identity: testProvider, SHA256: sha}
+	path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
+	entry := Entry{Identity: testDriver, SHA256: sha}
 	if _, err := Check(path, entry, testVersion); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestCheck(t *testing.T) {
 }
 
 func TestExtract(t *testing.T) {
-	path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+	path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 	root := t.TempDir()
 	dest, err := Extract(path, sha, root, []string{"worker"}, 0755, -1)
 	if err != nil {
@@ -126,8 +126,8 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		"duplicate file": ct.File("worker/mirum-github-worker", "again", 0755),
 	} {
 		t.Run(name, func(t *testing.T) {
-			entries := append(providerEntries(t), entry)
-			path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", entries)
+			entries := append(driverEntries(t), entry)
+			path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 			root := t.TempDir()
 			if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); err == nil {
 				t.Fatal("unsafe archive was extracted")
@@ -139,14 +139,14 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		})
 	}
 	t.Run("link through directory link", func(t *testing.T) {
-		entries := append(providerEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0644))
-		path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", entries)
+		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0644))
+		path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0755, -1); err == nil {
 			t.Fatal("write through a directory link was accepted")
 		}
 	})
 	t.Run("checksum", func(t *testing.T) {
-		path, _ := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+		path, _ := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 		root := t.TempDir()
 		sha := strings.Repeat("0", 64)
 		if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); !errors.Is(err, ErrInvalid) {

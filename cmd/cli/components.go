@@ -116,7 +116,7 @@ func newComponentsCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "components",
 		Short: "Install and verify component archives",
-		Long: "Manage the monitor and provider archives that the daemon starts.\n" +
+		Long: "Manage the monitor and driver archives that the daemon starts.\n" +
 			"The daemon reads the components file at startup; restart it after changes.",
 	}
 	root.PersistentFlags().StringVar(&o.config, "config", "", "Daemon configuration (default: daemon.json in "+component.ConfigDir()+")")
@@ -134,7 +134,7 @@ func newComponentsCommand() *cobra.Command {
 		Short: "Download, verify and record components of this release",
 		Long: "Download the archives of this CLI's release for one platform, verify the\n" +
 			"signed chain and record them. Without arguments, the monitor and every\n" +
-			"provider are installed; name components by slug, such as provider-github.",
+			"driver are installed; name components by slug, such as driver-github.",
 		RunE: func(cmd *cobra.Command, slugs []string) error {
 			settings, err := o.settings()
 			if err != nil {

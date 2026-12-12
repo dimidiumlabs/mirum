@@ -52,7 +52,7 @@ release(
     components = [
         ":controller",
         "//cmd/monitor:component",
-        "//cmd/provider-github:component",
+        "//cmd/driver-github:component",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

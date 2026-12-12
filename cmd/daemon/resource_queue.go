@@ -11,7 +11,7 @@ import (
 	"dimidiumlabs.io/mirum/internal/runtime"
 )
 
-// managedQueue keeps the provider's process membership alive until all jobs
+// managedQueue keeps the driver's process membership alive until all jobs
 // have discharged their handles. Quiescing only stops acquisition.
 type managedQueue struct {
 	id        string

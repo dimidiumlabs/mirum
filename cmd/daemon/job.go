@@ -11,7 +11,7 @@ import (
 	"time"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/space"
 )
@@ -23,7 +23,7 @@ func (v *Controller) Failed() <-chan struct{} { return v.failed }
 func (v *Controller) Submit(job *acquiredJob) {
 	if err := v.initializeOwnership(); err != nil {
 		v.recordFailure(err)
-		job.finalization.result = provider.Abandoned
+		job.finalization.result = driver.Abandoned
 		job.executionFinished()
 		return
 	}
@@ -32,7 +32,7 @@ func (v *Controller) Submit(job *acquiredJob) {
 	if v.closed {
 		v.mu.Unlock()
 		v.recordFailure(space.ErrClosed)
-		job.finalization.result = provider.Abandoned
+		job.finalization.result = driver.Abandoned
 		job.executionFinished()
 		return
 	}
@@ -43,7 +43,7 @@ func (v *Controller) Submit(job *acquiredJob) {
 		defer job.executionFinished()
 		host := v.spaces[job.space]
 		var err error
-		result := provider.Failed
+		result := driver.Failed
 		if host == nil {
 			err = fmt.Errorf("unknown space %q", job.space)
 			job.finalization.result = result
@@ -73,10 +73,10 @@ type controllerOptions struct {
 }
 
 // runJob keeps supervision alive through execution cleanup and completion.
-func runJob(ctx context.Context, job provider.Handle, environment space.Space, options controllerOptions, grace time.Duration) (result provider.Result, err error) {
-	result = provider.Failed
+func runJob(ctx context.Context, job driver.Handle, environment space.Space, options controllerOptions, grace time.Duration) (result driver.Result, err error) {
+	result = driver.Failed
 	var data []byte
-	var local provider.Run
+	var local driver.Run
 	defer func() {
 		finalization := options.finalization
 		if finalization == nil {
@@ -103,7 +103,7 @@ func runJob(ctx context.Context, job provider.Handle, environment space.Space, o
 	startCtx, stopStart := context.WithCancel(ctx)
 	defer stopStart()
 	type startedRun struct {
-		run provider.Run
+		run driver.Run
 		err error
 	}
 	started := make(chan startedRun, 1)
@@ -117,7 +117,7 @@ func runJob(ctx context.Context, job provider.Handle, environment space.Space, o
 		local, err = startedRun.run, startedRun.err
 		if err != nil {
 			if errors.Is(err, context.Canceled) && errors.Is(context.Cause(ctx), errJobShutdown) {
-				return provider.Canceled, nil
+				return driver.Canceled, nil
 			}
 			return result, err
 		}
@@ -127,7 +127,7 @@ func runJob(ctx context.Context, job provider.Handle, environment space.Space, o
 		if local == nil {
 			return stoppedJob(event, ok)
 		}
-		pending := make(chan provider.Event, 1)
+		pending := make(chan driver.Event, 1)
 		if ok {
 			pending <- event
 		} else {
@@ -139,41 +139,41 @@ func runJob(ctx context.Context, job provider.Handle, environment space.Space, o
 		local = (<-started).run
 		if local == nil {
 			if errors.Is(context.Cause(ctx), errJobShutdown) {
-				return provider.Canceled, nil
+				return driver.Canceled, nil
 			}
-			return provider.Canceled, ctx.Err()
+			return driver.Canceled, ctx.Err()
 		}
 	}
 	result, data, err = executeJob(ctx, events, local, grace)
 	return result, err
 }
 
-func pendingStop(ctx context.Context, job provider.Handle) (bool, provider.Result, error) {
+func pendingStop(ctx context.Context, job driver.Handle) (bool, driver.Result, error) {
 	if err := ctx.Err(); err != nil {
 		if errors.Is(context.Cause(ctx), errJobShutdown) {
-			return true, provider.Canceled, nil
+			return true, driver.Canceled, nil
 		}
-		return true, provider.Canceled, err
+		return true, driver.Canceled, err
 	}
 	select {
 	case event, ok := <-job.Events():
 		status, cause := stoppedJob(event, ok)
 		return true, status, cause
 	default:
-		return false, provider.Unknown, nil
+		return false, driver.Unknown, nil
 	}
 }
 
-func eventError(event provider.Event) error {
+func eventError(event driver.Event) error {
 	if event.Err != nil {
 		return event.Err
 	}
 	return fmt.Errorf("job supervision failed (event %d)", event.Type)
 }
 
-func executeJob(ctx context.Context, events <-chan provider.Event, local provider.Run, grace time.Duration) (provider.Result, []byte, error) {
+func executeJob(ctx context.Context, events <-chan driver.Event, local driver.Run, grace time.Duration) (driver.Result, []byte, error) {
 	var cause error
-	result, shutdownRequested := provider.Canceled, false
+	result, shutdownRequested := driver.Canceled, false
 	for cause == nil {
 		select {
 		case err := <-local.Done():
@@ -189,16 +189,16 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 				break
 			}
 			switch event.Type {
-			case provider.Cancellation:
+			case driver.Cancellation:
 				if event.Grace > 0 {
 					grace = event.Grace
 				}
 				cause = errJobCanceled
-			case provider.Shutdown:
+			case driver.Shutdown:
 				cause, shutdownRequested = errJobCanceled, true
-			case provider.LeaseLost:
-				cause, result = eventError(event), provider.Abandoned
-			case provider.NetworkError:
+			case driver.LeaseLost:
+				cause, result = eventError(event), driver.Abandoned
+			case driver.NetworkError:
 				cause = eventError(event)
 			default:
 				cause = errors.New("unsupported job supervision event")
@@ -210,9 +210,9 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 	send, cancel := context.WithTimeout(shutdown, mirumconfig.ControlTimeout)
 	var sendErr error
 	if shutdownRequested {
-		sendErr = local.Stop(send, provider.StopShutdown)
+		sendErr = local.Stop(send, driver.StopShutdown)
 	} else {
-		sendErr = local.Stop(send, provider.StopCancel)
+		sendErr = local.Stop(send, driver.StopCancel)
 	}
 	cancel()
 	// A failed send may mean that the process has already completed.
@@ -227,7 +227,7 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 	}
 	force, cancelForce := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.ControlTimeout)
 	defer cancelForce()
-	stopErr := local.Stop(force, provider.StopForce)
+	stopErr := local.Stop(force, driver.StopForce)
 	if errors.Is(cause, errJobCanceled) {
 		cause = errors.New("run exceeded cancellation timeout")
 	}
@@ -238,24 +238,24 @@ func executeJob(ctx context.Context, events <-chan provider.Event, local provide
 
 var errJobCanceled = errors.New("job canceled by server")
 
-func jobOutcome(local provider.Run, err error) (provider.Result, []byte, error) {
+func jobOutcome(local driver.Run, err error) (driver.Result, []byte, error) {
 	result, data := local.Result()
 	if !result.Valid() {
-		result = provider.Failed
+		result = driver.Failed
 	}
 	return result, data, err
 }
 
-func stoppedJob(event provider.Event, ok bool) (provider.Result, error) {
+func stoppedJob(event driver.Event, ok bool) (driver.Result, error) {
 	if !ok {
-		return provider.Failed, errors.New("job supervision stopped before execution")
+		return driver.Failed, errors.New("job supervision stopped before execution")
 	}
 	switch event.Type {
-	case provider.Cancellation, provider.Shutdown:
-		return provider.Canceled, nil
-	case provider.LeaseLost:
-		return provider.Abandoned, eventError(event)
+	case driver.Cancellation, driver.Shutdown:
+		return driver.Canceled, nil
+	case driver.LeaseLost:
+		return driver.Abandoned, eventError(event)
 	default:
-		return provider.Failed, eventError(event)
+		return driver.Failed, eventError(event)
 	}
 }

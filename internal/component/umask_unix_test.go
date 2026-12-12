@@ -17,7 +17,7 @@ import (
 
 // The daemon runs under UMask=0077, yet space users must read what it unpacks.
 func TestExtractIgnoresUmask(t *testing.T) {
-	path, sha := ct.WriteArchive(t, t.TempDir(), "provider.tar.gz", providerEntries(t))
+	path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 	old := syscall.Umask(0077)
 	defer syscall.Umask(old)
 	root := filepath.Join(t.TempDir(), "unpacked")

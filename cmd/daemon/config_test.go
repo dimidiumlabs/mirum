@@ -97,7 +97,7 @@ forges:
 		{"opaque forge field", ".json", strings.Replace(poolConfigJSON, `"type":"github"`, `"type":"github","future_field":"x"`, 1), ""},
 		{"missing forge type", ".json", strings.Replace(poolConfigJSON, `"type":"github",`, ``, 1), "type is required"},
 		{"null forge", ".json", strings.Replace(poolConfigJSON, `"forges":[`, `"forges":[null,`, 1), "object"},
-		{"no public provider registry", ".json", strings.Replace(poolConfigJSON, `"instanceId"`, `"providers":{},"instanceId"`, 1), "unknown"},
+		{"no public driver registry", ".json", strings.Replace(poolConfigJSON, `"instanceId"`, `"drivers":{},"instanceId"`, 1), "unknown"},
 		{"old nested slot", ".json", strings.Replace(poolConfigJSON, `"type":"host"`, `"type":"host","slot":{}`, 1), "unknown"},
 		{"bad quota", ".json", strings.Replace(poolConfigJSON, `"cpu":2`, `"cpu":-1`, 1), "cpu"},
 		{"bad pool id", ".json", strings.Replace(poolConfigJSON, `"id":"workers"`, `"id":"../bad"`, 1), "id"},

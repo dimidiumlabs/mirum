@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
-func TestRunJobCompletesWithProviderResult(t *testing.T) {
-	for _, result := range []provider.Result{provider.Succeeded, provider.Failed} {
+func TestRunJobCompletesWithDriverResult(t *testing.T) {
+	for _, result := range []driver.Result{driver.Succeeded, driver.Failed} {
 		t.Run(result.String(), func(t *testing.T) {
 			host, environment, job, calls := fakeController(t)
 			job.local.finish(result)
@@ -41,7 +41,7 @@ func TestRunJobCancellationBeforeExecution(t *testing.T) {
 		t.Run(map[bool]string{false: "before-preparation", true: "during-preparation"}[duringPreparation], func(t *testing.T) {
 			host, environment, job, _ := fakeController(t)
 			cancel := func() error {
-				job.events <- provider.Event{Type: provider.Cancellation}
+				job.events <- driver.Event{Type: driver.Cancellation}
 				return nil
 			}
 			expected := 0
@@ -54,7 +54,7 @@ func TestRunJobCancellationBeforeExecution(t *testing.T) {
 			if err := serveJobs(t.Context(), &fakeQueue{job}, environment, host, controllerOptions{}); err != nil {
 				t.Fatal(err)
 			}
-			if job.started || job.result != provider.Canceled || environment.created != expected {
+			if job.started || job.result != driver.Canceled || environment.created != expected {
 				t.Fatalf("started=%v result=%s created=%d", job.started, job.result, environment.created)
 			}
 		})
@@ -71,14 +71,14 @@ func TestRunJobStopsRuns(t *testing.T) {
 				if mode == "shutdown" {
 					cancel()
 				} else {
-					job.events <- provider.Event{Type: provider.Cancellation, Grace: 5 * time.Millisecond}
+					job.events <- driver.Event{Type: driver.Cancellation, Grace: 5 * time.Millisecond}
 				}
 			}
 			if mode == "timeout" {
 				job.local.stop = nil
 			}
 			err := serveJobs(ctx, &fakeQueue{job}, environment, host, controllerOptions{})
-			if job.result != provider.Canceled || (err != nil) != (mode != "cancel") {
+			if job.result != driver.Canceled || (err != nil) != (mode != "cancel") {
 				t.Fatalf("result=%s error=%v", job.result, err)
 			}
 			if mode == "shutdown" && !errors.Is(err, context.Canceled) {
@@ -100,7 +100,7 @@ func TestRunJobPreparationFailure(t *testing.T) {
 	failure := errors.New("space is unavailable")
 	environment.prepare = func(context.Context) error { return failure }
 	err := serveJobs(t.Context(), &fakeQueue{job}, environment, host, controllerOptions{})
-	if !errors.Is(err, failure) || job.result != provider.Failed || job.started {
+	if !errors.Is(err, failure) || job.result != driver.Failed || job.started {
 		t.Fatalf("started=%v result=%s error=%v", job.started, job.result, err)
 	}
 	if !slices.Equal(*calls, []string{"finish", "job-close"}) {
@@ -110,7 +110,7 @@ func TestRunJobPreparationFailure(t *testing.T) {
 
 // serveJobs acquires jobs within demand and supervises execution through a space.
 // The caller owns the space and closes it after its queues have stopped.
-func serveJobs(ctx context.Context, queue provider.Queue, environment space.Space, demand provider.Demand, options controllerOptions) error {
+func serveJobs(ctx context.Context, queue driver.Queue, environment space.Space, demand driver.Demand, options controllerOptions) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var failed sync.Once

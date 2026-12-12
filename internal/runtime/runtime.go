@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Package runtime provides platform queries, IPC and OS process ownership.
-// Child, Pool and Group know nothing about jobs or provider protocols.
+// Child, Pool and Group know nothing about jobs or driver protocols.
 package runtime
 
 import (

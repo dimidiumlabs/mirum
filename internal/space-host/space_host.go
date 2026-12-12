@@ -15,7 +15,7 @@ import (
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/protobuf/proto"
@@ -75,7 +75,7 @@ func (s *SpaceHost) Name() string { return s.name }
 
 func (s *SpaceHost) Cwd() string { return s.command.Dir }
 
-func (s *SpaceHost) Run(ctx context.Context, job provider.Job) (provider.Run, error) {
+func (s *SpaceHost) Run(ctx context.Context, job driver.Job) (driver.Run, error) {
 	if err := s.connect(ctx); err != nil {
 		return nil, err
 	}

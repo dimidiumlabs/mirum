@@ -11,7 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 func TestControllerDrainsWhenAllQueuesClose(t *testing.T) {
@@ -36,7 +36,7 @@ func TestControllerDrainsWhenAllQueuesClose(t *testing.T) {
 		t.Fatal("controller stopped before job cleanup")
 	default:
 	}
-	task.finalization.result = provider.Succeeded
+	task.finalization.result = driver.Succeeded
 	task.executionFinished()
 	if _, ok := <-jobs; ok {
 		t.Fatal("unexpected job after all queues closed")
@@ -118,7 +118,7 @@ func TestControllerRetriesQueuesIndependently(t *testing.T) {
 		default:
 		}
 		for _, pending := range []*acquiredJob{task, recoveredTask} {
-			pending.finalization.result = provider.Succeeded
+			pending.finalization.result = driver.Succeeded
 			pending.executionFinished()
 		}
 		if _, ok := <-jobs; ok {
@@ -189,7 +189,7 @@ func TestControllerCancellationWhileDrainingQueue(t *testing.T) {
 		t.Fatal("acquisition cancellation stopped execution before explicit shutdown")
 	}
 	task.Shutdown()
-	task.finalization.result = provider.Canceled
+	task.finalization.result = driver.Canceled
 	task.executionFinished()
 	if err := c.Close(); err != nil {
 		t.Fatal(err)
@@ -221,7 +221,7 @@ func TestControllerHandleOwnership(t *testing.T) {
 				if task.handle != handle || task.forge != "forge" || task.space != "target" {
 					t.Fatalf("incorrect transfer: %+v", task)
 				}
-				task.finalization.result = provider.Succeeded
+				task.finalization.result = driver.Succeeded
 				task.executionFinished()
 			}
 			cancel()
@@ -229,11 +229,11 @@ func TestControllerHandleOwnership(t *testing.T) {
 				t.Fatal(err)
 			}
 			if transfer {
-				if !slices.Equal(*calls, []string{"finish", "job-close"}) || handle.result != provider.Succeeded {
+				if !slices.Equal(*calls, []string{"finish", "job-close"}) || handle.result != driver.Succeeded {
 					t.Fatalf("completed handle was not finalized: %v", *calls)
 				}
 			} else {
-				if !slices.Equal(*calls, []string{"finish", "job-close"}) || handle.result != provider.Canceled {
+				if !slices.Equal(*calls, []string{"finish", "job-close"}) || handle.result != driver.Canceled {
 					t.Fatalf("undelivered handle leaked: %v, %v", *calls, handle.result)
 				}
 			}

@@ -17,12 +17,12 @@ check_sources(
         "//cmd",
         "//cmd/cli",
         "//cmd/daemon",
+        "//cmd/driver-github",
         "//cmd/monitor",
-        "//cmd/provider-github",
         "//internal/component",
         "//internal/component/componenttest",
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/resource",
         "//internal/runtime",
         "//internal/service",
@@ -132,7 +132,7 @@ distribution(
 )
 
 # gazelle:prefix dimidiumlabs.io/mirum
-# gazelle:resolve go dimidiumlabs.io/mirum/internal/provider //internal/provider
+# gazelle:resolve go dimidiumlabs.io/mirum/internal/driver //internal/driver
 # gazelle:resolve go dimidiumlabs.io/mirum/internal/space //internal/space
 # gazelle:exclude dist
 
@@ -145,11 +145,11 @@ test_suite(
         "//ansible:requirements.test",
         "//cmd/cli:cli_test",
         "//cmd/daemon:daemon_test",
+        "//cmd/driver-github:test",
         "//cmd/monitor:monitor_test",
-        "//cmd/provider-github:test",
         "//internal/component:component_test",
         "//internal/config:config_test",
-        "//internal/provider:provider_test",
+        "//internal/driver:driver_test",
         "//internal/resource:resource_test",
         "//internal/runtime:runtime_test",
         "//internal/service:service_test",
@@ -181,7 +181,7 @@ alias(
 )
 
 alias(
-    name = "provider-github",
-    actual = "//cmd/provider-github:component",
+    name = "driver-github",
+    actual = "//cmd/driver-github:component",
     tags = ["manual"],
 )

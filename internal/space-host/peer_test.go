@@ -10,7 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/grpc"
 )
@@ -39,7 +39,7 @@ func (p *monitorPeer) Run(stream grpc.BidiStreamingServer[space.RunCommand, spac
 		return err
 	}
 	start := command.GetStart()
-	switch start.Provider {
+	switch start.Driver {
 	case "disconnect":
 		os.Exit(0)
 	case "crash":
@@ -50,7 +50,7 @@ func (p *monitorPeer) Run(stream grpc.BidiStreamingServer[space.RunCommand, spac
 		return stream.Context().Err()
 	}
 	return stream.Send(&space.RunEvent{Event: &space.RunEvent_FinishResult{
-		FinishResult: &space.FinishResult{Result: uint32(provider.Succeeded), Data: start.Payload},
+		FinishResult: &space.FinishResult{Result: uint32(driver.Succeeded), Data: start.Payload},
 	}})
 }
 

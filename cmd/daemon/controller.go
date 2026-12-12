@@ -12,7 +12,7 @@ import (
 	"time"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/runtime"
 )
@@ -50,8 +50,8 @@ type Controller struct {
 
 type managedForge struct {
 	id, space string
-	queue     provider.Queue
-	demand    provider.Demand
+	queue     driver.Queue
+	demand    driver.Demand
 	processes *runtime.Pool
 	resource  *managedQueue
 	ref       *resource.Ref
@@ -60,7 +60,7 @@ type managedForge struct {
 // acquiredJob stays tracked until execution and Handle cleanup have finished.
 type acquiredJob struct {
 	forge, space string
-	handle       provider.Handle
+	handle       driver.Handle
 	ctx          context.Context
 	shutdown     context.CancelCauseFunc
 	owner        *Controller
@@ -109,7 +109,7 @@ func NewController(cfg *Config, demands Demands, host *hostComponents) (_ *Contr
 			continue
 		}
 		processes := &runtime.Pool{}
-		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), host.monitor, host.providers, processes)
+		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), host.monitor, host.drivers, processes)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +153,7 @@ func NewController(cfg *Config, demands Demands, host *hostComponents) (_ *Contr
 	return c, nil
 }
 
-// Serve is called once. Each provider handle is adopted into the resource heap before handoff.
+// Serve is called once. Each driver handle is adopted into the resource heap before handoff.
 // Cancellation stops acquisition, not delivered execution. Undelivered handles
 // are finalized by the same resource heap rather than a separate cleanup path.
 func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
@@ -213,7 +213,7 @@ func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
 					if err := c.ownJob(job, forge); err != nil {
 						shutdown(err)
 						c.recordFailure(err)
-						failures[i] = errors.Join(failures[i], err, finishUnstarted(ctx, handle, provider.Abandoned))
+						failures[i] = errors.Join(failures[i], err, finishUnstarted(ctx, handle, driver.Abandoned))
 						continue
 					}
 					c.mu.Lock()
@@ -242,7 +242,7 @@ func (c *Controller) Serve(ctx context.Context) <-chan *acquiredJob {
 							case <-c.terminate:
 							}
 						}
-						job.finalization.result = provider.Canceled
+						job.finalization.result = driver.Canceled
 						// Admission must not wait for finalization on the same resource heap
 						// which may currently be quiescing this acquisition.
 						c.runTasks.Go(job.executionFinished)
@@ -422,7 +422,7 @@ func (c *Controller) close(ctx context.Context, level resource.Level) error {
 	return errors.Join(c.err, c.failure, c.collectionErr, c.closeErr)
 }
 
-func finishUnstarted(ctx context.Context, handle provider.Handle, result provider.Result) error {
+func finishUnstarted(ctx context.Context, handle driver.Handle, result driver.Result) error {
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mirumconfig.JobCleanupTimeout)
 	defer cancel()
 	err := handle.Finish(cleanup, result, nil)

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/resource"
 )
 
@@ -29,11 +29,11 @@ func TestFinalizerBoundsWaitingForRunCleanup(t *testing.T) {
 func TestFinalizerPreservesSuccessfulStepsAndRetainsFailedOnes(t *testing.T) {
 	_, _, base, _ := fakeController(t)
 	handle := &finalizationHandle{fakeJob: base, finishFailures: 1, closeFailures: 1}
-	finalizer := jobFinalization{handle: handle, result: provider.Succeeded}
-	if err := finalizer.Shutdown(t.Context(), resource.Down); !errors.Is(err, provider.ErrUnavailable) || handle.closeCalls != 0 {
+	finalizer := jobFinalization{handle: handle, result: driver.Succeeded}
+	if err := finalizer.Shutdown(t.Context(), resource.Down); !errors.Is(err, driver.ErrUnavailable) || handle.closeCalls != 0 {
 		t.Fatal("failed Finish must retain a usable handle", err)
 	}
-	if err := finalizer.Shutdown(t.Context(), resource.Down); !errors.Is(err, provider.ErrUnavailable) || !finalizer.finished {
+	if err := finalizer.Shutdown(t.Context(), resource.Down); !errors.Is(err, driver.ErrUnavailable) || !finalizer.finished {
 		t.Fatal("failed Close must preserve successful Finish", err)
 	}
 	if err := finalizer.Shutdown(t.Context(), resource.Term); err != nil || handle.finishCalls != 2 || handle.closeCalls != 2 {

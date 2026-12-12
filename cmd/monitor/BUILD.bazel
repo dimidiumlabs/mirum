@@ -18,7 +18,7 @@ go_library(
     visibility = ["//visibility:private"],
     deps = [
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/runtime",
         "//internal/slot",
         "//internal/slot-pgroup",
@@ -44,7 +44,7 @@ go_test(
     embed = [":monitor_lib"],
     deps = [
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/runtime",
         "//internal/slot",
         "//internal/space",
