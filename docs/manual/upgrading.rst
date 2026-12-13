@@ -23,17 +23,23 @@ Ansible
 
 Install a newer collection using the `collection download and verification
 procedure <./installation.rst#ansible-collection>`__, then apply your existing
-playbook. The collection pins the binary release; there is no independent
-binary version override. An unchanged apply does not restart the service.
+playbook. The collection pins the engine release. List the components to update
+in ``mirum_components``. Use exact versions to keep them pinned. An unchanged
+apply does not restart the service.
 
 Release archives
 ----------------
 
 `Download, verify, and extract <./installation.rst#download>`__ the new
 release's engine archive, then run the commands below from the directory
-where you extracted it. Installing the new CLI's components replaces the
-recorded archives of the previous release; the daemon removes their unpacked
-copies at startup.
+where you extracted it. If the engine's protocol changes, update or remove
+every recorded component with the old protocol before starting the daemon.
+Otherwise the monitor and drivers can be updated independently. Install just
+the requested component and restart the daemon. For example, on Linux with glibc:
+
+.. code-block:: sh
+
+   sudo mirum components install --os linux --arch "$arch" --abi gnu driver-github
 
 .. tabs::
    :group: host-platform
@@ -65,7 +71,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./engine/scripts/preinstall.sh
+      sudo ./engine/daemon/scripts/preinstall.sh
 
    Repeat the `file, component and launchd definition commands
    <./installation.rst#installation-1>`__, then start:
@@ -81,7 +87,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./engine/scripts/preinstall.sh
+      sudo ./engine/daemon/scripts/preinstall.sh
 
    Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:
@@ -97,7 +103,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./engine/scripts/preinstall.sh
+      sudo ./engine/daemon/scripts/preinstall.sh
 
    Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:

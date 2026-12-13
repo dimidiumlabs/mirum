@@ -36,7 +36,7 @@ func writeComponents(t *testing.T, version string, identities ...component.Ident
 	for _, identity := range identities {
 		programs := map[string]string{"monitor": "mirum-monitor"}
 		if identity.Kind == "driver" {
-			programs = map[string]string{"queue": "mirum-github-queue", "worker": "mirum-github-worker"}
+			programs = map[string]string{"queue": "main", "worker": "main"}
 		}
 		name := ct.Filename(identity, version)
 		_, sha := ct.WriteArchive(t, filepath.Join(dir, "archives"), name, ct.Entries(t, identity, version, programs))
@@ -89,7 +89,7 @@ func TestPrepareComponents(t *testing.T) {
 	if want := filepath.Join(spaces, shas[monitor], "monitor", "mirum-monitor"+exe); !slices.Equal(host.monitor, []string{want}) {
 		t.Fatalf("monitor=%q, want %q", host.monitor, want)
 	}
-	if want := filepath.Join(state, "queue", shas[github], "queue", "mirum-github-queue"+exe); !slices.Equal(host.queues["github"], []string{want}) {
+	if want := filepath.Join(state, "queue", shas[github], "queue", "main"+exe); !slices.Equal(host.queues["github"], []string{want}) {
 		t.Fatalf("queue=%q, want %q", host.queues["github"], want)
 	}
 	var worker driver.ProcessConfig
@@ -101,7 +101,7 @@ func TestPrepareComponents(t *testing.T) {
 		t.Fatal(err)
 	}
 	workerDir := filepath.Join(spaces, shas[github], "worker")
-	if !slices.Equal(worker.Command, []string{filepath.Join(workerDir, "mirum-github-worker"+exe)}) || settings.Dir != workerDir {
+	if !slices.Equal(worker.Command, []string{filepath.Join(workerDir, "main"+exe)}) || settings.Dir != workerDir {
 		t.Fatalf("worker=%+v dir=%q", worker, settings.Dir)
 	}
 	for _, path := range append(host.monitor, host.queues["github"][0], worker.Command[0]) {
@@ -127,8 +127,8 @@ func TestPrepareComponents(t *testing.T) {
 func TestComponentsRejected(t *testing.T) {
 	cfg := poolConfig(t)
 	monitor, github := hostIdentity("monitor", "monitor", "any"), hostIdentity("driver", "github", "gnu")
-	if _, err := verifyComponents(cfg, writeComponents(t, "0.0.1", monitor, github)); err == nil || !strings.Contains(err.Error(), "expected "+mirumconfig.Version) {
-		t.Fatalf("other version: %v", err)
+	if _, err := verifyComponents(cfg, writeComponents(t, "0.0.1", monitor, github)); err != nil {
+		t.Fatalf("compatible older release: %v", err)
 	}
 	if _, err := verifyComponents(cfg, filepath.Join(t.TempDir(), "components.json")); err == nil {
 		t.Fatal("a missing components file was accepted with spaces configured")

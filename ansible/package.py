@@ -22,24 +22,14 @@ PLATFORMS = tuple(
 )
 
 
-REQUIRED_KINDS = ("engine", "monitor")
-
-
 def release_manifest(paths: list[Path]) -> dict:
-    """Merge the platform manifests pinned by the collection."""
+    """Pin only the engine archives installed by the package role."""
     document = merge(paths)
-    components = document["artifacts"]
+    engines = [a for a in document["artifacts"] if a["kind"] == "engine"]
     for platform in PLATFORMS:
-        os_name, arch = platform.split("-")
-        for kind in REQUIRED_KINDS:
-            if not any(
-                component["kind"] == kind
-                and component["os"] == os_name
-                and component["arch"] == arch
-                for component in components
-            ):
-                raise FileNotFoundError(f"Missing {kind} archive for {platform}")
-
+        if not any(f"{a['os']}-{a['arch']}" == platform for a in engines):
+            raise FileNotFoundError(f"Missing engine archive for {platform}")
+    document["artifacts"] = engines
     return document
 
 

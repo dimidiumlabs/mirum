@@ -85,7 +85,8 @@ Components
 The daemon starts the monitor and drivers from component archives that
 ``mirum components install`` downloads and records in the components file. At
 startup, and with ``-config-check``, the daemon verifies every recorded archive
-against its SHA-256 and the daemon version, and requires the monitor when spaces
+against its SHA-256. The monitor and drivers can come from different releases.
+Each must match the daemon's ``protocol``. The daemon requires the monitor when spaces
 are configured and a driver for each forge type. It unpacks what it runs into
 ``unpacked`` and ``queue`` under its working directory and removes unpacked
 directories that are no longer recorded. Each component must be recorded once
@@ -108,17 +109,23 @@ configuration directory, or from ``--config``.
    * - ``components.mirror``
      - Built in, ``https://pkg.dimidiumlabs.io`` for releases
      - HTTP(S) URL or absolute directory with ``packages.gpg`` and
-       ``mirum/builds/<version>/``, as published.
+       ``mirum/builds/<version>/``, plus ``mirum/index.json`` for channel selection.
    * - ``components.signingKey``
      - Built in, the release signing key
      - Fingerprint of the key that signs ``manifest.json``. The CLI rejects a
        revoked key.
 
-The CLI installs components of its own version only:
+The CLI selects the latest stable Mirum release compatible with the engine's
+protocol for both ``monitor`` and ``driver-github``. Append ``@dev`` to select the
+compatible development build, or pin an exact version such as ``monitor@0.6.0``
+or ``driver-github@0.6.0``. Development releases also include ``driver-nope``
+for debugging. Channel selection reads ``protocols`` in ``mirum/index.json``.
+An exact version bypasses the index. Both paths require a signed manifest
+for the requested product, version and protocol before downloading an archive.
 
 - ``mirum components install --os OS --arch ARCH [--abi ABI,...] [COMPONENT...]``
-  downloads, verifies and records the monitor and every driver, or the named
-  components, such as ``driver-github``. ``--archives`` selects the archive
+  downloads, verifies and records the named components. With no names it installs
+  only the monitor. For GitHub request ``monitor driver-github``. ``--archives`` selects the archive
   directory, ``archives`` under the state directory by default; ``--mirror`` and
   ``--signing-key`` override the configuration.
 - ``mirum components list`` shows the recorded components.
@@ -332,10 +339,10 @@ Ansible variables
      - Config: mapping written as JSON and validated by the installed ``mirum-daemon -config-check``. Not read by package.
    * - ``mirum_artifact_source``
      - Mirror embedded by release CI
-     - HTTP(S) URL or absolute directory on the Ansible controller with the mirror layout: ``packages.gpg`` and ``mirum/builds/<version>/``.
+     - Engine mirror URL or absolute directory on the Ansible controller. A custom HTTP(S) URL is also passed to the CLI.
    * - ``mirum_components``
      - ``[]``
-     - Package: component slugs to install, such as ``driver-github``; empty installs the monitor and every driver. Linux hosts get the glibc builds.
+     - Optional CLI arguments such as ``[monitor, driver-github]``. An empty list skips component installation. Linux hosts get the glibc builds.
    * - ``mirum_remove_data``
      - ``false``
      - With ``absent``, also delete ``daemon.json``, ``components.json``, state and logs at default locations. Secret files are retained.
@@ -360,13 +367,13 @@ changes; standalone secret calls do not. Explicit sources remain unmanaged.
 Values are plaintext on disk; writes suppress logs/diffs and are not transactional
 with config installation.
 
-Each collection pins a release: the engine archive's checksum, and through
-the CLI, the release signing key. To vendor binaries, copy ``packages.gpg`` and
-``mirum/builds/<version>/`` with ``manifest.json``,
-``manifest.json.asc`` and the archives, keeping their names, and set
-``mirum_artifact_source`` to the copy's root. Package copies the files for the
-host to it. Changing the source does not disable verification. There is no
-separate binary version override.
+Each collection pins the engine archive checksums. For offline installation,
+place the engine under ``mirum/builds/<version>/`` on the Ansible controller.
+The CLI runs on the managed host and reads its own mirror. Set
+``components.mirror`` there to a local directory containing ``packages.gpg``,
+the signed manifests and archives under ``<product>/builds/<version>/`` and
+the product indexes for channel selection. If the configuration is created
+after installation, run the package role again with the requested components.
 
 Command line
 ------------

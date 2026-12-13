@@ -55,14 +55,9 @@ class CollectionTest(unittest.TestCase):
         self.components = []
         for platform in PLATFORMS:
             os_name, arch = platform.split("-")
-            abi = "gnu" if os_name == "linux" else "any"
-            for kind, name, component_abi in (
-                ("engine", "engine", "any"),
-                ("monitor", "monitor", "any"),
-                ("driver", "github", abi),
-            ):
+            for kind in ("engine", "monitor"):
                 self.write_component(
-                    kind=kind, name=name, os=os_name, arch=arch, abi=component_abi
+                    kind=kind, name=kind, os=os_name, arch=arch, abi="any"
                 )
         self.components.sort(key=lambda item: item["filename"])
         self.manifest = self.root / "manifest.json"
@@ -84,6 +79,7 @@ class CollectionTest(unittest.TestCase):
     def write_component(self, **identity):
         document = {
             "schemaVersion": 1,
+            "protocol": 1,
             "product": "mirum",
             "version": VERSION,
             "commit": "0" * 40,
@@ -116,6 +112,7 @@ class CollectionTest(unittest.TestCase):
             json.dumps(
                 {
                     "schemaVersion": 2,
+                    "protocol": 1,
                     "product": "mirum",
                     "version": VERSION,
                     "commit": "0" * 40,
@@ -197,9 +194,11 @@ class CollectionTest(unittest.TestCase):
         first, *rest = self.components
         other.write_text(json.dumps({**expected, "artifacts": [first]}))
         self.write_manifest(artifacts=rest)
+        expected["artifacts"] = [a for a in self.components if a["kind"] == "engine"]
         self.assertEqual(release_manifest([other, self.manifest]), expected)
         self.assertEqual(release_manifest([self.manifest, other]), expected)
         for changes, error in (
+            ({"protocol": 2}, "Unsupported release manifest"),
             ({"commit": "1" * 40}, "commit mismatch"),
             ({"version": "1.2.3"}, "Version"),
             ({"artifacts": [first]}, "Duplicate artifact filename"),
@@ -308,7 +307,9 @@ class CollectionTest(unittest.TestCase):
                 {
                     "_mirum_service_release_version": VERSION,
                     "_mirum_service_release_source": ARTIFACT_SOURCE,
-                    "_mirum_service_release_artifacts": self.components,
+                    "_mirum_service_release_artifacts": [
+                        a for a in self.components if a["kind"] == "engine"
+                    ],
                 },
             )
         # Static imports resolve modules in every OS branch without executing them.
@@ -454,40 +455,26 @@ class CollectionTest(unittest.TestCase):
             output = self.play(play, variables, *args)
             self.assertRegex(output, r"\bchanged=0\b")
         self.assertEqual((root / "service").read_text(), "existing service definition")
-        self.play(play, {**variables, "mirum_components": ["driver-github"]})
+        self.assertFalse(calls.exists())
+        variables["mirum_components"] = ["monitor", "driver-github@0.6.0"]
+        self.play(play, variables)
         install = (
             f"components install --json --os linux --arch amd64 "
-            f"--archives {root}/state/archives --mirror {ARTIFACT_SOURCE} --abi gnu,any"
+            f"--archives {root}/state/archives"
         )
-        self.assertEqual(
-            calls.read_text().splitlines(), [install, install + " driver-github"]
+        args = " --abi gnu,any -- monitor driver-github@0.6.0"
+        self.play(
+            play, {**variables, "mirum_artifact_source": "https://mirror.example"}
         )
-        # A vendored mirror keeps the published layout on the host.
-        for name in ("packages.gpg", f"mirum/builds/{VERSION}/manifest.json"):
-            (self.artifacts / name).write_text("signed")
-        (self.builds / "manifest.json.asc").write_text("signature")
-        calls.unlink()
         self.play(play, {**variables, "mirum_artifact_source": str(self.artifacts)})
-        call, *files = calls.read_text().splitlines()
-        self.assertRegex(call, r"--mirror /\S+-mirum --abi gnu,any$")
-        builds = f"./mirum/builds/{VERSION}/"
         self.assertEqual(
-            files,
+            calls.read_text().splitlines(),
             [
-                builds + name
-                for name in (
-                    "manifest.json",
-                    "manifest.json.asc",
-                    f"mirum-driver-github-linux-amd64-gnu-{VERSION}.tar.gz",
-                    f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz",
-                )
-            ]
-            + ["./packages.gpg"],
+                install + args,
+                install + " --mirror https://mirror.example" + args,
+                install + args,
+            ],
         )
-        output = self.play(
-            play, {**variables, "mirum_components": ["driver-forgejo"]}, expected=2
-        )
-        self.assertIn("requested components for this platform: driver-forgejo", output)
 
     def test_config_requires_package_and_explicit_state(self):
         self.install_collection()

@@ -9,11 +9,12 @@ import (
 	"errors"
 	"fmt"
 
+	"dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/slot"
 )
 
-const Version = 1
+const Version = config.Protocol
 
 // Only stable public errors cross IPC; driver errors retain their message.
 var wireErrors = map[string]error{

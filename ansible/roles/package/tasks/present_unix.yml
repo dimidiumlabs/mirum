@@ -110,7 +110,7 @@
 
     - name: Stop service and prepare account and directories
       ansible.builtin.command:
-        argv: [sh, engine/scripts/preinstall.sh]
+        argv: [sh, engine/daemon/scripts/preinstall.sh]
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
@@ -118,14 +118,14 @@
       ansible.builtin.shell: |
         set -eu
         install -d -m 0755 {{ _mirum_service_path.bin | quote }}
-        install -m 0755 engine/mirum engine/mirum-daemon {{ _mirum_service_path.bin | quote }}/
+        install -m 0755 engine/cli/mirum engine/daemon/mirum-daemon {{ _mirum_service_path.bin | quote }}/
       args:
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     - name: Install service definition
       ansible.builtin.copy:
-        src: "{{ _mirum_service_download.path }}/engine/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
+        src: "{{ _mirum_service_download.path }}/engine/daemon/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
         dest: "{{ _mirum_service_path.service }}"
         remote_src: true
         mode: "{{ '0755' if _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"
@@ -139,54 +139,18 @@
       when: _mirum_service_download.path is defined
       diff: false
 
-- name: Install components
-  when: not ansible_check_mode
-  block:
-    - name: Create temporary mirror directory
-      ansible.builtin.tempfile:
-        state: directory
-        suffix: -mirum
-      register: _mirum_service_mirror
-      when: mirum_artifact_source is not match('^https?://')
-
-    - name: Create temporary mirror layout
-      ansible.builtin.file:
-        path: "{{ _mirum_service_mirror.path }}/mirum/builds/{{ _mirum_service_release_version }}"
-        state: directory
-        mode: '0755'
-      when: mirum_artifact_source is not match('^https?://')
-
-    # The CLI verifies the signed chain from the mirror root, so a vendored
-    # source keeps the published layout.
-    - name: Copy vendored mirror from controller
-      ansible.builtin.copy:
-        src: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/{{ item }}"
-        dest: "{{ _mirum_service_mirror.path }}/{{ item }}"
-        mode: '0644'
-      loop: >-
-        {{ ['packages.gpg'] + (['manifest.json', 'manifest.json.asc']
-           + _mirum_service_components | map(attribute='filename') | list)
-           | map('regex_replace', '^', 'mirum/builds/' ~ _mirum_service_release_version ~ '/') | list }}
-      when: mirum_artifact_source is not match('^https?://')
-
-    - name: Download, verify and record components
-      ansible.builtin.command:
-        argv: >-
-          {{ [_mirum_service_path.bin ~ '/mirum', 'components', 'install', '--json',
-              '--os', _mirum_service_os, '--arch', _mirum_service_arch,
-              '--archives', _mirum_service_path.state ~ '/archives',
-              '--mirror', _mirum_service_mirror.path | default(mirum_artifact_source)]
-             + (['--abi', 'gnu,any'] if _mirum_service_os == 'linux' else [])
-             + mirum_components }}
-      register: _mirum_service_components_result
-      changed_when: (_mirum_service_components_result.stdout | from_json).changed
-  always:
-    - name: Remove temporary mirror directory
-      ansible.builtin.file:
-        path: "{{ _mirum_service_mirror.path }}"
-        state: absent
-      when: _mirum_service_mirror.path is defined
-      diff: false
+- name: Install requested components through Mirum
+  ansible.builtin.command:
+    argv: >-
+      {{ [_mirum_service_path.bin ~ '/mirum', 'components', 'install', '--json',
+          '--os', _mirum_service_os, '--arch', _mirum_service_arch,
+          '--archives', _mirum_service_path.state ~ '/archives']
+         + (['--mirror', mirum_artifact_source] if mirum_artifact_source is match('^https?://') and mirum_artifact_source != _mirum_service_release_source else [])
+         + (['--abi', 'gnu,any'] if _mirum_service_os == 'linux' else [])
+         + ['--'] + mirum_components }}
+  register: _mirum_service_components_result
+  changed_when: (_mirum_service_components_result.stdout | from_json).changed
+  when: not ansible_check_mode and mirum_components | length > 0
 
 - name: Mark completed installation
   ansible.builtin.copy:

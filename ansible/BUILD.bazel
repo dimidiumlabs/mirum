@@ -40,7 +40,7 @@ py_binary(
     srcs = ["package.py"],
     legacy_create_init = False,
     deps = [
-        "//tools:release_lib",
+        "//tools/component:release_lib",
         "@ansible_deps//ansible_core",
         "@ansible_deps//pyyaml",
     ],
@@ -67,7 +67,7 @@ py_test(
         "@ansible_windows_test//file",
     ],
     deps = [
-        "//tools:release_lib",
+        "//tools/component:release_lib",
         "@ansible_deps//ansible_core",
         "@ansible_deps//pyyaml",
     ],

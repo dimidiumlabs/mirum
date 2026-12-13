@@ -3,6 +3,6 @@
 
 mirum_package_state: present
 mirum_artifact_source: "{{ _mirum_service_release_source }}"
-# Component slugs, such as driver-github; empty installs every published one.
+# Optional arguments to mirum components install, e.g. [monitor, driver-github].
 mirum_components: []
 mirum_remove_data: false

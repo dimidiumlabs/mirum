@@ -3,10 +3,8 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@gazelle//:def.bzl", "gazelle")
-load("//tools:platforms.bzl", "ARCH", "OS")
-load("//tools:tools.bzl", "release")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "bundle", "crossbundle")
+load("//tools/component:component.bzl", "bundle", "release")
 
 # gazelle:prefix dimidiumlabs.io/mirum
 # gazelle:resolve go dimidiumlabs.io/mirum/internal/driver //internal/driver
@@ -57,25 +55,28 @@ filegroup(
     ],
 )
 
-# Every component archive released for the target platform, named for
-# publication, with the release version.
-bundle(
-    name = "bundle",
-    os = OS,
-    arch = ARCH,
-    components = [
-        "//engine",
-        "//monitor:component",
-        "//drivers",
-    ],
-    tags = ["manual"],
-    visibility = ["//visibility:public"],
+bool_flag(
+    name = "dev_components",
+    build_setting_default = False,
 )
 
-crossbundle(
-    name = "crossbundle",
-    bundle = ":bundle",
+config_setting(
+    name = "include_dev_components",
+    flag_values = {":dev_components": "true"},
+)
+
+bundle(
+    name = "bundle",
+    components = [
+        "//drivers/github:component",
+        "//engine:component",
+        "//monitor:component",
+    ] + select({
+        ":include_dev_components": ["//drivers/nope:component"],
+        "//conditions:default": [],
+    }),
     tags = ["manual"],
+    visibility = ["//visibility:public"],
 )
 
 bool_flag(

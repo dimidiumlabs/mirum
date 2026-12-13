@@ -10,7 +10,7 @@ check()
 go_binary(
     name = "worker",
     srcs = ["main.go"],
-    basename = "mirum-nope-worker",
+    basename = "main",
     pure = "on",
     visibility = ["//drivers/nope:__pkg__"],
     deps = [

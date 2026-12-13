@@ -1,10 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-load("//tools:platforms.bzl", "ARCH", "OS")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "component_manifest")
-load("//tools/rules_service:service.bzl", "service")
+load("//tools/component:component.bzl", "component")
 
 check(
     deps = [
@@ -12,15 +11,6 @@ check(
         "//engine/mirum",
         "//engine/mirum-daemon",
     ],
-)
-
-component_manifest(
-    name = "engine_manifest",
-    kind = "engine",
-    os = OS,
-    arch = ARCH,
-    abi = "any",
-    tags = ["manual"],
 )
 
 test_suite(
@@ -32,28 +22,60 @@ test_suite(
     ],
 )
 
-# The engine is the host installation: daemon, CLI, service definitions,
-# hooks, example configuration and documentation.
-service(
-    name = "engine",
-    service = "mirum",
-    description = "Mirum",
-    deps = [
-        "//:licenses",
-        "//docs:sources",
-        "//engine/mirum",
-    ],
-    os = OS,
-    arch = ARCH,
-    bin = "//engine/mirum-daemon",
-    executable = "mirum-daemon",
-    privileged = True,
-    args = [
-        "-config",
-        "{config}",
-    ],
-    config = "//engine/mirum-daemon:pkg/daemon.json",
-    manifest = ":engine_manifest",
+pkg_files(
+    name = "cli_files",
+    srcs = ["//engine/mirum"],
+    attributes = pkg_attributes(mode = "0755"),
+)
+
+pkg_files(
+    name = "daemon_files",
+    srcs = ["//engine/mirum-daemon"],
+    attributes = pkg_attributes(mode = "0755"),
+)
+
+pkg_files(
+    name = "config",
+    srcs = ["//engine/mirum-daemon:pkg/daemon.json"],
+    attributes = pkg_attributes(mode = "0644"),
+)
+
+pkg_files(
+    name = "licenses",
+    srcs = ["//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    strip_prefix = strip_prefix.from_root(),
+)
+
+pkg_files(
+    name = "documentation",
+    srcs = ["//docs:sources"],
+    attributes = pkg_attributes(mode = "0644"),
+    strip_prefix = strip_prefix.from_root("docs"),
+)
+
+component(
+    name = "component",
+    prefix = "mirum",
+    kind = "engine",
+    parts = {
+        "cli": (
+            [
+                ":cli_files",
+                ":documentation",
+                ":licenses",
+            ],
+            ["cli/mirum"],
+        ),
+        "daemon": (
+            [
+                ":config",
+                ":daemon_files",
+                "//engine/mirum-daemon:service_files",
+            ],
+            ["daemon/mirum-daemon"],
+        ),
+    },
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

@@ -13,7 +13,6 @@ import (
 	"strconv"
 
 	"dimidiumlabs.io/mirum/engine/internal/component"
-	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
 )
 
@@ -25,7 +24,7 @@ type installedComponent struct {
 }
 
 // verifyComponents checks every recorded archive against its record and the
-// daemon version, and that the configuration finds every component it needs.
+// daemon compatibility requirements, then checks the configured components.
 // The file may be absent only when nothing needs components.
 func verifyComponents(cfg *Config, path string) ([]installedComponent, error) {
 	file, err := component.Load(path, len(cfg.Spaces) == 0 && len(cfg.Forges) == 0)
@@ -35,7 +34,7 @@ func verifyComponents(cfg *Config, path string) ([]installedComponent, error) {
 	installed := make([]installedComponent, 0, len(file.Components))
 	for _, entry := range file.Components {
 		archive := file.ArchivePath(entry)
-		manifest, err := component.Check(archive, entry, mirumconfig.Version)
+		manifest, err := component.Check(archive, entry, nil)
 		if err != nil {
 			return nil, err
 		}

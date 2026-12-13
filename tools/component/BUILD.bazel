@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_python//python:py_test.bzl", "py_test")
+load("//tools/check:defs.bzl", "check")
+load(":component.bzl", "bundle", "component")
+
+check()
+
+exports_files(["component.bzl"])
+
+py_binary(
+    name = "manifest",
+    srcs = ["manifest.py"],
+    deps = [":release_lib"],
+    legacy_create_init = False,
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "release",
+    srcs = ["release.py"],
+    legacy_create_init = False,
+)
+
+py_library(
+    name = "release_lib",
+    srcs = ["release.py"],
+    imports = ["."],
+    visibility = [
+        "//ansible:__pkg__",
+        "//tools:__pkg__",
+    ],
+)
+
+py_binary(
+    name = "bundle",
+    srcs = ["bundle.py"],
+    legacy_create_init = False,
+    deps = [":release_lib"],
+    visibility = ["//visibility:public"],
+)
+
+pkg_files(
+    name = "fixture_binary",
+    srcs = ["manifest.py"],
+    attributes = pkg_attributes(mode = "0755"),
+    renames = select({
+        "@platforms//os:windows": {"manifest.py": "fixture.exe"},
+        "//conditions:default": {"manifest.py": "fixture"},
+    }),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "fixture_config",
+    srcs = ["bundle.py"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {"bundle.py": "daemon.json"},
+    tags = ["manual"],
+)
+
+component(
+    name = "fixture_engine",
+    prefix = "fixture-engine",
+    kind = "engine",
+    parts = {
+        "cli": (
+            [":fixture_binary"],
+            ["cli/fixture"],
+        ),
+        "daemon": (
+            [
+                ":fixture_binary",
+                ":fixture_config",
+            ],
+            ["daemon/fixture"],
+        ),
+    },
+    tags = ["manual"],
+    visibility = ["//engine/internal/component:__pkg__"],
+)
+
+pkg_files(
+    name = "fixture_queue_files",
+    srcs = ["manifest.py"],
+    attributes = pkg_attributes(mode = "0755"),
+    renames = {"manifest.py": "fixture-queue"},
+    tags = ["manual"],
+)
+
+# A driver component for the target platform with one part.
+component(
+    name = "fixture_component",
+    prefix = "fixture",
+    kind = "driver",
+    component = "nope",
+    parts = {
+        "queue": (
+            [":fixture_queue_files"],
+            [
+                "queue/fixture-queue",
+                "--flag",
+            ],
+        ),
+    },
+    license = "//:LICENSE",
+    tags = ["manual"],
+)
+
+bundle(
+    name = "fixture_bundle",
+    components = [":fixture_component"],
+    tags = ["manual"],
+)
+
+py_test(
+    name = "test",
+    size = "small",
+    srcs = [
+        "bundle.py",
+        "component_test.py",
+        "manifest.py",
+    ],
+    main = "component_test.py",
+    imports = ["."],
+    legacy_create_init = False,
+    deps = [":release_lib"],
+    args = [
+        "$(rootpath :fixture_engine)",
+        "$(rootpath :fixture_component)",
+        "$(rootpath :fixture_bundle)",
+    ],
+    data = [
+        ":fixture_bundle",
+        ":fixture_component",
+        ":fixture_engine",
+    ],
+    visibility = ["//visibility:public"],
+)

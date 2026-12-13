@@ -1,22 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Package a service binary, generated service definitions and explicit dependencies.
+"""Generate service definitions and lifecycle hooks for mirum-daemon."""
 
-service() produces a tar.gz archive. Source dependencies keep their package-relative
-paths; generated files and directory trees use their basenames. rules_pkg mappings
-retain their explicit destinations and attributes. Only declared
-outputs of deps are included, never their transitive build inputs or runfiles.
-
-An optional manifest is placed at the archive root as manifest.json.
-Unix archives contain OS-specific standalone package hooks. Configurations and
-hooks remain available on the private <name>_files target through
-systemd/openrc/launchd/scripts output groups. Windows runs the binary natively.
-"""
-
-load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
-load(":archive.bzl", "service_contents")
-load(":scripts.bzl", "script_substitutions")
+load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo")
+load(":pkg/scripts.bzl", "script_substitutions")
 
 def _xml(value):
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&apos;")
@@ -53,7 +41,11 @@ def _service_files_impl(ctx):
     # The installed configuration keeps the name of the packaged example.
     config_name = ctx.file.config.basename if ctx.file.config else name + ".json"
     outputs = {}
+    mappings = []
+    kinds = {"darwin": ["launchd"], "linux": ["systemd", "openrc"], "windows": []}[ctx.attr.os]
     for kind, filename in [("systemd", name + ".systemd"), ("openrc", name + ".alpine"), ("launchd", "io.dimidiumlabs." + name + ".plist")]:
+        if kind not in kinds:
+            continue
         macos = kind == "launchd"
         config = (prefix + "/etc/" if macos else "/etc/") + name + "/" + config_name
 
@@ -99,6 +91,10 @@ def _service_files_impl(ctx):
             is_executable = kind == "openrc",
         )
         outputs[kind] = depset([output])
+        mappings.append((PackageFilesInfo(
+            dest_src_map = {"services/" + filename: output},
+            attributes = {"mode": "0755" if kind == "openrc" else "0644"},
+        ), ctx.label))
     scripts = []
     if ctx.attr.os != "windows":
         settings = script_substitutions(
@@ -121,77 +117,37 @@ def _service_files_impl(ctx):
                 is_executable = True,
             )
             scripts.append(output)
+    if scripts:
+        mappings.append((PackageFilesInfo(
+            dest_src_map = {"scripts/" + script.basename: script for script in scripts},
+            attributes = {"mode": "0755"},
+        ), ctx.label))
     outputs["scripts"] = depset(scripts)
-    return service_contents(ctx, outputs, executable) + [OutputGroupInfo(**outputs)]
+    return [
+        DefaultInfo(files = depset(transitive = outputs.values())),
+        OutputGroupInfo(**outputs),
+        PackageFilegroupInfo(pkg_files = mappings, pkg_dirs = [], pkg_symlinks = []),
+    ]
 
-_service_files = rule(
+service_files = rule(
     implementation = _service_files_impl,
     attrs = {
         "arch": attr.string(mandatory = True, values = ["amd64", "arm64"]),
         "args": attr.string_list(doc = "Arguments; {config} expands to the OS-specific configuration path, named after config or the service."),
-        "bin": attr.label(mandatory = True, allow_single_file = True),
         "config": attr.label(allow_single_file = True),
-        "deps": attr.label_list(allow_files = True),
         "description": attr.string(mandatory = True, doc = "Human-readable service description."),
         "executable": attr.string(doc = "Binary basename, without .exe; defaults to service."),
         "group": attr.string(doc = "Unix service group; defaults to user."),
-        "manifest": attr.label(allow_single_file = True, doc = "Optional component manifest, installed as manifest.json."),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
         "prefix": attr.string(default = "/usr/local", doc = "Unix installation prefix for the binary and macOS configuration."),
         "privileged": attr.bool(doc = "Run the Unix daemon as root; user/group still provision the unprivileged child account."),
         "service": attr.string(doc = "Service ID and base filename; defaults to the target name."),
         "user": attr.string(doc = "Unix service user; defaults to service."),
-        "_darwin_scripts": attr.label(default = Label("//tools/rules_service:darwin_script_templates"), allow_files = True),
-        "_launchd": attr.label(default = Label("//tools/rules_service:templates/launchd.tpl"), allow_single_file = True),
-        "_linux_scripts": attr.label(default = Label("//tools/rules_service:linux_script_templates"), allow_files = True),
-        "_openrc": attr.label(default = Label("//tools/rules_service:templates/openrc.tpl"), allow_single_file = True),
-        "_systemd": attr.label(default = Label("//tools/rules_service:templates/systemd.tpl"), allow_single_file = True),
+        "_darwin_scripts": attr.label(default = Label(":darwin_script_templates"), allow_files = True),
+        "_launchd": attr.label(default = Label(":pkg/templates/launchd.tpl"), allow_single_file = True),
+        "_linux_scripts": attr.label(default = Label(":linux_script_templates"), allow_files = True),
+        "_openrc": attr.label(default = Label(":pkg/templates/openrc.tpl"), allow_single_file = True),
+        "_systemd": attr.label(default = Label(":pkg/templates/systemd.tpl"), allow_single_file = True),
     },
-    doc = "Describe the service archive contents and generate its platform integration files.",
+    doc = "Generate the target platform's service definitions and package hooks.",
 )
-
-def service(name, bin, os, arch, deps = [], config = None, tags = [], visibility = None, **kwargs):
-    """Build a service archive from a binary, optional config and deps.
-
-    The archive includes the selected OS's service definitions. Unix
-    archives also include OS-specific lifecycle hooks. Source deps keep their
-    package-relative paths, generated outputs use basenames, and directory trees
-    keep their contents under their basename. Executables and trees use mode 0755;
-    other dependency files use 0644. Duplicate destinations are errors.
-
-    Args:
-        name: Archive target name, also the default service ID and binary basename.
-        bin: Target producing a single main executable; no runfiles are included.
-        os: Target OS: linux, darwin or windows.
-        arch: Target architecture: amd64 or arm64; substituted into hooks.
-        deps: Explicit additional targets or files to include in the archive.
-        config: Optional example configuration, placed at the archive root; its
-            basename names the installed configuration.
-        tags: Tags applied to the archive and its private contents target.
-        visibility: Visibility of the archive target.
-        **kwargs: Service description settings: required description and optional
-            service, executable, args, prefix, user, group, privileged and manifest.
-    """
-    _service_files(
-        name = name + "_files",
-        bin = bin,
-        os = os,
-        arch = arch,
-        deps = deps,
-        config = config,
-        service = kwargs.pop("service", name),
-        tags = tags,
-        visibility = ["//visibility:private"],
-        **kwargs
-    )
-    pkg_tar(
-        name = name,
-        srcs = [":" + name + "_files"],
-        allow_duplicates_with_different_content = False,
-        extension = "tar.gz",
-        mode = "",
-        package_dir = ".",
-        stamp = 0,
-        tags = tags,
-        visibility = visibility,
-    )

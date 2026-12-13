@@ -198,11 +198,11 @@
     - name: Install binaries
       ansible.windows.win_copy:
         src: '{{ _mirum_service_download.path }}\engine\{{ item }}'
-        dest: '{{ _mirum_service_path.bin }}\{{ item }}'
+        dest: '{{ _mirum_service_path.bin }}\{{ item | win_basename }}'
         remote_src: true
       loop:
-        - mirum.exe
-        - mirum-daemon.exe
+        - 'cli\mirum.exe'
+        - 'daemon\mirum-daemon.exe'
 
     - name: Register native service without startup or recovery
       ansible.windows.win_service:
@@ -254,51 +254,17 @@
       when: _mirum_service_download.path is defined
       diff: false
 
-- name: Install components
-  when: not ansible_check_mode
-  block:
-    - name: Create temporary mirror directory
-      ansible.windows.win_tempfile:
-        state: directory
-        suffix: -mirum
-      register: _mirum_service_mirror
-      when: mirum_artifact_source is not match('^https?://')
-
-    - name: Create temporary mirror layout
-      ansible.windows.win_file:
-        path: '{{ _mirum_service_mirror.path }}\mirum\builds\{{ _mirum_service_release_version }}'
-        state: directory
-      when: mirum_artifact_source is not match('^https?://')
-
-    # The CLI verifies the signed chain from the mirror root, so a vendored
-    # source keeps the published layout.
-    - name: Copy vendored mirror from controller
-      ansible.windows.win_copy:
-        src: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/{{ item }}"
-        dest: '{{ _mirum_service_mirror.path }}\{{ item | replace("/", "\\") }}'
-      loop: >-
-        {{ ['packages.gpg'] + (['manifest.json', 'manifest.json.asc']
-           + _mirum_service_components | map(attribute='filename') | list)
-           | map('regex_replace', '^', 'mirum/builds/' ~ _mirum_service_release_version ~ '/') | list }}
-      when: mirum_artifact_source is not match('^https?://')
-
-    - name: Download, verify and record components
-      ansible.windows.win_command:
-        argv: >-
-          {{ [_mirum_service_path.bin ~ '\\mirum.exe', 'components', 'install', '--json',
-              '--os', _mirum_service_os, '--arch', _mirum_service_arch,
-              '--archives', _mirum_service_path.state ~ '\\archives',
-              '--mirror', _mirum_service_mirror.path | default(mirum_artifact_source)]
-             + mirum_components }}
-      register: _mirum_service_components_result
-      changed_when: (_mirum_service_components_result.stdout | from_json).changed
-  always:
-    - name: Remove temporary mirror directory
-      ansible.windows.win_file:
-        path: "{{ _mirum_service_mirror.path }}"
-        state: absent
-      when: _mirum_service_mirror.path is defined
-      diff: false
+- name: Install requested components through Mirum
+  ansible.windows.win_command:
+    argv: >-
+      {{ [_mirum_service_path.bin ~ '\\mirum.exe', 'components', 'install', '--json',
+          '--os', _mirum_service_os, '--arch', _mirum_service_arch,
+          '--archives', _mirum_service_path.state ~ '\\archives']
+         + (['--mirror', mirum_artifact_source] if mirum_artifact_source is match('^https?://') and mirum_artifact_source != _mirum_service_release_source else [])
+         + ['--'] + mirum_components }}
+  register: _mirum_service_components_result
+  changed_when: (_mirum_service_components_result.stdout | from_json).changed
+  when: not ansible_check_mode and mirum_components | length > 0
 
 - name: Configure Windows recovery
   ansible.windows.win_service:

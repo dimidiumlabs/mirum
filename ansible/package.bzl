@@ -4,7 +4,7 @@
 """Package Mirum's Ansible collection with its release artifacts."""
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
-load("//tools:tools.bzl", "manifest_path")
+load("//tools/component:component.bzl", "manifest_path")
 
 def _collection_impl(ctx):
     if not ctx.files.manifests:

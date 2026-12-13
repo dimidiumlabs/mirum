@@ -23,10 +23,7 @@
           - mirum_components is sequence and mirum_components is not string
         fail_msg: Supply an HTTP(S) mirror or absolute controller directory, and a list of component slugs.
 
-    # The engine is installed from the pinned build manifest; the CLI then
-    # installs the components through the signed mirror. Ansible manages glibc
-    # Linux hosts; other systems have a single platform ABI.
-    - name: Select release archives
+    - name: Select engine archive
       ansible.builtin.set_fact:
         _mirum_service_engine: >-
           {{ _mirum_service_release_artifacts
@@ -34,39 +31,12 @@
              | selectattr('os', 'equalto', _mirum_service_os)
              | selectattr('arch', 'equalto', _mirum_service_arch)
              | list }}
-        _mirum_service_components: >-
-          {{ _mirum_service_release_artifacts
-             | selectattr('kind', 'in', ['monitor', 'driver'])
-             | selectattr('os', 'equalto', _mirum_service_os)
-             | selectattr('arch', 'equalto', _mirum_service_arch)
-             | selectattr('abi', 'in', _mirum_service_abis)
-             | list }}
         _mirum_service_builds: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/mirum/builds/{{ _mirum_service_release_version }}"
-      vars:
-        _mirum_service_abis: "{{ ['gnu', 'any'] if _mirum_service_os == 'linux' else ['any'] }}"
 
-    - name: Select requested components
-      ansible.builtin.set_fact:
-        _mirum_service_components: >-
-          {{ _mirum_service_slugs | zip(_mirum_service_components)
-             | selectattr('0', 'in', mirum_components or _mirum_service_slugs)
-             | map(attribute='1') | list }}
-        _mirum_service_unknown: "{{ mirum_components | difference(_mirum_service_slugs) }}"
-      vars:
-        _mirum_service_slugs: >-
-          {{ _mirum_service_components | map(attribute='kind')
-             | zip(_mirum_service_components | map(attribute='name'))
-             | map('join', '-') | map('regex_replace', '^([a-z]+)-\1$', '\1') | list }}
-
-    - name: Require the engine and the requested components
+    - name: Require the engine
       ansible.builtin.assert:
-        that:
-          - _mirum_service_engine | length == 1
-          - _mirum_service_components | length > 0
-          - _mirum_service_unknown | length == 0
-        fail_msg: >-
-          The pinned release has no engine or no requested components for this
-          platform{{ (': ' ~ _mirum_service_unknown | join(', ')) if _mirum_service_unknown else '' }}.
+        that: _mirum_service_engine | length == 1
+        fail_msg: The pinned release has no unique engine for this platform.
 
     - name: Install on this OS
       ansible.builtin.include_tasks:

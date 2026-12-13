@@ -19,13 +19,13 @@ func driverEntries(t *testing.T) []ct.Entry {
 	return []ct.Entry{
 		ct.Dir("./"),
 		ct.File("./manifest.json", ct.Manifest(t, testDriver, testVersion, map[string][]string{
-			"queue":  {"queue/mirum-github-queue"},
-			"worker": {"worker/mirum-github-worker"},
+			"queue":  {"queue/main"},
+			"worker": {"worker/main"},
 		}), 0644),
 		ct.Dir("./queue/"),
-		ct.File("./queue/mirum-github-queue", "queue", 0755),
+		ct.File("./queue/main", "queue", 0755),
 		ct.Dir("./worker/"),
-		ct.File("./worker/mirum-github-worker", "worker", 04755),
+		ct.File("./worker/main", "worker", 04755),
 		ct.File("./worker/externals/data", "data", 0600),
 		ct.Symlink("./worker/externals/link", "data"),
 	}

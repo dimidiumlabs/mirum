@@ -3,14 +3,12 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "component")
+load("//tools/component:component.bzl", "component")
 
-check(
-    deps = [
-        "//drivers/github/queue",
-        "//drivers/github/worker",
-    ],
-)
+check(deps = [
+    "//drivers/github/queue",
+    "//drivers/github/worker",
+])
 
 # Publish the Worker self-contained, with its .NET runtime; false requires one on the host.
 bool_flag(
@@ -23,6 +21,7 @@ bool_flag(
 # the worker, with its runtime and resources, in a slot.
 component(
     name = "component",
+    prefix = "mirum-github",
     kind = "driver",
     component = "github",
     abi = select({
@@ -32,16 +31,19 @@ component(
     parts = {
         "queue": (
             ["//drivers/github/queue:queue_files"],
-            ["queue/mirum-github-queue"],
+            ["queue/main"],
         ),
         "worker": (
             ["//drivers/github/worker:worker_files"],
-            ["worker/mirum-github-worker"],
+            ["worker/main"],
         ),
     },
     license = "//:LICENSES/MIT.txt",
     tags = ["manual"],
-    visibility = ["//drivers:__pkg__"],
+    visibility = [
+        "//:__pkg__",
+        "//drivers:__pkg__",
+    ],
 )
 
 test_suite(

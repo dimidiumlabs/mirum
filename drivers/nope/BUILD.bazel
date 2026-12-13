@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@rules_go//go:def.bzl", "go_test")
-load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "bundle", "component")
+load("//tools/component:component.bzl", "component")
 
 check(deps = [
     "//drivers/nope/queue",
@@ -13,29 +12,25 @@ check(deps = [
 
 component(
     name = "component",
+    prefix = "mirum-nope",
     kind = "driver",
     component = "nope",
     parts = {
         "queue": (
             ["//drivers/nope/queue:queue_files"],
-            ["queue/mirum-nope-queue"],
+            ["queue/main"],
         ),
         "worker": (
             ["//drivers/nope/worker:worker_files"],
-            ["worker/mirum-nope-worker"],
+            ["worker/main"],
         ),
     },
     license = "//:LICENSE",
     tags = ["manual"],
-    visibility = ["//drivers:__pkg__"],
-)
-
-bundle(
-    name = "bundle",
-    os = OS,
-    arch = ARCH,
-    components = [":component"],
-    tags = ["manual"],
+    visibility = [
+        "//:__pkg__",
+        "//drivers:__pkg__",
+    ],
 )
 
 go_test(

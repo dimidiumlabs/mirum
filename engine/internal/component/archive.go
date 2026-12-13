@@ -119,8 +119,9 @@ func Inspect(name, sha string) (*Manifest, error) {
 	return manifest, nil
 }
 
-// Check verifies a record against its archive and the expected release version.
-func Check(name string, entry Entry, version string) (*Manifest, error) {
+// Check verifies a recorded archive. During installation, also match it
+// against the signed release from which it was selected.
+func Check(name string, entry Entry, release *Release) (*Manifest, error) {
 	manifest, err := Inspect(name, entry.SHA256)
 	if err != nil {
 		return nil, err
@@ -128,8 +129,9 @@ func Check(name string, entry Entry, version string) (*Manifest, error) {
 	if manifest.Identity != entry.Identity {
 		return nil, fmt.Errorf("%w: %s contains %s, recorded as %s", ErrInvalid, name, manifest.Identity, entry.Identity)
 	}
-	if manifest.Version != version {
-		return nil, fmt.Errorf("%w: %s is version %s, expected %s", ErrInvalid, name, manifest.Version, version)
+	if release != nil && (manifest.Product != release.Product || manifest.Version != release.Version || manifest.Commit != release.Commit) {
+		return nil, fmt.Errorf("%w: %s contains %s %s (%s), expected %s %s (%s)", ErrInvalid, name,
+			manifest.Product, manifest.Version, manifest.Commit, release.Product, release.Version, release.Commit)
 	}
 	return manifest, nil
 }

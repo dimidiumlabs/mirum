@@ -4,7 +4,7 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "component")
+load("//tools/component:component.bzl", "component")
 
 check()
 
@@ -65,6 +65,7 @@ pkg_files(
 
 component(
     name = "component",
+    prefix = "mirum-monitor",
     kind = "monitor",
     parts = {
         "monitor": (

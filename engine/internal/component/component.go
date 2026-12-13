@@ -39,7 +39,7 @@ func (i Identity) String() string {
 	return fmt.Sprintf("%s %s/%s/%s", i.Slug(), i.OS, i.Arch, i.ABI)
 }
 
-// Validate checks the platform vocabulary of docs/draft/components.md.
+// Validate checks the component name and platform.
 func (i Identity) Validate() error {
 	if !slices.Contains([]string{"engine", "monitor", "driver"}, i.Kind) {
 		return fmt.Errorf("%w: unknown kind %q", ErrInvalid, i.Kind)

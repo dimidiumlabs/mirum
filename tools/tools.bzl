@@ -65,37 +65,6 @@ docs_archive = rule(
     },
 )
 
-def manifest_path(file):
-    """Select manifest files from expanded bundles and staged CI inputs."""
-
-    # Expand tree artifacts from local producers alongside staged JSON files.
-    return file.path if file.basename.endswith(".json") else None
-
-def _release_impl(ctx):
-    output = ctx.actions.declare_directory(ctx.label.name)
-    args = ctx.actions.args()
-    args.add("--status", ctx.info_file)
-    args.add("--output", output.path)
-    args.add_all(ctx.files.manifests, map_each = manifest_path)
-    ctx.actions.run(
-        executable = ctx.executable._tool,
-        arguments = [args],
-        inputs = ctx.files.manifests + [ctx.info_file],
-        outputs = [output],
-        mnemonic = "ReleaseManifest",
-        progress_message = "Merging release manifests %{label}",
-    )
-    return [DefaultInfo(files = depset([output]))]
-
-release = rule(
-    implementation = _release_impl,
-    doc = "Merge artifact manifests and write manifest.json for signing.",
-    attrs = {
-        "manifests": attr.label_list(allow_files = True, mandatory = True),
-        "_tool": attr.label(default = Label("//tools:release"), executable = True, cfg = "exec"),
-    },
-)
-
 export_tool = rule(
     implementation = _export_tool_impl,
     doc = "Expose a native tool at bazel-bin/<package>/<name>, preserving its runfiles.",

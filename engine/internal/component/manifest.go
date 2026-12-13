@@ -9,7 +9,12 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"dimidiumlabs.io/mirum/internal/config"
 )
+
+// Protocol is required in both signed releases and individual archives.
+const Protocol = config.Protocol
 
 var (
 	sha256Pattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -25,11 +30,11 @@ type Part struct {
 type Manifest struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	Product       string `json:"product"`
+	Protocol      int    `json:"protocol"`
 	Version       string `json:"version"`
 	Commit        string `json:"commit"`
 	Identity
-	// Parts holds the launch sections: every member beyond the header.
-	Parts map[string]Part `json:",embed"`
+	Parts map[string]Part `json:"parts"`
 }
 
 // ParseManifest decodes and validates an archive manifest.
@@ -48,7 +53,10 @@ func (m *Manifest) validate() error {
 	if m.SchemaVersion != 1 {
 		return fmt.Errorf("%w: unsupported archive manifest schema %d", ErrInvalid, m.SchemaVersion)
 	}
-	if m.Product != "mirum" {
+	if m.Protocol != Protocol {
+		return fmt.Errorf("%w: protocol %d, expected %d", ErrInvalid, m.Protocol, Protocol)
+	}
+	if !namePattern.MatchString(m.Product) {
 		return fmt.Errorf("%w: archive manifest product %q", ErrInvalid, m.Product)
 	}
 	if !versionPattern.MatchString(m.Version) {
@@ -92,10 +100,11 @@ func (a Artifact) Identity() Identity {
 	return Identity{Kind: a.Kind, Name: a.Name, OS: a.OS, Arch: a.Arch, ABI: a.ABI}
 }
 
-// Release is mirum/builds/<version>/manifest.json.
+// Release is <product>/builds/<version>/manifest.json.
 type Release struct {
 	SchemaVersion int        `json:"schemaVersion"`
 	Product       string     `json:"product"`
+	Protocol      int        `json:"protocol"`
 	Version       string     `json:"version"`
 	Commit        string     `json:"commit"`
 	Artifacts     []Artifact `json:"artifacts"`
@@ -110,19 +119,22 @@ func ParseRelease(data []byte) (*Release, error) {
 	if r.SchemaVersion != 2 {
 		return nil, fmt.Errorf("%w: unsupported release manifest schema %d", ErrInvalid, r.SchemaVersion)
 	}
-	if r.Product != "mirum" || !versionPattern.MatchString(r.Version) {
+	if r.Protocol != Protocol {
+		return nil, fmt.Errorf("%w: protocol %d, expected %d", ErrInvalid, r.Protocol, Protocol)
+	}
+	if !namePattern.MatchString(r.Product) || !versionPattern.MatchString(r.Version) || len(r.Artifacts) == 0 {
 		return nil, fmt.Errorf("%w: release manifest for %s %s", ErrInvalid, r.Product, r.Version)
 	}
 	names := make(map[string]bool, len(r.Artifacts))
 	for _, a := range r.Artifacts {
-		if !localPath(a.Filename) || strings.Contains(a.Filename, "/") || names[a.Filename] {
+		if a.Size <= 0 || !localPath(a.Filename) || strings.Contains(a.Filename, "/") || names[a.Filename] {
 			return nil, fmt.Errorf("%w: release artifact %q", ErrInvalid, a.Filename)
 		}
 		names[a.Filename] = true
 		if !sha256Pattern.MatchString(a.SHA256) {
 			return nil, fmt.Errorf("%w: release artifact %q checksum", ErrInvalid, a.Filename)
 		}
-		if a.Identity().Installable() {
+		if a.Kind == "engine" || a.Identity().Installable() {
 			if err := a.Identity().Validate(); err != nil {
 				return nil, fmt.Errorf("release artifact %q: %w", a.Filename, err)
 			}

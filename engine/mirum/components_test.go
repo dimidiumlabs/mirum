@@ -14,7 +14,6 @@ import (
 
 	"dimidiumlabs.io/mirum/engine/internal/component"
 	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
-	"dimidiumlabs.io/mirum/internal/config"
 )
 
 type componentsResult struct {
@@ -34,7 +33,7 @@ type componentsFixture struct {
 
 func newComponentsFixture(t *testing.T) *componentsFixture {
 	t.Helper()
-	f := &componentsFixture{mirror: ct.NewMirror(t, config.Version)}
+	f := &componentsFixture{mirror: ct.NewMirror(t, "0.6.2")}
 	for _, identity := range []component.Identity{
 		{Kind: "monitor", Name: "monitor", OS: "linux", Arch: "amd64", ABI: "any"},
 		{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"},
@@ -44,11 +43,11 @@ func newComponentsFixture(t *testing.T) *componentsFixture {
 	} {
 		programs := map[string]string{"monitor": "mirum-monitor"}
 		if identity.Kind == "driver" {
-			programs = map[string]string{"queue": "mirum-github-queue", "worker": "mirum-github-worker"}
+			programs = map[string]string{"queue": "main", "worker": "main"}
 		} else if identity.Kind == "engine" {
 			programs = nil
 		}
-		f.mirror.Add(t, identity, ct.Entries(t, identity, config.Version, programs))
+		f.mirror.Add(t, identity, ct.Entries(t, identity, f.mirror.Version, programs))
 	}
 	f.mirror.Publish(t)
 	root := t.TempDir()
@@ -107,7 +106,7 @@ func statuses(result componentsResult) string {
 
 func TestComponentsInstall(t *testing.T) {
 	f := newComponentsFixture(t)
-	result := f.install(t)
+	result := f.install(t, "monitor", "driver-github")
 	if !result.Changed || statuses(result) != "monitor/any=installed driver-github/gnu=installed driver-github/musl=installed" {
 		t.Fatalf("first install: %+v", result)
 	}
@@ -118,10 +117,10 @@ func TestComponentsInstall(t *testing.T) {
 	if len(file.Components) != 3 || !filepath.IsAbs(file.Components[0].Archive) {
 		t.Fatalf("components file: %+v", file.Components)
 	}
-	if result := f.install(t); result.Changed || statuses(result) != "monitor/any=unchanged driver-github/gnu=unchanged driver-github/musl=unchanged" {
+	if result := f.install(t, "monitor@dev", "driver-github@0.6.2"); result.Changed || statuses(result) != "monitor/any=unchanged driver-github/gnu=unchanged driver-github/musl=unchanged" {
 		t.Fatalf("repeated install: %+v", result)
 	}
-	if result := f.install(t, "--abi", "gnu", "driver-github"); result.Changed || statuses(result) != "driver-github/gnu=unchanged" {
+	if result := f.install(t, "--abi", "gnu", "driver-github@dev"); result.Changed || statuses(result) != "driver-github/gnu=unchanged" {
 		t.Fatalf("filtered install: %+v", result)
 	}
 	if result, err := f.run(t, "list"); err != nil || len(result.Components) != 3 {
@@ -132,7 +131,7 @@ func TestComponentsInstall(t *testing.T) {
 	}
 
 	// A damaged archive fails verification and is replaced by install.
-	monitor := filepath.Join(f.archives, ct.Filename(file.Components[2].Identity, config.Version))
+	monitor := filepath.Join(f.archives, ct.Filename(file.Components[2].Identity, f.mirror.Version))
 	if err := os.WriteFile(monitor, []byte("damaged"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +151,29 @@ func TestComponentsInstall(t *testing.T) {
 	}
 	if file, err := component.Load(f.file, false); err != nil || len(file.Components) != 2 {
 		t.Fatalf("after remove: %+v %v", file, err)
+	}
+}
+
+func TestComponentsIndependentUpdate(t *testing.T) {
+	f := newComponentsFixture(t)
+	initial := f.install(t)
+	if statuses(initial) != "monitor/any=installed" {
+		t.Fatalf("default install: %+v", initial)
+	}
+	patch := *f.mirror
+	patch.Version, patch.Artifacts = "0.6.3", nil
+	driver := component.Identity{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"}
+	patch.Add(t, driver, ct.Entries(t, driver, patch.Version, map[string]string{"queue": "main", "worker": "main"}))
+	patch.Publish(t)
+
+	result := f.install(t, "monitor@0.6.2", "driver-github")
+	if statuses(result) != "monitor/any=unchanged driver-github/gnu=installed" ||
+		result.Components[0].Entry != initial.Components[0].Entry ||
+		filepath.Base(result.Components[1].Archive) != ct.Filename(driver, patch.Version) {
+		t.Fatalf("mixed releases: %+v", result)
+	}
+	if _, err := f.run(t, "verify"); err != nil {
+		t.Fatal(err)
 	}
 }
 

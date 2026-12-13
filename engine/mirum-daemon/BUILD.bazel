@@ -2,9 +2,19 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_python//python:py_test.bzl", "py_test")
+load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools/check:defs.bzl", "check")
+load(":pkg/service.bzl", "service_files")
 
-check()
+check(
+    bazel = [
+        "BUILD.bazel",
+        "pkg/*.bzl",
+    ],
+    sh = ["pkg/scripts/**/*.sh"],
+    py = ["pkg/*.py"],
+)
 
 exports_files(
     ["pkg/daemon.json"],
@@ -45,7 +55,7 @@ go_binary(
 )
 
 go_test(
-    name = "test",
+    name = "mirum-daemon_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     data = ["pkg/daemon.json"],
@@ -62,4 +72,87 @@ go_test(
         "@rules_go//go/platform:windows": ["@org_golang_x_sys//windows"],
         "//conditions:default": [],
     }),
+)
+
+filegroup(
+    name = "linux_script_templates",
+    srcs = glob(["pkg/scripts/linux/*.sh"]),
+)
+
+filegroup(
+    name = "darwin_script_templates",
+    srcs = glob(["pkg/scripts/darwin/*.sh"]),
+)
+
+service_files(
+    name = "service_files",
+    service = "mirum",
+    description = "Mirum",
+    executable = "mirum-daemon",
+    privileged = True,
+    args = [
+        "-config",
+        "{config}",
+    ],
+    config = "pkg/daemon.json",
+    os = OS,
+    arch = ARCH,
+    tags = ["manual"],
+    visibility = ["//engine:__pkg__"],
+)
+
+FIXTURES = [
+    (os, arch)
+    for os in [
+        "linux",
+        "darwin",
+    ]
+    for arch in [
+        "amd64",
+        "arm64",
+    ]
+]
+
+[
+    service_files(
+        name = "fixture_%s_%s" % (os, arch),
+        privileged = arch == "amd64",
+        service = "fixture",
+        description = "Fixture's runner \"service\"",
+        prefix = "/opt/fixture's prefix" if arch == "amd64" else "/",
+        os = os,
+        arch = arch,
+        tags = ["manual"],
+    )
+    for os, arch in FIXTURES
+]
+
+[
+    filegroup(
+        name = "fixture_%s_%s_scripts" % platform,
+        srcs = [":fixture_%s_%s" % platform],
+        output_group = "scripts",
+    )
+    for platform in FIXTURES
+]
+
+py_test(
+    name = "scripts_test",
+    size = "small",
+    srcs = ["pkg/scripts_test.py"],
+    main = "pkg/scripts_test.py",
+    legacy_create_init = False,
+    args = [
+        "%s-%s=" % platform + "$(rootpaths :fixture_%s_%s_scripts)" % platform
+        for platform in FIXTURES
+    ],
+    data = [":fixture_%s_%s_scripts" % platform for platform in FIXTURES],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        ":mirum-daemon_test",
+        ":scripts_test",
+    ],
 )

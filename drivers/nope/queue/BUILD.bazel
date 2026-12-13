@@ -10,7 +10,7 @@ check()
 go_binary(
     name = "queue",
     srcs = ["main.go"],
-    basename = "mirum-nope-queue",
+    basename = "main",
     pure = "on",
     visibility = ["//drivers/nope:__pkg__"],
     deps = [

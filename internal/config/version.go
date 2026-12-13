@@ -3,6 +3,9 @@
 
 package config
 
+// Protocol is the compatibility version shared by the engine, monitor and drivers.
+const Protocol = 1
+
 // Version holds the build version injected by the linker.
 var Version = "0.0.0-dev.0+unknown"
 

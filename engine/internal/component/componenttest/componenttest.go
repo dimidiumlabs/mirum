@@ -45,12 +45,14 @@ func Symlink(name, target string) Entry {
 func Manifest(t testing.TB, identity component.Identity, version string, parts map[string][]string) string {
 	t.Helper()
 	document := map[string]any{
-		"schemaVersion": 1, "product": "mirum", "version": version, "commit": "0123",
+		"schemaVersion": 1, "product": "mirum", "protocol": component.Protocol, "version": version, "commit": "0123",
 		"kind": identity.Kind, "name": identity.Name, "os": identity.OS, "arch": identity.Arch, "abi": identity.ABI,
 	}
+	commands := make(map[string]component.Part, len(parts))
 	for part, command := range parts {
-		document[part] = map[string]any{"command": command}
+		commands[part] = component.Part{Command: command}
 	}
+	document["parts"] = commands
 	data, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
@@ -121,13 +123,14 @@ func digest(data []byte) string {
 func Filename(identity component.Identity, version string) string {
 	prefix := "mirum"
 	if identity.Kind != "engine" {
-		prefix += "-" + identity.Slug()
+		prefix += "-" + identity.Name
 	}
 	return fmt.Sprintf("%s-%s-%s-%s-%s.tar.gz", prefix, identity.OS, identity.Arch, identity.ABI, version)
 }
 
 // Mirror lays out packages.gpg and one signed release like the real mirror.
 type Mirror struct {
+	Product     string
 	Root        string
 	Version     string
 	Key         *openpgp.Entity
@@ -137,7 +140,7 @@ type Mirror struct {
 
 func NewMirror(t testing.TB, version string) *Mirror {
 	t.Helper()
-	m := &Mirror{Root: t.TempDir(), Version: version}
+	m := &Mirror{Product: "mirum", Root: t.TempDir(), Version: version}
 	m.Key, m.Fingerprint = NewKey(t)
 	m.PublishKeys(t, m.Key)
 	return m
@@ -176,7 +179,7 @@ func (m *Mirror) PublishKeys(t testing.TB, keys ...*openpgp.Entity) {
 
 // Builds is the directory of the mirrored release.
 func (m *Mirror) Builds() string {
-	return filepath.Join(m.Root, "mirum", "builds", m.Version)
+	return filepath.Join(m.Root, m.Product, "builds", m.Version)
 }
 
 // Add places an archive in the release; Publish lists it.
@@ -197,9 +200,11 @@ func (m *Mirror) Add(t testing.TB, identity component.Identity, entries []Entry)
 // Publish creates and signs a release manifest.
 func (m *Mirror) Publish(t testing.TB) {
 	t.Helper()
-	artifacts := append([]component.Artifact{{Filename: "mirum-docs-" + m.Version + ".tar.gz",
-		SHA256: strings.Repeat("d", 64), Size: 1, Kind: "documentation"}}, m.Artifacts...)
-	release, err := json.Marshal(component.Release{SchemaVersion: 2, Product: "mirum", Version: m.Version, Commit: "0123", Artifacts: artifacts})
+	index := fmt.Sprintf(`{"schemaVersion":1,"protocols":{"%d":{"stable":%q,"dev":%q}}}`, component.Protocol, m.Version, m.Version)
+	if err := os.WriteFile(filepath.Join(m.Root, m.Product, "index.json"), []byte(index), 0644); err != nil {
+		t.Fatal(err)
+	}
+	release, err := json.Marshal(component.Release{SchemaVersion: 2, Product: m.Product, Protocol: component.Protocol, Version: m.Version, Commit: "0123", Artifacts: m.Artifacts})
 	if err != nil {
 		t.Fatal(err)
 	}

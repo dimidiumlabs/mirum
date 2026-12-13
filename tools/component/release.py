@@ -10,6 +10,17 @@ from pathlib import Path
 import re
 
 
+PROTOCOL = 1
+
+
+def read_status(path: Path) -> dict[str, str]:
+    status = {}
+    for line in path.read_text().splitlines():
+        key, _, value = line.partition(" ")
+        status[key] = value
+    return status
+
+
 def describe(path: Path, identity: dict) -> dict:
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -26,7 +37,11 @@ def encode(manifest: dict) -> bytes:
     return (json.dumps(manifest, indent=2) + "\n").encode()
 
 
-def manifest(version: str, commit: str, artifacts: list[dict]) -> dict:
+def manifest(
+    version: str, commit: str, artifacts: list[dict], product: str = "mirum"
+) -> dict:
+    if not re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", product):
+        raise ValueError(f"Invalid product: {product}")
     if not re.fullmatch(
         r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version
     ):
@@ -66,20 +81,26 @@ def manifest(version: str, commit: str, artifacts: list[dict]) -> dict:
         identities.add(identity)
     return {
         "schemaVersion": 2,
-        "product": "mirum",
+        "product": product,
+        "protocol": PROTOCOL,
         "version": version,
         "commit": commit,
         "artifacts": sorted(artifacts, key=lambda item: item["filename"]),
     }
 
 
-def merge(paths: list[Path]) -> dict:
+def merge(paths: list[Path], product: str = "mirum") -> dict:
     if not paths:
         raise ValueError("No release manifests")
     artifacts = []
     for path in paths:
         document = json.loads(path.read_bytes())
-        if document.get("schemaVersion") != 2 or document.get("product") != "mirum":
+        if (
+            document.get("schemaVersion") != 2
+            or document.get("product") != product
+            or type(document.get("protocol")) is not int
+            or document["protocol"] != PROTOCOL
+        ):
             raise ValueError(f"Unsupported release manifest: {path}")
         if not document["artifacts"]:
             raise ValueError(f"Empty manifest: {path}")
@@ -88,18 +109,17 @@ def merge(paths: list[Path]) -> dict:
         elif (document["version"], document["commit"]) != (version, commit):
             raise ValueError(f"Version or commit mismatch in {path}")
         artifacts.extend(document["artifacts"])
-    return manifest(version, commit, artifacts)
+    return manifest(version, commit, artifacts, product)
 
 
 def main():
-    from manifest import read_status
-
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--product", required=True)
     parser.add_argument("--status", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("manifests", type=Path, nargs="+")
     args = parser.parse_args()
-    document = merge(args.manifests)
+    document = merge(args.manifests, args.product)
     status = read_status(args.status)
     if (document["version"], document["commit"]) != (
         status["STABLE_MIRUM_VERSION"],

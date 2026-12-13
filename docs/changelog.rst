@@ -22,7 +22,7 @@ Added
 - ``subcommand`` secret source, optional cache ``ttl`` for all secret sources,
   and externally signed GitHub App JWT authentication via ``jwt``.
 - Add ``mirum components install``, ``list``, ``verify`` and ``remove``. The CLI
-  downloads the monitor and driver archives of its own release for an explicit
+  downloads compatible monitor and driver archives for an explicit
   OS and architecture, verifies the signed checksum chain from the mirror and
   records them in the machine-written ``components.json``. The mirror URL and
   release signing key fingerprint are built in; the optional ``components``
@@ -67,8 +67,8 @@ Changed
   command timeouts in ``internal/config``.
 - Reduce the per-message local gRPC limit from 64 MiB to 256 KiB in both
   directions, including serialized protobuf overhead.
-- Isolate GitHub acquisition and execution in ``mirum-github-queue`` and
-  ``mirum-github-worker`` driver processes. The ``mirum-daemon`` daemon coordinates
+- Isolate GitHub acquisition and execution in ``queue/main`` and
+  ``worker/main`` driver processes. The ``mirum-daemon`` daemon coordinates
   acquisition and routes jobs to a separate ``mirum-monitor`` monitor for each space.
   The worker replaces ``hrcw-github``.
 - Prepare space directories in ``mirum-monitor`` relative to its working directory.
@@ -80,14 +80,14 @@ Changed
   former runner configuration environment variables. Ignore ``.env`` files
   rather than loading them into driver processes.
 - Require an explicit ``type`` for each forge; ``github`` is no longer implied.
-- Build ``mirum-github-queue`` without cgo, like ``mirum-daemon`` and
+- Build the GitHub driver’s ``queue/main`` without cgo, like ``mirum-daemon`` and
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
   ``//drivers/github:bundled-dotnet``.
 - Release each platform as separate component archives instead of one bundle:
-  ``mirum-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
-  definitions, hooks and documentation), ``mirum-monitor-…`` and
-  ``mirum-driver-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
-  Each archive carries a ``manifest.json`` with its identity and part commands,
+  ``mirum-<os>-<arch>-any-<version>.tar.gz`` (``cli/mirum``,
+  ``daemon/mirum-daemon``, service definitions, hooks and documentation), ``mirum-monitor-…`` and
+  ``mirum-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
+  Each archive carries a ``manifest.json`` with its identity and commands under ``parts``,
   replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
   and lists every component with its kind, name, OS, architecture and ABI.
   ``//:bundle`` builds a directory with the platform's named archives and
@@ -96,6 +96,10 @@ Changed
   platform, Ansible and documentation manifests into ``manifest.json``. CI signs
   that file directly and publishes ``manifest.json.asc``. The CLI verifies the
   signature before reading the manifest. This replaces ``SHASUMS256`` and its signature.
+- Publish the engine, monitor and GitHub driver together. Development releases
+  include the Nope driver via ``--//:dev_components``. The signed release
+  manifest and each archive declare a common ``protocol``. The monitor and
+  drivers can be updated independently while the protocol matches.
 - Install only the daemon and CLI from the engine archive, and the monitor
   and drivers with ``mirum components install``. The daemon verifies the
   recorded archives at startup and in ``-config-check``, unpacks the monitor and
@@ -107,7 +111,7 @@ Changed
   reach the unpacked components; on Windows, the config role grants them access
   to ``state\unpacked``.
 - The Ansible package role installs the engine from the pinned build
-  manifest and components through the CLI; ``mirum_components`` selects them.
+  manifest. Set ``mirum_components`` to request components through the CLI.
   ``mirum_artifact_source`` is now a mirror root with ``packages.gpg`` and
   ``mirum/builds/<version>/``.
 

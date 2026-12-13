@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -27,7 +28,7 @@ import (
 const maxSigned = 4 << 20
 
 // Source reads files laid out like the mirror: packages.gpg at the root and
-// mirum/builds/<version>/ for each release.
+// <product>/builds/<version>/ for each release.
 type Source interface {
 	Open(ctx context.Context, name string) (io.ReadCloser, error)
 }
@@ -123,8 +124,42 @@ func signingKey(data []byte, fingerprint string, now time.Time) (*openpgp.Entity
 	return found, nil
 }
 
+// ResolveVersion selects a version from the mirror. The index only locates
+// candidates. FetchRelease authenticates the product, version and protocol.
+func ResolveVersion(ctx context.Context, source Source, product, selector string) (string, error) {
+	if !namePattern.MatchString(product) {
+		return "", fmt.Errorf("invalid product %q", product)
+	}
+	if versionPattern.MatchString(selector) {
+		return selector, nil
+	}
+	if selector != "stable" && selector != "dev" {
+		return "", fmt.Errorf("invalid version %q", selector)
+	}
+	data, err := readSmall(ctx, source, product+"/index.json")
+	if err != nil {
+		return "", err
+	}
+	var index struct {
+		SchemaVersion int                       `json:"schemaVersion"`
+		Protocols     map[int]map[string]string `json:"protocols"`
+	}
+	if err := json.Unmarshal(data, &index); err != nil {
+		return "", fmt.Errorf("%s index: %w", product, err)
+	}
+	version := index.Protocols[Protocol][selector]
+	core, _, _ := strings.Cut(version, "+")
+	if index.SchemaVersion != 1 || !versionPattern.MatchString(version) || (selector == "stable" && strings.Contains(core, "-")) {
+		return "", fmt.Errorf("%s has no %s release for protocol %d", product, selector, Protocol)
+	}
+	return version, nil
+}
+
 // FetchRelease verifies the release manifest signature before parsing it.
-func FetchRelease(ctx context.Context, source Source, version, fingerprint string, now time.Time) (*Release, error) {
+func FetchRelease(ctx context.Context, source Source, product, version, fingerprint string, now time.Time) (*Release, error) {
+	if !namePattern.MatchString(product) || !versionPattern.MatchString(version) {
+		return nil, fmt.Errorf("%w: release %q %q", ErrInvalid, product, version)
+	}
 	fingerprint, err := NormalizeFingerprint(fingerprint)
 	if err != nil {
 		return nil, err
@@ -137,7 +172,7 @@ func FetchRelease(ctx context.Context, source Source, version, fingerprint strin
 	if err != nil {
 		return nil, err
 	}
-	prefix := "mirum/builds/" + version + "/"
+	prefix := product + "/builds/" + version + "/"
 	data, err := readSmall(ctx, source, prefix+"manifest.json")
 	if err != nil {
 		return nil, err
@@ -154,6 +189,9 @@ func FetchRelease(ctx context.Context, source Source, version, fingerprint strin
 	if err != nil {
 		return nil, err
 	}
+	if release.Product != product {
+		return nil, fmt.Errorf("%w: manifest of %s describes %s", ErrInvalid, product, release.Product)
+	}
 	if release.Version != version {
 		return nil, fmt.Errorf("%w: manifest of %s describes %s", ErrInvalid, version, release.Version)
 	}
@@ -162,12 +200,12 @@ func FetchRelease(ctx context.Context, source Source, version, fingerprint strin
 
 // Download copies a release artifact into dir under its filename, verifying
 // size and checksum before the file appears.
-func Download(ctx context.Context, source Source, version string, artifact Artifact, dir string) (_ string, err error) {
-	r, err := source.Open(ctx, path.Join("mirum/builds", version, artifact.Filename))
+func (r *Release) Download(ctx context.Context, source Source, artifact Artifact, dir string) (_ string, err error) {
+	stream, err := source.Open(ctx, path.Join(r.Product, "builds", r.Version, artifact.Filename))
 	if err != nil {
 		return "", err
 	}
-	defer r.Close()
+	defer stream.Close()
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return "", err
 	}
@@ -182,7 +220,7 @@ func Download(ctx context.Context, source Source, version string, artifact Artif
 		}
 	}()
 	digest := sha256.New()
-	size, err := io.Copy(io.MultiWriter(temp, digest), io.LimitReader(r, artifact.Size+1))
+	size, err := io.Copy(io.MultiWriter(temp, digest), io.LimitReader(stream, artifact.Size+1))
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", artifact.Filename, err)
 	}

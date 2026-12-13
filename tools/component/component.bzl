@@ -7,8 +7,7 @@ A component is installed and delivered as a unit. Each part is a directory with
 the files of one process, and the manifest names the command that starts it,
 relative to the archive root. The manifest also records the component's
 identity, platform and stamped build version, so installers can verify an
-archive without relying on its file name. A bundle names each archive after
-that identity. The release manifest lists its checksum.
+archive without relying on its file name. The release manifest lists its checksum.
 """
 
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
@@ -25,7 +24,7 @@ def _manifest_impl(ctx):
         if not command:
             fail("component part needs a command: " + part)
 
-        # Commands name the executable without an extension, like service().
+        # Commands name the executable without a platform extension.
         if ctx.attr.os == "windows":
             command = [command[0] + ".exe"] + command[1:]
         parts[part] = command
@@ -37,6 +36,7 @@ def _manifest_impl(ctx):
         "name": ctx.attr.component or ctx.attr.kind,
         "os": ctx.attr.os,
         "parts": parts,
+        "product": ctx.attr.product,
     }))
     output = ctx.actions.declare_file(ctx.label.name + "/manifest.json")
     ctx.actions.run(
@@ -56,7 +56,7 @@ def _manifest_impl(ctx):
     )
     return [DefaultInfo(files = depset([output]))]
 
-component_manifest = rule(
+_component_manifest = rule(
     implementation = _manifest_impl,
     attrs = {
         "abi": attr.string(mandatory = True, values = ["gnu", "musl", "any"]),
@@ -65,30 +65,34 @@ component_manifest = rule(
         "kind": attr.string(mandatory = True, values = KINDS),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
         "parts": attr.string_list_dict(doc = "Part directory to command; the first word gains .exe on Windows."),
-        "_tool": attr.label(default = Label("//tools/rules_service:manifest"), executable = True, cfg = "exec"),
+        "product": attr.string(mandatory = True),
+        "_tool": attr.label(default = Label("//tools/component:manifest"), executable = True, cfg = "exec"),
     },
     doc = "Write a component manifest.json stamped with the build version and commit.",
 )
 
-def component(name, kind, parts = {}, component = None, abi = "any", license = None, tags = [], visibility = None):
+def component(name, kind, prefix, parts = {}, component = None, product = "mirum", abi = "any", license = None, tags = [], visibility = None):
     """Build a component archive for the target platform.
 
     Args:
-        name: Archive target name; the archive is NAME.tar.gz.
+        name: Archive target name.
         kind: Component kind: engine, monitor or driver.
+        prefix: Archive basename before the bundle adds platform and version.
         parts: Part directory name to (files, command). files are rules_pkg
             mappings placed under the part directory; command is relative to
             the archive root, naming the executable without .exe.
         component: Component name; defaults to kind.
+        product: Product publishing this archive.
         abi: Required C library ABI: gnu, musl or any.
         license: Optional license file placed at the archive root as LICENSE.
         tags: Tags applied to all generated targets.
         visibility: Visibility of the archive target.
     """
-    component_manifest(
+    _component_manifest(
         name = name + "_manifest",
         kind = kind,
         component = component,
+        product = product,
         os = OS,
         arch = ARCH,
         abi = abi,
@@ -109,10 +113,10 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
         visibility = ["//visibility:private"],
     )
     srcs = [":" + name + "_root"]
-    for part, (files, _command) in parts.items():
+    for part, (part_files, _command) in parts.items():
         pkg_filegroup(
             name = name + "_part_" + part,
-            srcs = files,
+            srcs = part_files,
             prefix = part,
             tags = tags,
             visibility = ["//visibility:private"],
@@ -120,6 +124,7 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
         srcs.append(":" + name + "_part_" + part)
     pkg_tar(
         name = name,
+        out = prefix + ".tar.gz",
         srcs = srcs,
         allow_duplicates_with_different_content = False,
         extension = "tar.gz",
@@ -132,34 +137,40 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
 
 def _bundle_impl(ctx):
     output = ctx.actions.declare_directory(ctx.label.name)
-    archives = ctx.files.components
     args = ctx.actions.args()
     args.add("--status", ctx.info_file)
+    args.add("--product", ctx.attr.product)
     args.add("--os", ctx.attr.os)
     args.add("--arch", ctx.attr.arch)
     args.add("--output", output.path)
-    args.add_all(archives)
+    args.add_all(ctx.files.components)
     ctx.actions.run(
         executable = ctx.executable._tool,
         arguments = [args],
-        inputs = archives + [ctx.info_file],
+        inputs = ctx.files.components + [ctx.info_file],
         outputs = [output],
         mnemonic = "ComponentBundle",
         progress_message = "Bundling component archives %{label}",
     )
     return [DefaultInfo(files = depset([output]))]
 
-bundle = rule(
+_bundle = rule(
     implementation = _bundle_impl,
     attrs = {
         "arch": attr.string(mandatory = True, values = ["amd64", "arm64"]),
-        "components": attr.label_list(allow_files = [".tar.gz"], mandatory = True),
+        "components": attr.label_list(
+            allow_files = [".tar.gz"],
+            mandatory = True,
+            allow_empty = False,
+            doc = "Component archive targets.",
+        ),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
-        "_tool": attr.label(default = Label("//tools/rules_service:bundle"), executable = True, cfg = "exec"),
+        "product": attr.string(mandatory = True),
+        "_tool": attr.label(default = Label("//tools/component:bundle"), executable = True, cfg = "exec"),
     },
     doc = """Collect one platform's component archives into a bundle directory.
 
-    The directory holds each archive under the name derived from its manifest
+    The directory holds each archive under its configured prefix
     and a platform manifest with checksums.
     """,
 )
@@ -182,16 +193,74 @@ def _crossbundle_impl(ctx):
     outputs = []
     for platform, target in ctx.split_attr.bundle.items():
         # Give each configured bundle a stable path outside the configuration hash.
-        output = ctx.actions.declare_directory("bundles/" + platform)
+        output = ctx.actions.declare_directory(target.label.name + "s/" + platform)
         ctx.actions.symlink(output = output, target_file = target.files.to_list()[0])
         outputs.append(output)
     return [DefaultInfo(files = depset(outputs))]
 
-crossbundle = rule(
+_crossbundle = rule(
     implementation = _crossbundle_impl,
     attrs = {
         "bundle": attr.label(cfg = _platforms, mandatory = True),
         "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
     },
     doc = "Build the same component bundle for every supported target platform.",
+)
+
+def bundle(name, components, product = "mirum", tags = [], visibility = None):
+    """Declare a platform bundle and its cross-platform aggregate.
+
+    Args:
+        name: Platform target name. Its aggregate is named "cross" + name.
+        components: Component archive targets.
+        product: Product in the release manifest.
+        tags: Tags for both targets.
+        visibility: Visibility of the platform bundle.
+    """
+    _bundle(
+        name = name,
+        os = OS,
+        arch = ARCH,
+        product = product,
+        components = components,
+        tags = tags,
+        visibility = visibility,
+    )
+    _crossbundle(
+        name = "cross" + name,
+        bundle = ":" + name,
+        tags = tags,
+    )
+
+def manifest_path(file):
+    """Select manifest files from expanded bundles and staged CI inputs."""
+
+    # Expand tree artifacts from local producers alongside staged JSON files.
+    return file.path if file.basename.endswith(".json") else None
+
+def _release_impl(ctx):
+    output = ctx.actions.declare_directory(ctx.label.name)
+    args = ctx.actions.args()
+    args.add("--status", ctx.info_file)
+    args.add("--product", ctx.attr.product)
+    args.add("--output", output.path)
+    args.add_all(ctx.files.manifests, map_each = manifest_path)
+    ctx.actions.run(
+        executable = ctx.executable._tool,
+        arguments = [args],
+        inputs = ctx.files.manifests + [ctx.info_file],
+        outputs = [output],
+        mnemonic = "ReleaseManifest",
+        progress_message = "Merging release manifests %{label}",
+    )
+    return [DefaultInfo(files = depset([output]))]
+
+release = rule(
+    implementation = _release_impl,
+    doc = "Merge artifact manifests and write manifest.json for signing.",
+    attrs = {
+        "manifests": attr.label_list(allow_files = True, mandatory = True),
+        "product": attr.string(default = "mirum"),
+        "_tool": attr.label(default = Label("//tools/component:release"), executable = True, cfg = "exec"),
+    },
 )

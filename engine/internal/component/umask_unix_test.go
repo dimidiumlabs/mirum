@@ -28,9 +28,9 @@ func TestExtractIgnoresUmask(t *testing.T) {
 	for name, want := range map[string]os.FileMode{
 		root: 0755,
 		dest: 0755,
-		filepath.Join(dest, "worker", "externals"):           0755,
-		filepath.Join(dest, "worker", "externals", "data"):   0644,
-		filepath.Join(dest, "worker", "mirum-github-worker"): 0755,
+		filepath.Join(dest, "worker", "externals"):         0755,
+		filepath.Join(dest, "worker", "externals", "data"): 0644,
+		filepath.Join(dest, "worker", "main"):              0755,
 	} {
 		info, err := os.Stat(name)
 		if err != nil {

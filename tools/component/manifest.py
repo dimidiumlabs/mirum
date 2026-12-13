@@ -7,18 +7,12 @@ import argparse
 import json
 from pathlib import Path
 
+from release import PROTOCOL, read_status
+
 KINDS = {"engine", "monitor", "driver"}
 PLATFORMS = {"linux", "darwin", "windows"}
 ARCHES = {"amd64", "arm64"}
 ABIS = {"linux": {"gnu", "musl", "any"}, "darwin": {"any"}, "windows": {"any"}}
-
-
-def read_status(path: Path) -> dict[str, str]:
-    status = {}
-    for line in path.read_text().splitlines():
-        key, _, value = line.partition(" ")
-        status[key] = value
-    return status
 
 
 def render(template: dict, status: dict[str, str]) -> dict:
@@ -36,16 +30,18 @@ def render(template: dict, status: dict[str, str]) -> dict:
         raise ValueError(f"Unsupported ABI for {template['os']}: {template['abi']}")
     manifest = {
         "schemaVersion": 1,
-        "product": "mirum",
+        "product": template["product"],
+        "protocol": PROTOCOL,
         "version": version,
         "commit": commit,
     }
     for key in ("kind", "name", "os", "arch", "abi"):
         manifest[key] = template[key]
+    manifest["parts"] = {}
     for part, command in sorted(template["parts"].items()):
-        if part in manifest or not command:
+        if not part or not command:
             raise ValueError(f"Invalid component part: {part}")
-        manifest[part] = {"command": command}
+        manifest["parts"][part] = {"command": command}
     return manifest
 
 

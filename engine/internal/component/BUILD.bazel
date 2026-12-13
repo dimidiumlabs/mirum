@@ -25,9 +25,12 @@ go_test(
     name = "test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
+    args = ["-engine=$(rlocationpath //tools/component:fixture_engine)"],
+    data = ["//tools/component:fixture_engine"],
     deps = [
         ":component",
         "//engine/internal/component/componenttest",
         "@com_github_protonmail_go_crypto//openpgp/packet",
+        "@rules_go//go/runfiles",
     ],
 )

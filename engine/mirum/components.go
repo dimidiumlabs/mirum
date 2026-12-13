@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"dimidiumlabs.io/mirum/engine/internal/component"
@@ -111,6 +112,60 @@ func removeUnused(file *component.File, candidates []string) error {
 	return errors.Join(errs...)
 }
 
+type selectedArtifact struct {
+	component.Artifact
+	release *component.Release
+}
+
+func (o *componentsOptions) selectArtifacts(cmd *cobra.Command, source component.Source, key string, specs []string) ([]selectedArtifact, error) {
+	if len(specs) == 0 {
+		specs = []string{"monitor"}
+	}
+	const product = "mirum"
+	releases := make(map[string]*component.Release)
+	var selected []selectedArtifact
+	seen := make(map[string]bool)
+	for _, spec := range specs {
+		slug, selector, explicit := strings.Cut(spec, "@")
+		if seen[slug] {
+			return nil, fmt.Errorf("duplicate component %q", slug)
+		}
+		seen[slug] = true
+		if slug != "monitor" && !strings.HasPrefix(slug, "driver-") {
+			return nil, fmt.Errorf("invalid component %q", spec)
+		}
+		if !explicit {
+			selector = "stable"
+		}
+		release := releases[selector]
+		if release == nil {
+			version, err := component.ResolveVersion(cmd.Context(), source, product, selector)
+			if err != nil {
+				return nil, err
+			}
+			release = releases[version]
+			if release == nil {
+				release, err = component.FetchRelease(cmd.Context(), source, product, version, key, time.Now())
+				if err != nil {
+					return nil, err
+				}
+				releases[version] = release
+			}
+			releases[selector] = release
+		}
+		before := len(selected)
+		for _, artifact := range release.Artifacts {
+			if artifact.Identity().Installable() && o.matches(artifact.Identity(), []string{slug}) {
+				selected = append(selected, selectedArtifact{artifact, release})
+			}
+		}
+		if len(selected) == before {
+			return nil, fmt.Errorf("%s %s publishes no %s for %s/%s", product, release.Version, slug, o.os, o.arch)
+		}
+	}
+	return selected, nil
+}
+
 func newComponentsCommand() *cobra.Command {
 	o := &componentsOptions{}
 	root := &cobra.Command{
@@ -131,10 +186,10 @@ func newComponentsCommand() *cobra.Command {
 
 	install := &cobra.Command{
 		Use:   "install --os OS --arch ARCH [COMPONENT...]",
-		Short: "Download, verify and record components of this release",
-		Long: "Download the archives of this CLI's release for one platform, verify the\n" +
-			"signed manifest and record them. Without arguments, the monitor and every\n" +
-			"driver are installed; name components by slug, such as driver-github.",
+		Short: "Download, verify and record components",
+		Long: "Install the monitor and drivers from the latest compatible stable release.\n" +
+			"With no arguments, install only the monitor. Append @dev or an exact\n" +
+			"version to any component, for example monitor@dev or driver-github@0.6.0.",
 		RunE: func(cmd *cobra.Command, slugs []string) error {
 			settings, err := o.settings()
 			if err != nil {
@@ -147,25 +202,9 @@ func newComponentsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			release, err := component.FetchRelease(cmd.Context(), source, config.Version, settings.SigningKey, time.Now())
+			selected, err := o.selectArtifacts(cmd, source, settings.SigningKey, slugs)
 			if err != nil {
 				return err
-			}
-			var selected []component.Artifact
-			found := make(map[string]bool)
-			for _, artifact := range release.Artifacts {
-				if artifact.Identity().Installable() && o.matches(artifact.Identity(), slugs) {
-					selected = append(selected, artifact)
-					found[artifact.Identity().Slug()] = true
-				}
-			}
-			for _, slug := range slugs {
-				if !found[slug] {
-					return fmt.Errorf("release %s publishes no %s for %s/%s", config.Version, slug, o.os, o.arch)
-				}
-			}
-			if len(selected) == 0 {
-				return fmt.Errorf("release %s publishes no components for %s/%s", config.Version, o.os, o.arch)
 			}
 			file, err := component.Load(settings.File, true)
 			if err != nil {
@@ -180,15 +219,15 @@ func newComponentsCommand() *cobra.Command {
 				status := "unchanged"
 				if !slices.Contains(file.Components, entry) {
 					status = "installed"
-				} else if _, err := component.Check(entry.Archive, entry, config.Version); err != nil {
+				} else if _, err := component.Check(entry.Archive, entry, artifact.release); err != nil {
 					status = "repaired"
 				}
 				if status != "unchanged" {
-					path, err := component.Download(cmd.Context(), source, config.Version, artifact, o.archives)
+					path, err := artifact.release.Download(cmd.Context(), source, artifact.Artifact, o.archives)
 					if err != nil {
 						return err
 					}
-					if _, err := component.Check(path, entry, config.Version); err != nil {
+					if _, err := component.Check(path, entry, artifact.release); err != nil {
 						return err
 					}
 					for _, old := range file.Components {
@@ -255,7 +294,7 @@ func newComponentsCommand() *cobra.Command {
 			var errs []error
 			for _, entry := range file.Components {
 				status := "verified"
-				if _, err := component.Check(file.ArchivePath(entry), entry, config.Version); err != nil {
+				if _, err := component.Check(file.ArchivePath(entry), entry, nil); err != nil {
 					status = "failed"
 					errs = append(errs, err)
 				}

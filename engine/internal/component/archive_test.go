@@ -5,7 +5,10 @@ package component_test
 
 import (
 	"archive/tar"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"flag"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,22 +18,43 @@ import (
 
 	. "dimidiumlabs.io/mirum/engine/internal/component"
 	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
+	"github.com/bazelbuild/rules_go/go/runfiles"
 )
+
+var engineArchive = flag.String("engine", "", "engine archive built by component()")
+
+// Exercise the build-time manifest writer against the runtime protocol check.
+func TestBuiltArchive(t *testing.T) {
+	path, err := runfiles.Rlocation(*engineArchive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	if _, err := Inspect(path, hex.EncodeToString(sum[:])); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestParseManifest(t *testing.T) {
 	m, err := ParseManifest([]byte(ct.Manifest(t, testDriver, testVersion, map[string][]string{
-		"queue": {"queue/mirum-github-queue", "-flag"},
+		"queue": {"queue/main", "-flag"},
 	})))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Identity != testDriver || !slices.Equal(m.Parts["queue"].Command, []string{"queue/mirum-github-queue", "-flag"}) {
+	if m.Identity != testDriver || !slices.Equal(m.Parts["queue"].Command, []string{"queue/main", "-flag"}) {
 		t.Fatalf("manifest=%+v", m)
 	}
 	for name, document := range map[string]string{
 		"command outside part": ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"worker/x"}}),
 		"escaping command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
 		"empty command":        ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {}}),
+		"incompatible driver":  strings.Replace(ct.Manifest(t, testDriver, testVersion, nil), `"protocol":1`, `"protocol":2`, 1),
+		"incompatible monitor": strings.Replace(ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "linux", Arch: "amd64", ABI: "any"}, testVersion, nil), `"protocol":1`, `"protocol":2`, 1),
 		"bad version":          ct.Manifest(t, testDriver, "latest", nil),
 		"monitor abi":          ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
 		"unknown part member":  strings.Replace(ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
@@ -47,7 +71,8 @@ func TestParseManifest(t *testing.T) {
 func TestCheck(t *testing.T) {
 	path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 	entry := Entry{Identity: testDriver, SHA256: sha}
-	if _, err := Check(path, entry, testVersion); err != nil {
+	release := Release{Product: "mirum", Version: testVersion, Commit: "0123"}
+	if _, err := Check(path, entry, &release); err != nil {
 		t.Fatal(err)
 	}
 	other := entry
@@ -56,14 +81,16 @@ func TestCheck(t *testing.T) {
 	tampered.SHA256 = strings.Repeat("0", 64)
 	for name, test := range map[string]struct {
 		entry   Entry
-		version string
+		release Release
 	}{
-		"identity": {other, testVersion},
-		"version":  {entry, "1.2.4"},
-		"checksum": {tampered, testVersion},
+		"identity": {other, release},
+		"version":  {entry, Release{Product: "mirum", Version: "1.2.4", Commit: "0123"}},
+		"product":  {entry, Release{Product: "acme", Version: testVersion, Commit: "0123"}},
+		"commit":   {entry, Release{Product: "mirum", Version: testVersion, Commit: "4567"}},
+		"checksum": {tampered, release},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Check(path, test.entry, test.version); !errors.Is(err, ErrInvalid) {
+			if _, err := Check(path, test.entry, &test.release); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("err=%v", err)
 			}
 		})
@@ -93,9 +120,9 @@ func TestExtract(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		for name, want := range map[string]os.FileMode{
-			"worker/mirum-github-worker": 0o755,
-			"worker/externals/data":      0o644,
-			".":                          0o755 | os.ModeDir,
+			"worker/main":           0o755,
+			"worker/externals/data": 0o644,
+			".":                     0o755 | os.ModeDir,
 		} {
 			info, err := os.Stat(filepath.Join(dest, name))
 			if err != nil {
@@ -123,7 +150,7 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		"absolute link":  ct.Symlink("worker/link", "/etc/passwd"),
 		"hard link":      {Header: tar.Header{Name: "worker/hard", Typeflag: tar.TypeLink, Linkname: "worker/data"}},
 		"device":         {Header: tar.Header{Name: "worker/device", Typeflag: tar.TypeChar}},
-		"duplicate file": ct.File("worker/mirum-github-worker", "again", 0o755),
+		"duplicate file": ct.File("worker/main", "again", 0o755),
 	} {
 		t.Run(name, func(t *testing.T) {
 			entries := append(driverEntries(t), entry)
@@ -139,7 +166,7 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		})
 	}
 	t.Run("link through directory link", func(t *testing.T) {
-		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0o644))
+		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/main", "x", 0o644))
 		path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0o755, -1); err == nil {
 			t.Fatal("write through a directory link was accepted")

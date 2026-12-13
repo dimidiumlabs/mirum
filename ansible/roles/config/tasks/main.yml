@@ -63,6 +63,13 @@
   changed_when: true
   when: ansible_check_mode and not _mirum_service_ready
 
+- name: Restart after a component update
+  ansible.builtin.debug:
+    msg: Installed components changed.
+  when: _mirum_service_components_result is defined and _mirum_service_components_result is changed
+  changed_when: true
+  notify: mirum service restart
+
 - name: Configure on this OS
   ansible.builtin.include_tasks:
     file: "{{ 'windows' if _mirum_service_os == 'windows' else 'unix' }}.yml"

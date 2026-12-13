@@ -34,7 +34,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 from python.runfiles import runfiles
 
 IMMUTABLE = "public, max-age=31536000, immutable"
-INDEX = "mirum/index.json"
 INDEX_CACHE = "public, max-age=60, must-revalidate"
 RESERVED = {"manifest.json", "manifest.json.asc", "VERSION"}
 SIGNED = ["manifest.json.asc", "manifest.json"]
@@ -127,7 +126,12 @@ class Storage:
 
 def parse_manifest(raw):
     manifest = json.loads(raw)
-    if manifest["schemaVersion"] != 2 or manifest["product"] != "mirum":
+    if (
+        manifest["schemaVersion"] != 2
+        or not re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", manifest["product"])
+        or type(manifest["protocol"]) is not int
+        or manifest["protocol"] < 1
+    ):
         raise ValueError("Unsupported build manifest")
     version_key(manifest["version"])
     if not re.fullmatch(r"[0-9a-fA-F]{40}", manifest["commit"]):
@@ -159,8 +163,8 @@ def release_ref(version, ref):
     raise ValueError(f"Ref {ref or '(none)'} does not publish version {version}")
 
 
-def read_index(storage):
-    raw, etag = storage.read_versioned(INDEX)
+def read_index(storage, product):
+    raw, etag = storage.read_versioned(f"{product}/index.json")
     if raw is None:
         return {"schemaVersion": 1, "channels": {}, "versions": []}, etag
     index = json.loads(raw)
@@ -168,34 +172,37 @@ def read_index(storage):
         index["schemaVersion"] != 1
         or not isinstance(index["channels"], dict)
         or not isinstance(index["versions"], list)
+        or not isinstance(index.get("protocols", {}), dict)
     ):
         raise ValueError("Unsupported publication index")
     for version in index["versions"]:
         version_key(version)
-    if any(
-        channel not in {"stable", "dev"} or version not in index["versions"]
-        for channel, version in index["channels"].items()
-    ):
-        raise ValueError("Index channels must reference listed versions")
+    for channels in [index["channels"], *index.get("protocols", {}).values()]:
+        if not isinstance(channels, dict) or any(
+            channel not in {"stable", "dev"} or version not in index["versions"]
+            for channel, version in channels.items()
+        ):
+            raise ValueError("Index channels must reference listed versions")
     return index, etag
 
 
-def update_index(storage, versions, channels=None):
-    versions = set(versions)
-    for version in versions:
-        version_key(version)
+def update_index(storage, manifest, channel=None):
+    product, version = manifest["product"], manifest["version"]
     for _ in range(8):
-        index, etag = read_index(storage)
+        index, etag = read_index(storage, product)
         previous = json.dumps(index, sort_keys=True)
         index["versions"] = sorted(
-            set(index["versions"]) | versions,
+            set(index["versions"]) | {version},
             key=lambda version: (version_key(version), version),
             reverse=True,
         )
-        for channel, version in (channels or {}).items():
-            if channel not in {"stable", "dev"} or version not in index["versions"]:
-                raise ValueError("Channel must reference a listed version")
-            current = index["channels"].get(channel)
+        targets = []
+        if channel:
+            targets.append(index["channels"])
+            protocols = index.setdefault("protocols", {})
+            targets.append(protocols.setdefault(str(manifest["protocol"]), {}))
+        for channels in targets:
+            current = channels.get(channel)
             if current is not None:
                 old, new = version_key(current), version_key(version)
                 if old > new:
@@ -204,14 +211,14 @@ def update_index(storage, versions, channels=None):
                     raise ValueError(
                         f"Channel {channel} has a different build with equal version precedence"
                     )
-            index["channels"][channel] = version
+            channels[channel] = version
         if etag is not None and json.dumps(index, sort_keys=True) == previous:
             return index
         condition = {"IfMatch": etag} if etag is not None else {"IfNoneMatch": "*"}
         try:
             storage.client.put_object(
                 Bucket=storage.bucket,
-                Key=INDEX,
+                Key=f"{product}/index.json",
                 Body=(json.dumps(index, indent=2, sort_keys=True) + "\n").encode(),
                 ContentType="application/json",
                 CacheControl=INDEX_CACHE,
@@ -245,7 +252,7 @@ def publish(storage, directory, manifest, keyring):
     if keyring is None:
         raise ValueError("--keyring is required when uploading a build")
     verify_signature(directory, keyring)
-    prefix = f"mirum/builds/{manifest['version']}"
+    prefix = f"{manifest['product']}/builds/{manifest['version']}"
     names = artifact_names(manifest)
     for artifact in manifest["artifacts"]:
         name = artifact["filename"]
@@ -287,17 +294,19 @@ def publish(storage, directory, manifest, keyring):
         storage.immutable(
             f"{prefix}/{name}", (directory / name).read_bytes(), content_type
         )
-    update_index(storage, [manifest["version"]])
+    update_index(storage, manifest)
     print(f"Published {prefix}")
 
 
 def promote(storage, channel, manifest, raw_manifest):
     if (
-        storage.read(f"mirum/builds/{manifest['version']}/manifest.json")
+        storage.read(
+            f"{manifest['product']}/builds/{manifest['version']}/manifest.json"
+        )
         != raw_manifest
     ):
         raise ValueError("Build manifest must be published before promoting a channel")
-    index = update_index(storage, [manifest["version"]], {channel: manifest["version"]})
+    index = update_index(storage, manifest, channel)
     print(f"Channel {channel}: {index['channels'][channel]}")
 
 
@@ -330,8 +339,9 @@ def signing_keyring(public_url, key_id):
 
 
 def publish_s3(directory, manifest, raw_manifest, channel):
+    product = manifest["product"]
     storage = Storage()
-    index, _ = read_index(storage)
+    index, _ = read_index(storage, product)
     if channel == "dev":
         current = index["channels"].get("dev")
         if current is not None:
@@ -414,7 +424,9 @@ def publish_github(directory, manifest, channel, tag, changelog):
     if not (directory / "manifest.json.asc").stat().st_size:
         raise ValueError("Missing manifest.json.asc")
     files = [*artifact_names(manifest), *SIGNED]
-    mirror = f"{require('S3_PUBLIC_URL').rstrip('/')}/mirum/builds/{version}"
+    mirror = (
+        f"{require('S3_PUBLIC_URL').rstrip('/')}/{manifest['product']}/builds/{version}"
+    )
     link = f"**Public mirror:** [Build manifest]({mirror}/manifest.json)"
 
     if channel == "dev":
@@ -440,7 +452,9 @@ def publish_github(directory, manifest, channel, tag, changelog):
                 "-f",
                 f"sha={commit}",
             )
-        changes = release_notes(repo, tag, changelog_notes(changelog, "Unreleased"))
+        changes = release_notes(
+            repo, tag, changelog_notes(changelog, "Unreleased") if changelog else ""
+        )
         summary = f"Development build {version} from commit {commit}."
         body = "\n\n".join(part for part in (summary, changes, link) if part)
         action = (
@@ -460,8 +474,8 @@ def publish_github(directory, manifest, channel, tag, changelog):
             "--latest=false",
         )
     else:
-        changes = changelog_notes(changelog, version)
-        if not changes:
+        changes = changelog_notes(changelog, version) if changelog else ""
+        if changelog and not changes:
             raise ValueError(f"docs/changelog.rst has no notes under {version}")
         body = f"{release_notes(repo, tag, changes)}\n\n{link}"
         existing = gh_json("release", "view", tag, "--json", "isDraft")
@@ -479,7 +493,8 @@ def publish_github(directory, manifest, channel, tag, changelog):
                 "--verify-tag",
                 "--draft",
                 "--title",
-                version,
+                version if changelog else tag,
+                *([] if changelog else ["--latest=false"]),
                 "--notes",
                 body,
             )
@@ -541,9 +556,15 @@ def main():
     if args.command == "s3":
         publish_s3(directory, manifest, raw_manifest, channel)
     elif args.command == "github":
-        changelog = Path("docs/changelog.rst").read_text()
+        changelog = (
+            Path("docs/changelog.rst").read_text()
+            if manifest["product"] == "mirum"
+            else None
+        )
         publish_github(directory, manifest, channel, tag, changelog)
     else:
+        if manifest["product"] != "mirum":
+            raise ValueError("Only Mirum publishes an Ansible collection")
         publish_galaxy(directory, manifest, channel)
 
 

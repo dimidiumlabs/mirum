@@ -191,8 +191,8 @@ pkg_files(
     srcs = [":worker"],
     attributes = pkg_attributes(mode = "0755"),
     renames = select({
-        "@platforms//os:windows": {":worker": "mirum-github-worker.exe"},
-        "//conditions:default": {":worker": "mirum-github-worker"},
+        "@platforms//os:windows": {":worker": "main.exe"},
+        "//conditions:default": {":worker": "main"},
     }),
     strip_prefix = strip_prefix.files_only(),
 )

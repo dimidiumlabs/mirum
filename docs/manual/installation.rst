@@ -28,9 +28,9 @@ per call. Run package, identity, secret and config in that order; no role invoke
 the others. Identity and secret preparation can use the installed CLI without
 requiring a running daemon.
 Each collection archive pins the filename and SHA-256 hash of one mirum
-release's engine archive. The package role then runs
-``mirum components install``, which downloads the monitor and drivers from
-the same mirror and verifies them against the signed release manifest.
+release's engine archive. With ``mirum_components`` set, the package role runs
+``mirum components install``. The CLI verifies the signed Mirum manifest for
+each requested release.
 On the Ansible controller (Linux or macOS), use a fresh working directory
 with ``curl``, ``gpg`` and ``jq`` installed.
 
@@ -82,6 +82,8 @@ URL. Prepare the token using `GitHub access <./github-auth.rst>`__.
          private: true
      roles:
        - role: dimidiumlabs.mirum.package
+         vars:
+           mirum_components: [monitor, driver-github]
        - role: dimidiumlabs.mirum.identity
          vars:
            mirum_identity_name: mirum-build
@@ -174,9 +176,9 @@ Manual installation
 
 Use a fresh working directory and the same shell session. A release consists
 of component archives: the engine (daemon, CLI, service definitions and
-hooks), the monitor and the drivers. Download and verify the engine for
+hooks), monitor and GitHub driver. Download and verify the engine for
 your platform and install its files. The CLI then downloads the other
-components, verifies them against the signed manifest and records them for the daemon.
+components, verifies them against their signed manifests and records them for the daemon.
 Configure and start the service below.
 
 Download
@@ -348,7 +350,7 @@ Installation
 
    .. code-block:: powershell
 
-      Copy-Item .\engine\mirum.exe, .\engine\mirum-daemon.exe -Destination $installRoot -Force
+      Copy-Item .\engine\cli\mirum.exe, .\engine\daemon\mirum-daemon.exe -Destination $installRoot -Force
 
    Register the native service on the first installation only:
 
@@ -378,11 +380,11 @@ Installation
       icacls "$dataRoot\state" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
       icacls "$dataRoot\logs" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
 
-   Install the monitor and drivers of this release:
+   Install the monitor and the GitHub driver:
 
    .. code-block:: powershell
 
-      & "$installRoot\mirum.exe" components install --os windows --arch $arch
+      & "$installRoot\mirum.exe" components install --os windows --arch $arch monitor driver-github
 
    macOS
    ~~~~~
@@ -392,11 +394,11 @@ Installation
 
    .. code-block:: sh
 
-      sudo ./engine/scripts/preinstall.sh
+      sudo ./engine/daemon/scripts/preinstall.sh
       sudo install -d -m 0755 -o root -g wheel /usr/local/bin
-      sudo install -m 0755 -o root -g wheel engine/mirum engine/mirum-daemon /usr/local/bin/
-      sudo /usr/local/bin/mirum components install --os darwin --arch "$arch"
-      sudo install -m 0644 -o root -g wheel engine/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+      sudo install -m 0755 -o root -g wheel engine/cli/mirum engine/daemon/mirum-daemon /usr/local/bin/
+      sudo /usr/local/bin/mirum components install --os darwin --arch "$arch" monitor driver-github
+      sudo install -m 0644 -o root -g wheel engine/daemon/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
       sudo plutil -lint /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
    Linux / Systemd
@@ -406,7 +408,7 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0644 -o root -g root engine/services/mirum.systemd /etc/systemd/system/mirum.service
+      sudo install -m 0644 -o root -g root engine/daemon/services/mirum.systemd /etc/systemd/system/mirum.service
       sudo systemctl daemon-reload
 
    Linux / OpenRC
@@ -416,14 +418,16 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0755 -o root -g root engine/services/mirum.alpine /etc/init.d/mirum
+      sudo install -m 0755 -o root -g root engine/daemon/services/mirum.alpine /etc/init.d/mirum
 
 Other Linux init systems require manual service setup.
 
 ``mirum components install`` writes ``components.json`` next to the daemon
 configuration and keeps the archives in ``archives`` under the state directory.
-Without component names it installs the monitor and every driver; name
-components, such as ``driver-github``, to install only those. The daemon
+With no arguments it installs only the monitor. The examples select the latest
+compatible stable release for both components. Use ``monitor@dev`` or
+``driver-github@dev`` for a development build. Pin a version by adding
+``@0.6.0`` to either name. The daemon
 verifies the recorded archives at startup and unpacks what it runs into the
 state directory. Restart the daemon after changing components. See
 `Components <../configuration.rst#components>`__ for mirrors and signing keys.
