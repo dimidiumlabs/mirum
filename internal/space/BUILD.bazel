@@ -31,7 +31,7 @@ go_library(
     embed = [":space_go_grpc"],
     deps = [
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/runtime",
         "//internal/slot",
         "@org_golang_google_grpc//:grpc",

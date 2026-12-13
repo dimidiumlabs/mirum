@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("//tools:platforms.bzl", "ARCH", "OS")
+load("//tools/check:sources.bzl", "check_sources")
+load("//tools/rules_service:component.bzl", "component_manifest")
+load("//tools/rules_service:service.bzl", "service")
+
+check_sources()
+
+component_manifest(
+    name = "controller_manifest",
+    kind = "controller",
+    os = OS,
+    arch = ARCH,
+    abi = "any",
+    tags = ["manual"],
+)
+
+# The controller is the host installation: daemon, CLI, service definitions,
+# hooks, example configuration and documentation.
+service(
+    name = "controller",
+    service = "mirum",
+    description = "Mirum",
+    deps = [
+        "//:docs_sources",
+        "//:licenses",
+        "//engine/mirum",
+    ],
+    os = OS,
+    arch = ARCH,
+    bin = "//engine/mirum-daemon",
+    executable = "mirum-daemon",
+    privileged = True,
+    args = [
+        "-config",
+        "{config}",
+    ],
+    config = "//engine/mirum-daemon:pkg/daemon.json",
+    manifest = ":controller_manifest",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

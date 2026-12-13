@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"google.golang.org/grpc"
 )
@@ -157,7 +157,7 @@ func (c *Daemon) Connect(ctx context.Context, conn net.Conn, config *Config) err
 	return nil
 }
 
-func (c *Daemon) Start(ctx context.Context, name string, payload []byte) (provider.Run, error) {
+func (c *Daemon) Start(ctx context.Context, name string, payload []byte) (driver.Run, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (c *Daemon) Start(ctx context.Context, name string, payload []byte) (provid
 	r := &run{stream: stream, cancel: cancel, writes: make(chan struct{}, 1), done: make(chan error, 1), finished: make(chan struct{})}
 	r.writes <- struct{}{}
 	go r.read()
-	if err := r.send(ctx, &RunCommand{Command: &RunCommand_Start{Start: &StartRequest{Provider: name, Payload: payload}}}); err != nil {
+	if err := r.send(ctx, &RunCommand{Command: &RunCommand_Start{Start: &StartRequest{Driver: name, Payload: payload}}}); err != nil {
 		cancel()
 		return nil, err
 	}
@@ -230,7 +230,7 @@ func (c *Daemon) State(ctx context.Context) (State, error) {
 	}
 }
 
-var _ provider.Run = (*run)(nil)
+var _ driver.Run = (*run)(nil)
 
 type run struct {
 	stream   grpc.BidiStreamingClient[RunCommand, RunEvent]
@@ -238,14 +238,14 @@ type run struct {
 	writes   chan struct{}
 	done     chan error
 	finished chan struct{}
-	result   provider.Result
+	result   driver.Result
 	data     []byte
 	err      error
 }
 
 func (r *run) read() {
 	defer r.cancel()
-	r.result = provider.Unknown
+	r.result = driver.Unknown
 	event, err := r.stream.Recv()
 	if err == nil {
 		switch {
@@ -253,7 +253,7 @@ func (r *run) read() {
 			r.err = event.GetFinishError().Error.Err()
 		case event.GetFinishResult() != nil && event.GetFinishResult().Result <= 65535:
 			result := event.GetFinishResult()
-			r.result, r.data = provider.Result(result.Result), result.Data
+			r.result, r.data = driver.Result(result.Result), result.Data
 		default:
 			err = errors.New("invalid Run event")
 		}
@@ -267,12 +267,12 @@ func (r *run) read() {
 	close(r.done)
 }
 func (r *run) Done() <-chan error { return r.done }
-func (r *run) Result() (provider.Result, []byte) {
+func (r *run) Result() (driver.Result, []byte) {
 	select {
 	case <-r.finished:
 		return r.result, r.data
 	default:
-		return provider.Unknown, nil
+		return driver.Unknown, nil
 	}
 }
 
@@ -315,22 +315,22 @@ func (r *run) send(ctx context.Context, command *RunCommand) error {
 	}
 	return err
 }
-func (r *run) Stop(ctx context.Context, reason provider.StopReason) error {
+func (r *run) Stop(ctx context.Context, reason driver.StopReason) error {
 	var kind RunStopReason
 	switch reason {
-	case provider.StopCancel:
+	case driver.StopCancel:
 		kind = RunStopReason_CANCEL
-	case provider.StopShutdown:
+	case driver.StopShutdown:
 		kind = RunStopReason_SHUTDOWN
-	case provider.StopForce:
+	case driver.StopForce:
 		kind = RunStopReason_FORCE
 	default:
-		return provider.ErrInvalidStopReason
+		return driver.ErrInvalidStopReason
 	}
 	if err := r.send(ctx, &RunCommand{Command: &RunCommand_Stop{Stop: &StopRequest{Reason: kind}}}); err != nil {
 		return err
 	}
-	if reason != provider.StopForce {
+	if reason != driver.StopForce {
 		return nil
 	}
 	select {

@@ -22,7 +22,7 @@ Added
 - ``subcommand`` secret source, optional cache ``ttl`` for all secret sources,
   and externally signed GitHub App JWT authentication via ``jwt``.
 - Add ``mirum components install``, ``list``, ``verify`` and ``remove``. The CLI
-  downloads the monitor and provider archives of its own release for an explicit
+  downloads the monitor and driver archives of its own release for an explicit
   OS and architecture, verifies the signed checksum chain from the mirror and
   records them in the machine-written ``components.json``. The mirror URL and
   release signing key fingerprint are built in; the optional ``components``
@@ -57,7 +57,7 @@ Changed
   instead of ``LocalService``.
 - Reread GitHub credentials on authentication renewal; require exactly one of
   ``app``, ``pat`` or ``jwt``.
-- Re-license the GitHub provider, including its runner integration, tests, build
+- Re-license the GitHub driver, including its runner integration, tests, build
   files and patches, under MIT. Shared core and tooling remain BSD-3-Clause.
 - Rename the space monitor executable from ``hrcs`` to ``mirum-monitor``.
 - Use inherited control descriptors instead of filesystem sockets for monitor,
@@ -68,7 +68,7 @@ Changed
 - Reduce the per-message local gRPC limit from 64 MiB to 256 KiB in both
   directions, including serialized protobuf overhead.
 - Isolate GitHub acquisition and execution in ``mirum-github-queue`` and
-  ``mirum-github-worker`` provider processes. The ``mirum-daemon`` daemon coordinates
+  ``mirum-github-worker`` driver processes. The ``mirum-daemon`` daemon coordinates
   acquisition and routes jobs to a separate ``mirum-monitor`` monitor for each space.
   The worker replaces ``hrcw-github``.
 - Prepare space directories in ``mirum-monitor`` relative to its working directory.
@@ -78,22 +78,22 @@ Changed
   files before each job, and expose storage paths through ``MIRUM_*`` variables.
 - Pass runner settings and resource paths directly to the worker, without the
   former runner configuration environment variables. Ignore ``.env`` files
-  rather than loading them into provider processes.
+  rather than loading them into driver processes.
 - Require an explicit ``type`` for each forge; ``github`` is no longer implied.
 - Build ``mirum-github-queue`` without cgo, like ``mirum-daemon`` and
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
-  ``//cmd/provider-github:bundled-dotnet``.
+  ``//drivers/github:bundled-dotnet``.
 - Release each platform as separate component archives instead of one bundle:
   ``mirum-controller-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
   definitions, hooks and documentation), ``mirum-monitor-…`` and
-  ``mirum-provider-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
+  ``mirum-driver-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
   Each archive carries a ``manifest.json`` with its identity and part commands,
   replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
   and lists every component with its kind, name, OS, architecture and ABI.
-  ``//cmd:release`` builds a directory with the platform's named archives and
+  ``//:release`` builds a directory with the platform's named archives and
   ``VERSION``.
 - Install only the daemon and CLI from the controller archive, and the monitor
-  and providers with ``mirum components install``. The daemon verifies the
+  and drivers with ``mirum components install``. The daemon verifies the
   recorded archives at startup and in ``-config-check``, unpacks the monitor and
   Worker into root-owned ``unpacked/<sha256>`` directories under its state that
   space accounts can read, and each queue into ``queue/<sha256>``. It no longer
@@ -119,7 +119,7 @@ Fixed
   tags cannot reset the counter and block publication.
 - Isolate queue operation deadlines and cancellation from the shared session,
   so a timed-out Finish or Close does not lose unrelated job leases.
-- Report invalid provider configuration explicitly and stop the daemon with a
+- Report invalid driver configuration explicitly and stop the daemon with a
   nonzero exit status after draining jobs, instead of retrying indefinitely.
 - Preserve buffered terminal outcomes after worker exit and handle parent
   retirement racing the worker's final shutdown reply.

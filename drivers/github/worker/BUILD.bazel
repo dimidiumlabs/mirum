@@ -1,0 +1,233 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: MIT
+
+load("@bazel_skylib//rules:select_file.bzl", "select_file")
+load("@rules_go//go:def.bzl", "go_test")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("@rules_python//python:py_test.bzl", "py_test")
+load("//tools/check:sources.bzl", "check_sources")
+load(":runner.bzl", "worker_binary")
+
+check_sources(bazel = [
+    "BUILD.bazel",
+    "*.bzl",
+    "*.MODULE.bazel",
+])
+
+exports_files([
+    "BUILD.bazel",
+    "runner.bzl",
+] + glob([
+    "patch/*.patch",
+    "csharp/*",
+    "csharp-test/*",
+]))
+
+NODE_PLATFORMS = {
+    os + "_" + arch: (os, arch)
+    for os in [
+        "linux",
+        "darwin",
+        "win",
+    ]
+    for arch in [
+        "x64",
+        "arm64",
+    ]
+}
+
+[
+    config_setting(
+        name = "externals_files_" + platform,
+        constraint_values = [
+            "@platforms//os:" + {
+                "darwin": "osx",
+                "linux": "linux",
+                "win": "windows",
+            }[os],
+            "@platforms//cpu:" + {
+                "arm64": "aarch64",
+                "x64": "x86_64",
+            }[arch],
+        ],
+    )
+    for platform, (os, arch) in NODE_PLATFORMS.items()
+]
+
+NODE_DISTRIBUTIONS = [
+    (
+        "node" + major + "_" + platform + variant,
+        platform,
+        "@node" + major + "_" + (("linux_musl" if variant else "linux_glibc") if os == "linux" else os) + "_" + arch,
+        "externals/node" + major + variant,
+    )
+    for platform, (os, arch) in NODE_PLATFORMS.items()
+    for major in [
+        "20",
+        "24",
+    ]
+    for variant in ([
+        "",
+        "_alpine",
+    ] if os == "linux" else [""])
+]
+
+[
+    [
+        select_file(
+            name = "externals_files_" + target + "_license",
+            srcs = repo + "//:npm_files",
+            subpath = "bin/nodejs/LICENSE",
+        ),
+        pkg_files(
+            name = "externals_files_" + target,
+            srcs = [
+                repo + "//:node_bin",
+                ":externals_files_" + target + "_license",
+            ],
+            attributes = pkg_attributes(mode = "0755"),
+            prefix = prefix,
+            renames = {repo + "//:node_bin": "bin/node.exe"} if platform.startswith("win_") else {},
+            strip_prefix = strip_prefix.from_root("bin/nodejs"),
+        ),
+    ]
+    for target, platform, repo, prefix in NODE_DISTRIBUTIONS
+]
+
+pkg_filegroup(
+    name = "externals_files",
+    srcs = select({
+        ":externals_files_" + platform: [
+            ":externals_files_" + target
+            for target, target_platform, _, _ in NODE_DISTRIBUTIONS
+            if target_platform == platform
+        ]
+        for platform in NODE_PLATFORMS
+    }),
+    visibility = ["//visibility:public"],
+)
+
+RID = select({
+    "@platforms//os:linux": "linux",
+    "@platforms//os:osx": "osx",
+    "@platforms//os:windows": "win",
+}) + "-" + select({
+    "@platforms//cpu:aarch64": "arm64",
+    "@platforms//cpu:x86_64": "x64",
+})
+
+config_setting(
+    name = "bundled_dotnet",
+    flag_values = {"//drivers/github:bundled-dotnet": "true"},
+)
+
+py_binary(
+    name = "publish",
+    srcs = ["publish.py"],
+    legacy_create_init = False,
+)
+
+filegroup(
+    name = "worker_sources",
+    srcs = glob(["csharp/*"]),
+)
+
+filegroup(
+    name = "channel_test_sources",
+    srcs = glob(["csharp-test/*"]),
+)
+
+worker_binary(
+    name = "worker",
+    rid = RID,
+    self_contained = select({
+        ":bundled_dotnet": True,
+        "//conditions:default": False,
+    }),
+    visibility = ["//visibility:public"],
+)
+
+worker_binary(
+    name = "channel_test_binary",
+    channel_test = True,
+    rid = RID,
+    tags = ["manual"],
+    testonly = True,
+)
+
+py_test(
+    name = "runtime_config_test",
+    size = "small",
+    srcs = ["runtime_config_test.py"],
+    args = ["$(rootpath :worker)"],
+    data = [":worker"],
+)
+
+go_test(
+    name = "worker_test",
+    size = "small",
+    srcs = ["rpc_test.go"],
+    args = [
+        "-worker=$(rlocationpath :worker)",
+        "-channel-test=$(rlocationpath :channel_test_binary)",
+    ],
+    data = [
+        ":channel_test_binary",
+        ":worker",
+    ],
+    deps = [
+        "//internal/config",
+        "//internal/driver",
+        "//internal/runtime",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+        "@rules_go//go/runfiles",
+    ],
+)
+
+pkg_files(
+    name = "worker_binary",
+    srcs = [":worker"],
+    attributes = pkg_attributes(mode = "0755"),
+    renames = select({
+        "@platforms//os:windows": {":worker": "mirum-github-worker.exe"},
+        "//conditions:default": {":worker": "mirum-github-worker"},
+    }),
+    strip_prefix = strip_prefix.files_only(),
+)
+
+pkg_files(
+    name = "worker_scripts",
+    srcs = [
+        "@actions_runner//:Misc/layoutbin/hashFiles/index.js",
+        "@actions_runner//:Misc/layoutbin/macos-run-invoker.js",
+    ],
+    prefix = "scripts",
+    renames = {
+        "@actions_runner//:Misc/layoutbin/hashFiles/index.js": "hashFiles.js",
+        "@actions_runner//:Misc/layoutbin/macos-run-invoker.js": "macosRunInvoker.js",
+    },
+    strip_prefix = strip_prefix.files_only(),
+)
+
+pkg_files(
+    name = "worker_metadata",
+    srcs = [
+        "@actions_runner//:runnerversion",
+        "@actions_runner_license//file",
+    ],
+    renames = {"@actions_runner//:runnerversion": "VERSION"},
+    strip_prefix = strip_prefix.files_only(),
+)
+
+pkg_filegroup(
+    name = "worker_files",
+    srcs = [
+        ":externals_files",
+        ":worker_binary",
+        ":worker_metadata",
+        ":worker_scripts",
+    ],
+    visibility = ["//drivers/github:__pkg__"],
+)

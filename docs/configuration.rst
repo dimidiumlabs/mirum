@@ -41,7 +41,7 @@ Contents
 - `Host settings <#host-settings>`__
 - `Components <#components>`__
 - `Spaces and forges <#spaces-and-forges>`__
-- `GitHub provider <#github-provider>`__
+- `GitHub driver <#github-driver>`__
 - `Resources <#resources>`__
 - `Secrets <#secrets>`__
 - `Ansible variables <#ansible-variables>`__
@@ -67,13 +67,13 @@ Host settings
      - Named pools of identical slots, each assigned to one space.
    * - ``forges``
      - No forges
-     - Named provider connections, each assigned to one slot pool.
+     - Named driver connections, each assigned to one slot pool.
    * - ``directories.logs``
      - ``./mirum/log``
      - Parent of per-job diagnostics under ``jobs/``.
 
 Relative paths use the daemon's working directory, not the config file's
-directory, except on Unix where provider credential file paths use the ``mirum``
+directory, except on Unix where driver credential file paths use the ``mirum``
 account's home. The supplied services use their state directory
 as working directory. Keep state and job directory paths free of spaces on macOS.
 The Ansible role supplies installation-specific defaults for these paths;
@@ -82,11 +82,11 @@ the table above describes the daemon's own defaults.
 Components
 ----------
 
-The daemon starts the monitor and providers from component archives that
+The daemon starts the monitor and drivers from component archives that
 ``mirum components install`` downloads and records in the components file. At
 startup, and with ``-config-check``, the daemon verifies every recorded archive
 against its SHA-256 and the daemon version, and requires the monitor when spaces
-are configured and a provider for each forge type. It unpacks what it runs into
+are configured and a driver for each forge type. It unpacks what it runs into
 ``unpacked`` and ``queue`` under its working directory and removes unpacked
 directories that are no longer recorded. Each component must be recorded once
 for the host platform; install a single Linux ABI.
@@ -117,8 +117,8 @@ configuration directory, or from ``--config``.
 The CLI installs components of its own version only:
 
 - ``mirum components install --os OS --arch ARCH [--abi ABI,...] [COMPONENT...]``
-  downloads, verifies and records the monitor and every provider, or the named
-  components, such as ``provider-github``. ``--archives`` selects the archive
+  downloads, verifies and records the monitor and every driver, or the named
+  components, such as ``driver-github``. ``--archives`` selects the archive
   directory, ``archives`` under the state directory by default; ``--mirror`` and
   ``--signing-key`` override the configuration.
 - ``mirum components list`` shows the recorded components.
@@ -195,13 +195,13 @@ absolute paths in ``MIRUM_SPACE_DIR_CACHE``, ``MIRUM_SPACE_DIR_LOG``,
 destroy each slot after its Run. The current space type is ``host`` and slot
 type is ``pgroup``; these are also the defaults when omitted.
 
-Each forge has a unique ``id``, a ``slot`` reference, a required provider
-``type``, and provider-specific fields at the same level. Currently ``github``
+Each forge has a unique ``id``, a ``slot`` reference, a required driver
+``type``, and driver-specific fields at the same level. Currently ``github``
 is supported.
 Reusable slots can pass between forges sharing a pool. Use separate spaces
 to keep their workspaces separate.
 
-GitHub provider
+GitHub driver
 ---------------
 
 The following fields belong directly to a GitHub forge.
@@ -335,7 +335,7 @@ Ansible variables
      - HTTP(S) URL or absolute directory on the Ansible controller with the mirror layout: ``packages.gpg`` and ``mirum/builds/<version>/``.
    * - ``mirum_components``
      - ``[]``
-     - Package: component slugs to install, such as ``provider-github``; empty installs the monitor and every provider. Linux hosts get the glibc builds.
+     - Package: component slugs to install, such as ``driver-github``; empty installs the monitor and every driver. Linux hosts get the glibc builds.
    * - ``mirum_remove_data``
      - ``false``
      - With ``absent``, also delete ``daemon.json``, ``components.json``, state and logs at default locations. Secret files are retained.

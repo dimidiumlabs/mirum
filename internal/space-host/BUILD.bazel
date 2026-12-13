@@ -16,7 +16,7 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//internal/config",
-        "//internal/provider",
+        "//internal/driver",
         "//internal/runtime",
         "//internal/space",
         "@org_golang_google_protobuf//proto",
@@ -29,7 +29,7 @@ go_test(
     srcs = glob(["*_test.go"]),
     embed = [":space-host"],
     deps = [
-        "//internal/provider",
+        "//internal/driver",
         "//internal/runtime",
         "//internal/space",
         "@org_golang_google_grpc//:grpc",

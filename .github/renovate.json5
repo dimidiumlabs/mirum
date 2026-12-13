@@ -42,7 +42,7 @@
       depNameTemplate: "actions/runner",
       versioningTemplate: "semver",
       extractVersionTemplate: "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
-      managerFilePatterns: ["/^cmd/provider-github/worker/DEPS\\.MODULE\\.bazel$/"],
+      managerFilePatterns: ["/^drivers/github/worker/DEPS\\.MODULE\\.bazel$/"],
       matchStrings: ['RUNNER_VERSION = "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
     },
     {
@@ -53,7 +53,7 @@
       depNameTemplate: "node{{{runtimeMajor}}}",
       packageNameTemplate: "node",
       versioningTemplate: "node",
-      managerFilePatterns: ["/^cmd/provider-github/worker/DEPS\\.MODULE\\.bazel$/"],
+      managerFilePatterns: ["/^drivers/github/worker/DEPS\\.MODULE\\.bazel$/"],
       matchStrings: [
         '"(?<runtimeMajor>\\d+)": \\("(?<currentValue>\\d+\\.\\d+\\.\\d+)", "[a-f0-9]{64}", "[a-f0-9]{64}"\\)',
       ],
@@ -224,7 +224,7 @@
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh node-lock"],
         executionMode: "branch",
-        fileFilters: ["cmd/provider-github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
+        fileFilters: ["drivers/github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
       },
     },
 
@@ -236,13 +236,13 @@
       // Prepare the draft immediately; compatibility is reviewed by hand.
       minimumReleaseAge: "0 days",
       prBodyNotes: [
-        "Manual review required: compare upstream changes with `cmd/provider-github/queue/internal/listener`, verify the semantics of `cmd/provider-github/worker/patch/`, and check Node runtime requirements before marking this draft ready.",
+        "Manual review required: compare upstream changes with `drivers/github/queue/internal/listener`, verify the semantics of `drivers/github/worker/patch/`, and check Node runtime requirements before marking this draft ready.",
       ],
       skipArtifactsUpdate: true,
       postUpgradeTasks: {
         commands: ["tools/renovate/cmd.sh runner-lock"],
         executionMode: "branch",
-        fileFilters: ["cmd/provider-github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
+        fileFilters: ["drivers/github/worker/DEPS.MODULE.bazel", "MODULE.bazel.lock"],
       },
     },
   ],

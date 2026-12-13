@@ -29,7 +29,7 @@ the others. Identity and secret preparation can use the installed CLI without
 requiring a running daemon.
 Each collection archive pins the filename and SHA-256 hash of one mirum
 release's controller archive. The package role then runs
-``mirum components install``, which downloads the monitor and providers from
+``mirum components install``, which downloads the monitor and drivers from
 the same mirror and verifies them against the signed checksums. On the Ansible controller (Linux or macOS), use a fresh
 working directory with ``curl`` installed to download and install the collection
 for this version of mirum:
@@ -179,7 +179,7 @@ Manual installation
 
 Use a fresh working directory and the same shell session. A release consists
 of component archives: the controller (daemon, CLI, service definitions and
-hooks), the monitor and the providers. Download and verify the controller for
+hooks), the monitor and the drivers. Download and verify the controller for
 your platform and install its files. The CLI then downloads the other
 components, verifies their signed checksums and records them for the daemon.
 Configure and start the service below.
@@ -362,7 +362,7 @@ Installation
       icacls "$dataRoot\state" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
       icacls "$dataRoot\logs" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 'NT SERVICE\mirum:(OI)(CI)M'
 
-   Install the monitor and providers of this release:
+   Install the monitor and drivers of this release:
 
    .. code-block:: powershell
 
@@ -406,8 +406,8 @@ Other Linux init systems require manual service setup.
 
 ``mirum components install`` writes ``components.json`` next to the daemon
 configuration and keeps the archives in ``archives`` under the state directory.
-Without component names it installs the monitor and every provider; name
-components, such as ``provider-github``, to install only those. The daemon
+Without component names it installs the monitor and every driver; name
+components, such as ``driver-github``, to install only those. The daemon
 verifies the recorded archives at startup and unpacks what it runs into the
 state directory. Restart the daemon after changing components. See
 `Components <../configuration.rst#components>`__ for mirrors and signing keys.

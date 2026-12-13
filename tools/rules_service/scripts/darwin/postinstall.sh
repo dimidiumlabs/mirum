@@ -16,6 +16,6 @@ if [ -f @SHELL_CONFIG@ ]; then
   chmod 0640 @SHELL_CONFIG@
 fi
 
-# Do not enable or start jobs before providers and secrets are configured.
+# Do not enable or start jobs before drivers and secrets are configured.
 plist=/Library/LaunchDaemons/io.dimidiumlabs.@NAME@.plist
 if [ -f "$plist" ]; then plutil -lint -s "$plist"; fi

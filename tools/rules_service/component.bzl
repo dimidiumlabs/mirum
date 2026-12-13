@@ -15,7 +15,7 @@ load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_fil
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//tools:platforms.bzl", "ARCH", "OS")
 
-KINDS = ["controller", "monitor", "provider"]
+KINDS = ["controller", "monitor", "driver"]
 
 def _manifest_impl(ctx):
     parts = {}
@@ -75,7 +75,7 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
 
     Args:
         name: Archive target name; the archive is NAME.tar.gz.
-        kind: Component kind: controller, monitor or provider.
+        kind: Component kind: controller, monitor or driver.
         parts: Part directory name to (files, command). files are rules_pkg
             mappings placed under the part directory; command is relative to
             the archive root, naming the executable without .exe.

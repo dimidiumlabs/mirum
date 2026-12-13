@@ -10,7 +10,7 @@ import (
 	"os"
 	"sync"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/slot"
 )
@@ -30,7 +30,7 @@ type Environment interface {
 type Slot struct {
 	environment   Environment
 	group         *runtime.Group
-	launch        func(context.Context, *Slot, provider.Job) (provider.Run, error)
+	launch        func(context.Context, *Slot, driver.Job) (driver.Run, error)
 	mu            sync.Mutex
 	active        *run
 	status        slot.Status
@@ -40,25 +40,25 @@ type Slot struct {
 	destroyErr    error
 }
 
-// New creates a process slot with trusted provider commands.
-func New(environment Environment, providers map[string]provider.ProcessConfig, pool *runtime.Pool) (*Slot, error) {
-	return newSlot(environment, func(ctx context.Context, target *Slot, job provider.Job) (provider.Run, error) {
-		config, ok := providers[job.Type()]
+// New creates a process slot with trusted driver commands.
+func New(environment Environment, drivers map[string]driver.ProcessConfig, pool *runtime.Pool) (*Slot, error) {
+	return newSlot(environment, func(ctx context.Context, target *Slot, job driver.Job) (driver.Run, error) {
+		config, ok := drivers[job.Type()]
 		if !ok {
-			return nil, fmt.Errorf("%w: %s", slot.ErrProviderUnavailable, job.Type())
+			return nil, fmt.Errorf("%w: %s", slot.ErrDriverUnavailable, job.Type())
 		}
 		payload, err := job.Marshal()
 		if err != nil {
 			return nil, err
 		}
-		return provider.StartWorker(ctx, config, payload, runtime.Command{
+		return driver.StartWorker(ctx, config, payload, runtime.Command{
 			Group: target.group, Dir: target.Cwd(), Env: target.environment.Environment(),
 			Stdout: os.Stdout, Stderr: os.Stderr,
 		}, pool)
 	})
 }
 
-func newSlot(environment Environment, launch func(context.Context, *Slot, provider.Job) (provider.Run, error)) (*Slot, error) {
+func newSlot(environment Environment, launch func(context.Context, *Slot, driver.Job) (driver.Run, error)) (*Slot, error) {
 	group, err := runtime.NewGroup()
 	if err != nil {
 		return nil, errors.Join(slot.ErrPrepare, err)
@@ -70,7 +70,7 @@ func (s *Slot) Cwd() string         { return s.environment.Cwd() }
 func (*Slot) Type() string          { return "pgroup" }
 func (s *Slot) Status() slot.Status { s.mu.Lock(); defer s.mu.Unlock(); return s.status }
 
-func (s *Slot) Run(ctx context.Context, job provider.Job) (provider.Run, error) {
+func (s *Slot) Run(ctx context.Context, job driver.Job) (driver.Run, error) {
 	s.mu.Lock()
 	if s.status != slot.Idle {
 		state := s.status
@@ -82,7 +82,7 @@ func (s *Slot) Run(ctx context.Context, job provider.Job) (provider.Run, error) 
 	}
 	if s.launch == nil {
 		s.mu.Unlock()
-		return nil, slot.ErrProviderUnavailable
+		return nil, slot.ErrDriverUnavailable
 	}
 	s.status = slot.Starting
 	ctx, cancel := context.WithCancel(ctx)
@@ -90,7 +90,7 @@ func (s *Slot) Run(ctx context.Context, job provider.Job) (provider.Run, error) 
 	s.preparing = make(chan struct{})
 	s.prepareCancel = cancel
 	s.mu.Unlock()
-	var local provider.Run
+	var local driver.Run
 	err := ctx.Err()
 	if err == nil {
 		err = s.environment.Prepare()
@@ -113,7 +113,7 @@ func (s *Slot) Run(ctx context.Context, job provider.Job) (provider.Run, error) 
 	if err != nil || local == nil {
 		s.mu.Unlock()
 		if local != nil {
-			err = errors.Join(err, local.Stop(context.Background(), provider.StopForce))
+			err = errors.Join(err, local.Stop(context.Background(), driver.StopForce))
 		}
 		s.mu.Lock()
 		if s.status < slot.Destroying {
@@ -152,7 +152,7 @@ func (s *Slot) Run(ctx context.Context, job provider.Job) (provider.Run, error) 
 	return r, nil
 }
 
-func (s *Slot) Stop(ctx context.Context, target provider.Run) error {
+func (s *Slot) Stop(ctx context.Context, target driver.Run) error {
 	r, ok := target.(*run)
 	if !ok || r.owner != s {
 		return slot.ErrUnknownRun
@@ -165,8 +165,8 @@ func (s *Slot) Stop(ctx context.Context, target provider.Run) error {
 		s.status = slot.Stopping
 	}
 	s.mu.Unlock()
-	// Closing this handle always targets its original provider Run.
-	stopErr := r.local.Stop(ctx, provider.StopForce)
+	// Closing this handle always targets its original driver Run.
+	stopErr := r.local.Stop(ctx, driver.StopForce)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -219,21 +219,21 @@ func (s *Slot) Destroy(ctx context.Context) error {
 
 type run struct {
 	owner    *Slot
-	local    provider.Run
+	local    driver.Run
 	done     chan error
 	finished chan struct{}
-	result   provider.Result
+	result   driver.Result
 	data     []byte
 	err      error
 }
 
 func (r *run) Done() <-chan error { return r.done }
-func (r *run) Result() (provider.Result, []byte) {
+func (r *run) Result() (driver.Result, []byte) {
 	select {
 	case <-r.finished:
 		return r.result, r.data
 	default:
-		return provider.Unknown, nil
+		return driver.Unknown, nil
 	}
 }
 func (r *run) command(ctx context.Context, send func(context.Context) error) error {
@@ -252,8 +252,8 @@ func (r *run) command(ctx context.Context, send func(context.Context) error) err
 	}
 	return err
 }
-func (r *run) Stop(ctx context.Context, reason provider.StopReason) error {
-	if reason == provider.StopForce {
+func (r *run) Stop(ctx context.Context, reason driver.StopReason) error {
+	if reason == driver.StopForce {
 		return r.owner.Stop(ctx, r)
 	}
 	return r.command(ctx, func(ctx context.Context) error { return r.local.Stop(ctx, reason) })

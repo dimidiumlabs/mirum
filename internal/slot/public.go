@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nikolay Govorov
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Package slot describes a reusable environment for executing provider Runs.
+// Package slot describes a reusable environment for executing driver Runs.
 package slot
 
 import (
 	"context"
 	"errors"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 )
 
 type Status uint16
@@ -23,13 +23,13 @@ const (
 )
 
 var (
-	ErrBusy                = errors.New("slot is busy")
-	ErrDestroyed           = errors.New("slot destroyed")
-	ErrUnknownRun          = errors.New("run does not belong to slot")
-	ErrProviderUnavailable = errors.New("provider unavailable in slot")
-	ErrInvalidRun          = errors.New("provider returned no Run")
-	ErrPrepare             = errors.New("slot preparation failed")
-	ErrUnknown             = errors.New("unknown slot error")
+	ErrBusy              = errors.New("slot is busy")
+	ErrDestroyed         = errors.New("slot destroyed")
+	ErrUnknownRun        = errors.New("run does not belong to slot")
+	ErrDriverUnavailable = errors.New("driver unavailable in slot")
+	ErrInvalidRun        = errors.New("driver returned no Run")
+	ErrPrepare           = errors.New("slot preparation failed")
+	ErrUnknown           = errors.New("unknown slot error")
 )
 
 type Slot interface {
@@ -39,11 +39,11 @@ type Slot interface {
 	Cwd() string
 	Status() Status
 
-	// Run executes a provider Job in this slot.
+	// Run executes a driver Job in this slot.
 	// Its context limits preparation, not the lifetime of the resulting Run.
-	Run(context.Context, provider.Job) (provider.Run, error)
+	Run(context.Context, driver.Job) (driver.Run, error)
 	// Stop targets this exact Run, waits for termination, and preserves the slot.
-	Stop(context.Context, provider.Run) error
+	Stop(context.Context, driver.Run) error
 
 	// Destroy stops execution and removes the environment and its contents.
 	Destroy(context.Context) error

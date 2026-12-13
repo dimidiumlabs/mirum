@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nikolay Govorov
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Messages describe one monitor generation. Provider payloads remain opaque.
+// Messages describe one monitor generation. Driver payloads remain opaque.
 package space
 
 import (
@@ -9,38 +9,38 @@ import (
 	"errors"
 	"fmt"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/slot"
 )
 
 const Version = 1
 
-// Only stable public errors cross IPC; provider errors retain their message.
+// Only stable public errors cross IPC; driver errors retain their message.
 var wireErrors = map[string]error{
 	"context.canceled": context.Canceled,
 	"context.deadline": context.DeadlineExceeded,
 
-	"slot.busy":                slot.ErrBusy,
-	"slot.destroyed":           slot.ErrDestroyed,
-	"slot.invalidRun":          slot.ErrInvalidRun,
-	"slot.prepare":             slot.ErrPrepare,
-	"slot.providerUnavailable": slot.ErrProviderUnavailable,
-	"slot.unknown":             slot.ErrUnknown,
-	"slot.unknownRun":          slot.ErrUnknownRun,
+	"slot.busy":              slot.ErrBusy,
+	"slot.destroyed":         slot.ErrDestroyed,
+	"slot.invalidRun":        slot.ErrInvalidRun,
+	"slot.prepare":           slot.ErrPrepare,
+	"slot.driverUnavailable": slot.ErrDriverUnavailable,
+	"slot.unknown":           slot.ErrUnknown,
+	"slot.unknownRun":        slot.ErrUnknownRun,
 
 	"space.closed":        ErrClosed,
 	"space.invalidConfig": ErrInvalidConfig,
 	"space.unavailable":   ErrUnavailable,
 	"space.unknown":       ErrUnknown,
 
-	"provider.closed":            provider.ErrClosed,
-	"provider.invalidConfig":     provider.ErrInvalidConfig,
-	"provider.invalidJob":        provider.ErrInvalidJob,
-	"provider.invalidStopReason": provider.ErrInvalidStopReason,
-	"provider.leaseLost":         provider.ErrLeaseLost,
-	"provider.unavailable":       provider.ErrUnavailable,
-	"provider.unknown":           provider.ErrUnknown,
-	"provider.unsupportedJob":    provider.ErrUnsupportedJob,
+	"driver.closed":            driver.ErrClosed,
+	"driver.invalidConfig":     driver.ErrInvalidConfig,
+	"driver.invalidJob":        driver.ErrInvalidJob,
+	"driver.invalidStopReason": driver.ErrInvalidStopReason,
+	"driver.leaseLost":         driver.ErrLeaseLost,
+	"driver.unavailable":       driver.ErrUnavailable,
+	"driver.unknown":           driver.ErrUnknown,
+	"driver.unsupportedJob":    driver.ErrUnsupportedJob,
 }
 
 func EncodeError(err error) *WireError {

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/provider"
+	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
-// The child implements only the monitor wire contract, with no slots or provider.
+// The child implements only the monitor wire contract, with no slots or driver.
 func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "space-test-exit" {
 		os.Exit(12)
@@ -183,7 +183,7 @@ func TestLazyStartupAndLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, data := run.Result()
-	if result != provider.Succeeded || !bytes.Equal(data, payload) {
+	if result != driver.Succeeded || !bytes.Equal(data, payload) {
 		t.Fatal("opaque job/result lost")
 	}
 	if state, err := s.State(t.Context()); err != nil || state != (space.State{Capacity: 2}) || s.Status() != space.Ready {
@@ -212,7 +212,7 @@ func TestLazyStartupAndLifecycle(t *testing.T) {
 	if err := <-next.Done(); err != nil {
 		t.Fatal(err)
 	}
-	if result, data := next.Result(); result != provider.Succeeded || !bytes.Equal(data, payload) || s.Status() != space.Ready {
+	if result, data := next.Result(); result != driver.Succeeded || !bytes.Equal(data, payload) || s.Status() != space.Ready {
 		t.Fatal("space did not restart successfully after Destroy")
 	}
 }
@@ -362,7 +362,7 @@ func TestStartupFailureCanRecover(t *testing.T) {
 	if err := <-run.Done(); err != nil {
 		t.Fatal(err)
 	}
-	if result, _ := run.Result(); result != provider.Succeeded {
+	if result, _ := run.Result(); result != driver.Succeeded {
 		t.Fatalf("replacement Run: %v", result)
 	}
 }
@@ -456,7 +456,7 @@ func TestLostMonitorFailsRunsAndRestarts(t *testing.T) {
 			if kind == "transport" {
 				s.Daemon.Close()
 			}
-			for _, lost := range []provider.Run{run, waiting} {
+			for _, lost := range []driver.Run{run, waiting} {
 				select {
 				case err := <-lost.Done():
 					if !errors.Is(err, space.ErrUnavailable) {
@@ -487,7 +487,7 @@ func TestLostMonitorFailsRunsAndRestarts(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, data := next.Result()
-			if result != provider.Succeeded || !bytes.Equal(data, payload) {
+			if result != driver.Succeeded || !bytes.Equal(data, payload) {
 				t.Fatalf("replacement Run: %v %q", result, data)
 			}
 			if s.child == oldProcess {

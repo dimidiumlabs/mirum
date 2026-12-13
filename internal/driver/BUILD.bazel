@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("@rules_go//proto:def.bzl", "go_proto_library")
+load("//tools/check:sources.bzl", "check_sources")
+
+check_sources()
+
+exports_files(
+    ["driver.proto"],
+    visibility = ["//drivers/github/worker:__pkg__"],
+)
+
+# gazelle:proto disable_global
+proto_library(
+    name = "driver_proto",
+    srcs = ["driver.proto"],
+)
+
+go_proto_library(
+    name = "driver_go_grpc",
+    compilers = [
+        "@rules_go//proto:go_proto",
+        "@rules_go//proto:go_grpc_v2",
+    ],
+    importpath = "dimidiumlabs.io/mirum/internal/driver",
+    proto = ":driver_proto",
+)
+
+go_library(
+    name = "driver",
+    srcs = glob(
+        ["*.go"],
+        exclude = ["*_test.go"],
+    ),
+    embed = [":driver_go_grpc"],  # keep
+    importpath = "dimidiumlabs.io/mirum/internal/driver",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/config",
+        "//internal/runtime",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "driver_test",
+    srcs = ["rpc_test.go"],
+    deps = [
+        ":driver",
+        "//internal/runtime",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//status",
+    ],
+)

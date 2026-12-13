@@ -20,7 +20,7 @@
   <key>WorkingDirectory</key>
   <string>@STATE@</string>
 
-  <!-- Explicitly enable after configuring providers and secrets. -->
+  <!-- Explicitly enable after configuring drivers and secrets. -->
   <key>Disabled</key>
   <true/>
 

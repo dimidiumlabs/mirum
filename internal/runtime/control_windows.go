@@ -19,7 +19,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Host monitors select a named pipe explicitly. External providers and workers
+// Host monitors select a named pipe explicitly. External drivers and workers
 // keep their inherited control handles, independent of stdio.
 type childControl struct {
 	inherited *inheritedControl
@@ -143,7 +143,7 @@ func (c *childControl) take(ctx context.Context, child *Child) (Connection, erro
 }
 
 // InternalConnection opens mirum-monitor's control channel and verifies the daemon's PID.
-// InheritedConnection's external provider ABI is unchanged.
+// InheritedConnection's external driver ABI is unchanged.
 func InternalConnection(ctx context.Context, args []string) (Connection, error) {
 	if len(args) != 2 || !strings.HasPrefix(args[0], "\\\\.\\pipe\\") {
 		return InheritedConnection(args)

@@ -59,7 +59,7 @@ class CollectionTest(unittest.TestCase):
             for kind, name, component_abi in (
                 ("controller", "controller", "any"),
                 ("monitor", "monitor", "any"),
-                ("provider", "github", abi),
+                ("driver", "github", abi),
             ):
                 self.write_component(
                     kind=kind, name=name, os=os_name, arch=arch, abi=component_abi
@@ -433,13 +433,13 @@ class CollectionTest(unittest.TestCase):
             output = self.play(play, variables, *args)
             self.assertRegex(output, r"\bchanged=0\b")
         self.assertEqual((root / "service").read_text(), "existing service definition")
-        self.play(play, {**variables, "mirum_components": ["provider-github"]})
+        self.play(play, {**variables, "mirum_components": ["driver-github"]})
         install = (
             f"components install --json --os linux --arch amd64 "
             f"--archives {root}/state/archives --mirror {ARTIFACT_SOURCE} --abi gnu,any"
         )
         self.assertEqual(
-            calls.read_text().splitlines(), [install, install + " provider-github"]
+            calls.read_text().splitlines(), [install, install + " driver-github"]
         )
         # A vendored mirror keeps the published layout on the host.
         for name in ("packages.gpg", f"mirum/builds/{VERSION}/manifest.json"):
@@ -459,18 +459,16 @@ class CollectionTest(unittest.TestCase):
                     "SHASUMS256",
                     "SHASUMS256.asc",
                     "manifest.json",
+                    f"mirum-driver-github-linux-amd64-gnu-{VERSION}.tar.gz",
                     f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz",
-                    f"mirum-provider-github-linux-amd64-gnu-{VERSION}.tar.gz",
                 )
             ]
             + ["./packages.gpg"],
         )
         output = self.play(
-            play, {**variables, "mirum_components": ["provider-forgejo"]}, expected=2
+            play, {**variables, "mirum_components": ["driver-forgejo"]}, expected=2
         )
-        self.assertIn(
-            "requested components for this platform: provider-forgejo", output
-        )
+        self.assertIn("requested components for this platform: driver-forgejo", output)
 
     def test_config_requires_package_and_explicit_state(self):
         self.install_collection()

@@ -2,7 +2,7 @@ GitHub access
 =============
 
 Choose where runners register, then give mirum credentials for that scope.
-The GitHub provider obtains and renews runner registration tokens; you do
+The GitHub driver obtains and renews runner registration tokens; you do
 not run ``config.sh`` or supply a short-lived registration token manually.
 
 Registration scope
@@ -15,9 +15,9 @@ Set each configured group's ``url`` to one of:
   runner group permits access from the repositories that will use it.
 
 A host can have several configured forges with different URLs or credentials.
-The provider's ``group`` field selects a GitHub runner group; ``id``
+The driver's ``group`` field selects a GitHub runner group; ``id``
 is the scale set name. See the `configuration reference
-<../configuration.rst#github-provider>`__ for the distinction.
+<../configuration.rst#github-driver>`__ for the distinction.
 
 GitHub App
 ----------
