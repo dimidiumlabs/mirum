@@ -13,7 +13,13 @@ the public API.
 Use only Bazel from the repository root;
 do not invoke toolchains or Aspect CLI directly.
 
-- Build: `bazel build //engine/mirum-daemon`, `//monitor:mirum-monitor`, or `//:release`.
+- Build: `bazel build //engine/mirum-daemon`, `//monitor:mirum-monitor`, or `//:bundle`.
+- Release: `bazel build //:release` builds all six platform bundles, the Ansible
+  collection, documentation, and release metadata. Find the platform archives
+  under `bazel-bin/bundles/<os>_<arch>/` and the manifest at
+  `bazel-bin/release/manifest.json`. CI signs the manifest after the build.
+  CI uses `--config=prebuilt` to read platform manifests from `dist/manifests/`.
+  Override the collection mirror with `--//ansible:artifact_source=<url>`.
 - Tests:
   `bazel test //:test --test_output=errors`.
   Expose tests as `:test` in each package and include each child suite in its parent.
@@ -24,9 +30,8 @@ do not invoke toolchains or Aspect CLI directly.
 - Format Go, Python, shell, and Starlark with `bazel run //:format`.
   Preserve `-buildifier_disable=callsort` and argument ordering.
 - Update BUILD files: `bazel run //:gazelle`.
-- Platform: `--platforms=//tools:<linux|darwin|windows>_<amd64|arm64>`. .NET
-  runner and release builds require the target OS; cross-architecture builds are
-  supported. Run tests on a compatible host.
+- Platform: `--platforms=//tools:<linux|darwin|windows>_<amd64|arm64>` selects
+  the target for `//:bundle`. Run tests on a compatible host.
 
 ## Issue and PR Guidelines
 

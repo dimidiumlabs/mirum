@@ -12,7 +12,7 @@ if [ "$current_uid" != 0 ]; then
   exit 1
 fi
 
-# Stop the old controller before replacing files, preserving enablement.
+# Stop the old daemon before replacing files, preserving enablement.
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   if systemctl is-active --quiet @NAME@.service; then systemctl stop @NAME@.service; fi
 elif command -v openrc-run >/dev/null 2>&1; then

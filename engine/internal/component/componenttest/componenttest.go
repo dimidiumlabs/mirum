@@ -119,7 +119,11 @@ func digest(data []byte) string {
 
 // Filename is the release name of a component archive.
 func Filename(identity component.Identity, version string) string {
-	return fmt.Sprintf("mirum-%s-%s-%s-%s-%s.tar.gz", identity.Slug(), identity.OS, identity.Arch, identity.ABI, version)
+	prefix := "mirum"
+	if identity.Kind != "engine" {
+		prefix += "-" + identity.Slug()
+	}
+	return fmt.Sprintf("%s-%s-%s-%s-%s.tar.gz", prefix, identity.OS, identity.Arch, identity.ABI, version)
 }
 
 // Mirror lays out packages.gpg and one signed release like the real mirror.
@@ -190,7 +194,7 @@ func (m *Mirror) Add(t testing.TB, identity component.Identity, entries []Entry)
 	return artifact
 }
 
-// Publish writes manifest.json and SHASUMS256 and signs them with Key.
+// Publish creates and signs a release manifest.
 func (m *Mirror) Publish(t testing.TB) {
 	t.Helper()
 	artifacts := append([]component.Artifact{{Filename: "mirum-docs-" + m.Version + ".tar.gz",
@@ -199,13 +203,7 @@ func (m *Mirror) Publish(t testing.TB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Write(t, "manifest.json", release)
-	var sums strings.Builder
-	for _, artifact := range artifacts {
-		fmt.Fprintf(&sums, "%s  %s\n", artifact.SHA256, artifact.Filename)
-	}
-	fmt.Fprintf(&sums, "%s  manifest.json\n", digest(release))
-	m.Sign(t, sums.String())
+	m.Sign(t, release)
 }
 
 // Write replaces a file of the release.
@@ -219,13 +217,13 @@ func (m *Mirror) Write(t testing.TB, name string, data []byte) {
 	}
 }
 
-// Sign replaces SHASUMS256 and its signature by Key.
-func (m *Mirror) Sign(t testing.TB, sums string) {
+// Sign writes the manifest and a detached signature made with Key.
+func (m *Mirror) Sign(t testing.TB, data []byte) {
 	t.Helper()
-	m.Write(t, "SHASUMS256", []byte(sums))
+	m.Write(t, "manifest.json", data)
 	var signature bytes.Buffer
-	if err := openpgp.ArmoredDetachSign(&signature, m.Key, strings.NewReader(sums), nil); err != nil {
+	if err := openpgp.ArmoredDetachSign(&signature, m.Key, bytes.NewReader(data), nil); err != nil {
 		t.Fatal(err)
 	}
-	m.Write(t, "SHASUMS256.asc", signature.Bytes())
+	m.Write(t, "manifest.json.asc", signature.Bytes())
 }

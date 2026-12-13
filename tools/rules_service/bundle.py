@@ -5,7 +5,7 @@
 
 Each archive is named after the identity in its own manifest.json, so the name
 always matches what an installer verifies. The output directory also holds the
-release version, ready to be merged with the other platforms' directories.
+platform manifest, ready to be merged with the other platforms' directories.
 """
 
 import argparse
@@ -15,6 +15,7 @@ import shutil
 import tarfile
 
 from manifest import read_status
+from release import describe, encode, manifest
 
 
 def read_component(path: Path) -> dict:
@@ -26,17 +27,21 @@ def read_component(path: Path) -> dict:
     raise ValueError(f"Missing manifest.json in {path}")
 
 
-def release_name(component: dict) -> str:
+def archive_name(component: dict) -> str:
     kind, name = component["kind"], component["name"]
     slug = kind if name == kind else f"{kind}-{name}"
+    prefix = "mirum" if kind == "engine" else f"mirum-{slug}"
     return (
-        f"mirum-{slug}-{component['os']}-{component['arch']}-"
+        f"{prefix}-{component['os']}-{component['arch']}-"
         f"{component['abi']}-{component['version']}.tar.gz"
     )
 
 
-def collect(archives: list[Path], version: str, os: str, arch: str, output: Path):
+def collect(
+    archives: list[Path], version: str, os: str, arch: str, output: Path, commit: str
+):
     names = set()
+    artifacts = []
     output.mkdir(parents=True, exist_ok=True)
     for path in archives:
         component = read_component(path)
@@ -44,16 +49,23 @@ def collect(archives: list[Path], version: str, os: str, arch: str, output: Path
             raise ValueError(f"Unsupported component manifest in {path}")
         if component.get("version") != version:
             raise ValueError(f"Version mismatch in {path}: {component.get('version')}")
+        if component["commit"] != commit:
+            raise ValueError(f"Commit mismatch in {path}")
         if (component.get("os"), component.get("arch")) != (os, arch):
             raise ValueError(f"Platform mismatch in {path}: expected {os}/{arch}")
-        name = release_name(component)
+        name = archive_name(component)
         if name in names:
             raise ValueError(f"Duplicate component archive: {name}")
         names.add(name)
         shutil.copyfile(path, output / name)
+        identity = {
+            key: component[key] for key in ("kind", "name", "os", "arch", "abi")
+        }
+        artifacts.append(describe(output / name, identity))
 
-    # LF-terminated bytes keep Windows output identical to other platforms.
-    (output / "VERSION").write_bytes(f"{version}\n".encode())
+    (output / f"manifest-{os}-{arch}.json").write_bytes(
+        encode(manifest(version, commit, artifacts))
+    )
 
 
 def main():
@@ -64,10 +76,15 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("archives", type=Path, nargs="+")
     args = parser.parse_args()
-    version = read_status(args.status).get("STABLE_MIRUM_VERSION")
-    if not version:
-        raise ValueError("Workspace status must provide STABLE_MIRUM_VERSION")
-    collect(args.archives, version, args.os, args.arch, args.output)
+    status = read_status(args.status)
+    collect(
+        args.archives,
+        status["STABLE_MIRUM_VERSION"],
+        args.os,
+        args.arch,
+        args.output,
+        status["STABLE_MIRUM_COMMIT"],
+    )
 
 
 if __name__ == "__main__":

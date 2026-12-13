@@ -57,13 +57,14 @@ class CollectionTest(unittest.TestCase):
             os_name, arch = platform.split("-")
             abi = "gnu" if os_name == "linux" else "any"
             for kind, name, component_abi in (
-                ("controller", "controller", "any"),
+                ("engine", "engine", "any"),
                 ("monitor", "monitor", "any"),
                 ("driver", "github", abi),
             ):
                 self.write_component(
                     kind=kind, name=name, os=os_name, arch=arch, abi=component_abi
                 )
+        self.components.sort(key=lambda item: item["filename"])
         self.manifest = self.root / "manifest.json"
         self.write_manifest()
         self.env = dict(
@@ -90,8 +91,9 @@ class CollectionTest(unittest.TestCase):
         }
         kind, name = identity["kind"], identity["name"]
         slug = kind if name == kind else f"{kind}-{name}"
+        prefix = "mirum" if kind == "engine" else f"mirum-{slug}"
         path = self.builds / (
-            f"mirum-{slug}-{identity['os']}-{identity['arch']}-"
+            f"{prefix}-{identity['os']}-{identity['arch']}-"
             f"{identity['abi']}-{VERSION}.tar.gz"
         )
         content = json.dumps(document).encode()
@@ -171,10 +173,10 @@ class CollectionTest(unittest.TestCase):
         archive = package_collection(
             SOURCE,
             files,
-            self.manifest,
+            [self.manifest],
             ARTIFACT_SOURCE,
             stub,
-            self.root / "collection.tar.gz",
+            self.root / "collection",
         )
         for item in (archive, WINDOWS):
             self.cli(
@@ -190,7 +192,26 @@ class CollectionTest(unittest.TestCase):
         return archive
 
     def test_manifest(self):
-        self.assertEqual(release_manifest(self.manifest), (VERSION, self.components))
+        expected = json.loads(self.manifest.read_bytes())
+        other = self.root / "other.json"
+        first, *rest = self.components
+        other.write_text(json.dumps({**expected, "artifacts": [first]}))
+        self.write_manifest(artifacts=rest)
+        self.assertEqual(release_manifest([other, self.manifest]), expected)
+        self.assertEqual(release_manifest([self.manifest, other]), expected)
+        for changes, error in (
+            ({"commit": "1" * 40}, "commit mismatch"),
+            ({"version": "1.2.3"}, "Version"),
+            ({"artifacts": [first]}, "Duplicate artifact filename"),
+            (
+                {"artifacts": [{**first, "filename": "other.tar.gz"}]},
+                "Duplicate artifact identity",
+            ),
+        ):
+            with self.subTest(error=error):
+                self.write_manifest(**changes)
+                with self.assertRaisesRegex(ValueError, error):
+                    release_manifest([other, self.manifest])
         for fields, error in (
             ({"schemaVersion": 1}, "Unsupported release manifest"),
             ({"version": "../../unexpected"}, "semantic version"),
@@ -198,27 +219,27 @@ class CollectionTest(unittest.TestCase):
             with self.subTest(fields=fields):
                 self.write_manifest(**fields)
                 with self.assertRaisesRegex(ValueError, error):
-                    release_manifest(self.manifest)
+                    release_manifest([self.manifest])
         self.write_manifest(
             artifacts=[
                 component
                 for component in self.components
                 if (component["kind"], component["os"], component["arch"])
-                != ("controller", "linux", "amd64")
+                != ("engine", "linux", "amd64")
             ]
         )
-        with self.assertRaisesRegex(FileNotFoundError, "controller.*linux-amd64"):
-            release_manifest(self.manifest)
+        with self.assertRaisesRegex(FileNotFoundError, "engine.*linux-amd64"):
+            release_manifest([self.manifest])
 
     def test_package_requires_artifact_source(self):
         with self.assertRaisesRegex(ValueError, "Artifact source"):
             package_collection(
                 SOURCE,
                 [],
-                self.manifest,
+                [self.manifest],
                 "",
                 self.root / "LICENSE",
-                self.root / "collection.tar.gz",
+                self.root / "collection",
             )
 
     def test_windows_service_sid(self):
@@ -444,8 +465,7 @@ class CollectionTest(unittest.TestCase):
         # A vendored mirror keeps the published layout on the host.
         for name in ("packages.gpg", f"mirum/builds/{VERSION}/manifest.json"):
             (self.artifacts / name).write_text("signed")
-        for name in ("SHASUMS256", "SHASUMS256.asc"):
-            (self.builds / name).write_text("signed")
+        (self.builds / "manifest.json.asc").write_text("signature")
         calls.unlink()
         self.play(play, {**variables, "mirum_artifact_source": str(self.artifacts)})
         call, *files = calls.read_text().splitlines()
@@ -456,9 +476,8 @@ class CollectionTest(unittest.TestCase):
             [
                 builds + name
                 for name in (
-                    "SHASUMS256",
-                    "SHASUMS256.asc",
                     "manifest.json",
+                    "manifest.json.asc",
                     f"mirum-driver-github-linux-amd64-gnu-{VERSION}.tar.gz",
                     f"mirum-monitor-linux-amd64-any-{VERSION}.tar.gz",
                 )
@@ -545,7 +564,7 @@ class CollectionTest(unittest.TestCase):
         self.assertNotIn("must-not-leak", output)
         self.assertFalse(root.exists())
         # A bad archive must never be extracted or installed.
-        with (self.builds / f"mirum-controller-linux-amd64-any-{VERSION}.tar.gz").open(
+        with (self.builds / f"mirum-linux-amd64-any-{VERSION}.tar.gz").open(
             "ab"
         ) as stream:
             stream.write(b"tampered")

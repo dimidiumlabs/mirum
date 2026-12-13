@@ -88,7 +88,7 @@ class PageParser(HTMLParser):
 
 class SiteTest(unittest.TestCase):
     def test_site_archive(self):
-        directory = Path(runfiles.Create().Rlocation("_main/docs"))
+        directory = Path(runfiles.Create().Rlocation(sys.argv[3]))
         archives = list(directory.glob("mirum-docs-*.tar.gz"))
         self.assertEqual(len(archives), 1)
         version = archives[0].name.removeprefix("mirum-docs-").removesuffix(".tar.gz")
@@ -317,12 +317,12 @@ class SiteTest(unittest.TestCase):
                                 4,
                             )
                             self.assertIn(
-                                f'archive="ansible-collection-{version}.tar.gz"', text
+                                f'archive="mirum-collection-{version}.tar.gz"', text
                             )
                             for line in (
-                                f'$controller = "mirum-controller-windows-$arch-any-{version}.tar.gz"',
-                                f'controller="mirum-controller-darwin-$arch-any-{version}.tar.gz"',
-                                f'controller="mirum-controller-linux-$arch-any-{version}.tar.gz"',
+                                f'$engine = "mirum-windows-$arch-any-{version}.tar.gz"',
+                                f'engine="mirum-darwin-$arch-any-{version}.tar.gz"',
+                                f'engine="mirum-linux-$arch-any-{version}.tar.gz"',
                                 "mirum components install --os linux --arch",
                             ):
                                 self.assertIn(line, text)

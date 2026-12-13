@@ -30,7 +30,7 @@ Release archives
 ----------------
 
 `Download, verify, and extract <./installation.rst#download>`__ the new
-release's controller archive, then run the commands below from the directory
+release's engine archive, then run the commands below from the directory
 where you extracted it. Installing the new CLI's components replaces the
 recorded archives of the previous release; the daemon removes their unpacked
 copies at startup.
@@ -65,7 +65,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./controller/scripts/preinstall.sh
+      sudo ./engine/scripts/preinstall.sh
 
    Repeat the `file, component and launchd definition commands
    <./installation.rst#installation-1>`__, then start:
@@ -81,7 +81,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./controller/scripts/preinstall.sh
+      sudo ./engine/scripts/preinstall.sh
 
    Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:
@@ -97,7 +97,7 @@ copies at startup.
 
    .. code-block:: sh
 
-      sudo ./controller/scripts/preinstall.sh
+      sudo ./engine/scripts/preinstall.sh
 
    Repeat the `file, component and service installation commands
    <./installation.rst#installation-1>`__, then start:

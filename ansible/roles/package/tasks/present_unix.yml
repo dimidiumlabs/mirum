@@ -43,37 +43,37 @@
         suffix: -mirum
       register: _mirum_service_download
 
-    - name: Download controller archive
+    - name: Download engine archive
       ansible.builtin.get_url:
         url: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: "{{ _mirum_service_download.path }}/{{ item.filename }}"
         checksum: "sha256:{{ item.sha256 }}"
         mode: '0600'
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is match('^https?://')
 
-    - name: Copy vendored controller archive from controller
+    - name: Copy vendored engine archive from controller
       ansible.builtin.copy:
         src: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: "{{ _mirum_service_download.path }}/{{ item.filename }}"
         mode: '0600'
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is not match('^https?://')
 
-    - name: Hash controller archive
+    - name: Hash engine archive
       ansible.builtin.stat:
         path: "{{ _mirum_service_download.path }}/{{ item.filename }}"
         checksum_algorithm: sha256
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       register: _mirum_service_archives
 
-    - name: Verify controller archive
+    - name: Verify engine archive
       ansible.builtin.assert:
         that: item.stat.checksum == item.item.sha256
         fail_msg: mirum archive SHA-256 mismatch.
@@ -99,18 +99,18 @@
       ansible.builtin.include_tasks: dependencies_linux.yml
       when: _mirum_service_os == 'linux'
 
-    - name: Extract controller archive
+    - name: Extract engine archive
       ansible.builtin.shell: |
         set -eu
-        mkdir controller
-        tar -xzf {{ _mirum_service_controller[0].filename | quote }} -C controller
+        mkdir engine
+        tar -xzf {{ _mirum_service_engine[0].filename | quote }} -C engine
       args:
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     - name: Stop service and prepare account and directories
       ansible.builtin.command:
-        argv: [sh, controller/scripts/preinstall.sh]
+        argv: [sh, engine/scripts/preinstall.sh]
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
@@ -118,14 +118,14 @@
       ansible.builtin.shell: |
         set -eu
         install -d -m 0755 {{ _mirum_service_path.bin | quote }}
-        install -m 0755 controller/mirum controller/mirum-daemon {{ _mirum_service_path.bin | quote }}/
+        install -m 0755 engine/mirum engine/mirum-daemon {{ _mirum_service_path.bin | quote }}/
       args:
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
     - name: Install service definition
       ansible.builtin.copy:
-        src: "{{ _mirum_service_download.path }}/controller/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
+        src: "{{ _mirum_service_download.path }}/engine/services/{{ 'io.dimidiumlabs.mirum.plist' if _mirum_service_os == 'darwin' else ('mirum.alpine' if ansible_facts.service_mgr == 'openrc' else 'mirum.systemd') }}"
         dest: "{{ _mirum_service_path.service }}"
         remote_src: true
         mode: "{{ '0755' if _mirum_service_os == 'linux' and ansible_facts.service_mgr == 'openrc' else '0644' }}"
@@ -164,7 +164,7 @@
         dest: "{{ _mirum_service_mirror.path }}/{{ item }}"
         mode: '0644'
       loop: >-
-        {{ ['packages.gpg'] + (['manifest.json', 'SHASUMS256', 'SHASUMS256.asc']
+        {{ ['packages.gpg'] + (['manifest.json', 'manifest.json.asc']
            + _mirum_service_components | map(attribute='filename') | list)
            | map('regex_replace', '^', 'mirum/builds/' ~ _mirum_service_release_version ~ '/') | list }}
       when: mirum_artifact_source is not match('^https?://')

@@ -13,7 +13,7 @@ bazel run, so that credentials never reach Bazel.
   galaxy  publish the stable Ansible collection to Ansible Galaxy
 
 Publish to S3 first: on retries it keeps the mirror's existing signature and
-writes it back, so every destination receives the same SHASUMS256.asc.
+writes it back, so every destination receives the same manifest.json.asc.
 """
 
 import argparse
@@ -36,8 +36,8 @@ from python.runfiles import runfiles
 IMMUTABLE = "public, max-age=31536000, immutable"
 INDEX = "mirum/index.json"
 INDEX_CACHE = "public, max-age=60, must-revalidate"
-RESERVED = {"manifest.json", "SHASUMS256", "SHASUMS256.asc", "VERSION"}
-SIGNED = ["SHASUMS256", "SHASUMS256.asc", "manifest.json"]
+RESERVED = {"manifest.json", "manifest.json.asc", "VERSION"}
+SIGNED = ["manifest.json.asc", "manifest.json"]
 GALAXY_URL = "https://galaxy.ansible.com/"
 
 
@@ -233,8 +233,8 @@ def verify_signature(directory, keyring):
             str(keyring),
             "--batch",
             "--verify",
-            str(directory / "SHASUMS256.asc"),
-            str(directory / "SHASUMS256"),
+            str(directory / "manifest.json.asc"),
+            str(directory / "manifest.json"),
         ],
         check=True,
         env={"PATH": os.environ["PATH"]},
@@ -244,6 +244,7 @@ def verify_signature(directory, keyring):
 def publish(storage, directory, manifest, keyring):
     if keyring is None:
         raise ValueError("--keyring is required when uploading a build")
+    verify_signature(directory, keyring)
     prefix = f"mirum/builds/{manifest['version']}"
     names = artifact_names(manifest)
     for artifact in manifest["artifacts"]:
@@ -252,26 +253,20 @@ def publish(storage, directory, manifest, keyring):
         if len(data) != artifact["size"] or digest(data) != artifact["sha256"]:
             raise ValueError(f"Artifact does not match manifest: {name}")
     names.append("manifest.json")
-    expected_sums = "".join(
-        f"{digest((directory / name).read_bytes())}  {name}\n" for name in sorted(names)
-    ).encode()
-    if (directory / "SHASUMS256").read_bytes() != expected_sums:
-        raise ValueError("SHASUMS256 does not match the complete build")
-    verify_signature(directory, keyring)
 
     # Check existing objects before uploading anything. Retain the first valid
-    # signature: signing the same sums again can produce different bytes.
-    for name in [*names, "SHASUMS256"]:
+    # signature: signing the same manifest again can produce different bytes.
+    for name in names:
         existing = storage.read(f"{prefix}/{name}")
         if existing is not None and existing != (directory / name).read_bytes():
             raise ValueError(f"Immutable object has different content: {prefix}/{name}")
-    signature_key = f"{prefix}/SHASUMS256.asc"
+    signature_key = f"{prefix}/manifest.json.asc"
     signature = storage.read(signature_key)
     if signature is None:
         try:
             storage.immutable(
                 signature_key,
-                (directory / "SHASUMS256.asc").read_bytes(),
+                (directory / "manifest.json.asc").read_bytes(),
                 "application/pgp-signature",
             )
         except ValueError:
@@ -281,12 +276,9 @@ def publish(storage, directory, manifest, keyring):
                 raise
         else:
             signature = storage.read(signature_key)
-    (directory / "SHASUMS256.asc").write_bytes(signature)
+    (directory / "manifest.json.asc").write_bytes(signature)
     verify_signature(directory, keyring)
-    for name in [n for n in names if n != "manifest.json"] + [
-        "SHASUMS256",
-        "manifest.json",
-    ]:
+    for name in names:
         content_type = (
             "application/gzip"
             if name.endswith(".tar.gz")
@@ -419,8 +411,8 @@ def verify_published(directory, tag):
 def publish_github(directory, manifest, channel, tag, changelog):
     repo, commit = require("GH_REPO"), require("GITHUB_SHA")
     version = manifest["version"]
-    if not (directory / "SHASUMS256.asc").stat().st_size:
-        raise ValueError("Missing SHASUMS256.asc")
+    if not (directory / "manifest.json.asc").stat().st_size:
+        raise ValueError("Missing manifest.json.asc")
     files = [*artifact_names(manifest), *SIGNED]
     mirror = f"{require('S3_PUBLIC_URL').rstrip('/')}/mirum/builds/{version}"
     link = f"**Public mirror:** [Build manifest]({mirror}/manifest.json)"
@@ -507,7 +499,7 @@ def publish_galaxy(directory, manifest, channel):
     if channel != "stable":
         raise ValueError("Only stable releases are published to Ansible Galaxy")
     token = require("ANSIBLE_GALAXY_TOKEN")
-    name = f"ansible-collection-{manifest['version']}.tar.gz"
+    name = f"mirum-collection-{manifest['version']}.tar.gz"
     artifact = next((a for a in manifest["artifacts"] if a["filename"] == name), None)
     collection = directory / name
     if artifact is None or digest(collection.read_bytes()) != artifact["sha256"]:

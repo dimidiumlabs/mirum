@@ -6,7 +6,6 @@
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 import yaml
+from release import describe, encode, manifest, merge
 
 PLATFORMS = tuple(
     f"{os_name}-{arch}"
@@ -22,21 +22,13 @@ PLATFORMS = tuple(
 )
 
 
-REQUIRED_KINDS = ("controller", "monitor")
+REQUIRED_KINDS = ("engine", "monitor")
 
 
-def release_manifest(path: Path) -> tuple[str, list[dict]]:
-    """Read the build manifest the collection pins its component archives to."""
-    manifest = json.loads(path.read_text())
-    if manifest.get("schemaVersion") != 2 or manifest.get("product") != "mirum":
-        raise ValueError("Unsupported release manifest")
-    version = manifest.get("version", "")
-    if not re.fullmatch(
-        r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version
-    ):
-        raise ValueError("Release manifest must contain a semantic version")
-
-    components = manifest["artifacts"]
+def release_manifest(paths: list[Path]) -> dict:
+    """Merge the platform manifests pinned by the collection."""
+    document = merge(paths)
+    components = document["artifacts"]
     for platform in PLATFORMS:
         os_name, arch = platform.split("-")
         for kind in REQUIRED_KINDS:
@@ -48,20 +40,21 @@ def release_manifest(path: Path) -> tuple[str, list[dict]]:
             ):
                 raise FileNotFoundError(f"Missing {kind} archive for {platform}")
 
-    return version, components
+    return document
 
 
 def package_collection(
     source: Path,
     files: list[Path],
-    manifest_file: Path,
+    manifests: list[Path],
     artifact_source: str,
     license_file: Path,
     output: Path,
 ) -> Path:
     if not artifact_source:
         raise ValueError("Artifact source is required")
-    version, manifest = release_manifest(manifest_file)
+    document = release_manifest(manifests)
+    version = document["version"]
     with tempfile.TemporaryDirectory(prefix="mirum-collection-") as directory:
         root = Path(directory)
         stage = root / "source"
@@ -95,7 +88,7 @@ def package_collection(
                 {
                     "_mirum_service_release_version": version,
                     "_mirum_service_release_source": artifact_source,
-                    "_mirum_service_release_artifacts": manifest,
+                    "_mirum_service_release_artifacts": document["artifacts"],
                 }
             )
         )
@@ -124,16 +117,23 @@ def package_collection(
             env=env,
         )
         archive = build_output / f"dimidiumlabs-mirum-{version}.tar.gz"
-        output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(archive, output)
-    return output
+        output.mkdir(parents=True, exist_ok=True)
+        published = output / f"mirum-collection-{version}.tar.gz"
+        shutil.copyfile(archive, published)
+    metadata = manifest(
+        version,
+        document["commit"],
+        [describe(published, {"kind": "ansible-collection"})],
+    )
+    (output / "manifest-ansible.json").write_bytes(encode(metadata))
+    return published
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--files", type=Path, nargs="+", required=True)
-    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--manifests", nargs="+", type=Path, required=True)
     parser.add_argument("--artifact-source", required=True)
     parser.add_argument("--license", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -141,7 +141,7 @@ def main():
     package_collection(
         args.source,
         args.files,
-        args.manifest,
+        args.manifests,
         args.artifact_source,
         args.license,
         args.output,

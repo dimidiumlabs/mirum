@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -77,15 +76,15 @@ func TestFetchReleaseRejectsBrokenChain(t *testing.T) {
 		"signature by another key": func(t *testing.T, m *ct.Mirror) {
 			other, _ := ct.NewKey(t)
 			m.PublishKeys(t, m.Key, other)
-			sums, err := os.ReadFile(filepath.Join(m.Builds(), "SHASUMS256"))
+			data, err := os.ReadFile(filepath.Join(m.Builds(), "manifest.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			m.Key = other
-			m.Sign(t, string(sums))
+			m.Sign(t, data)
 		},
-		"changed checksums": func(t *testing.T, m *ct.Mirror) {
-			m.Write(t, "SHASUMS256", []byte(strings.Repeat("0", 64)+"  manifest.json\n"))
+		"changed signature": func(t *testing.T, m *ct.Mirror) {
+			m.Write(t, "manifest.json.asc", []byte("invalid"))
 		},
 		"changed manifest": func(t *testing.T, m *ct.Mirror) {
 			m.Write(t, "manifest.json", []byte(`{"schemaVersion":2}`))

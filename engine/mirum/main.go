@@ -15,7 +15,7 @@ import (
 func newCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "mirum",
-		Short:         "Interact with the Mirum controller",
+		Short:         "Interact with the Mirum engine",
 		Version:       config.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,

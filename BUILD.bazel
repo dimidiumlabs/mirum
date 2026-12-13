@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@gazelle//:def.bzl", "gazelle")
 load("//tools:platforms.bzl", "ARCH", "OS")
-load("//tools:tools.bzl", "distribution", "docs_archive", "manifest")
+load("//tools:tools.bzl", "release")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "release")
+load("//tools/rules_service:component.bzl", "bundle", "crossbundle")
 
 # gazelle:prefix dimidiumlabs.io/mirum
 # gazelle:resolve go dimidiumlabs.io/mirum/internal/driver //internal/driver
@@ -20,6 +21,7 @@ check(
     ],
     deps = [
         "//ansible",
+        "//docs",
         "//drivers",
         "//engine",
         "//internal",
@@ -49,82 +51,63 @@ exports_files([
 filegroup(
     name = "licenses",
     srcs = ["LICENSE"] + glob(["LICENSES/*"]),
-    visibility = ["//engine:__pkg__"],
-)
-
-# Docs
-filegroup(
-    name = "docs_sources",
-    srcs = glob(
-        ["docs/**/*.rst"],
-        exclude = ["docs/draft/**"],
-    ),
-    visibility = ["//engine:__pkg__"],
-)
-
-docs_archive(
-    name = "docs",
-    srcs = glob(
-        [
-            "docs/**/*.rst",
-            "LICENSES/*.txt",
-        ],
-        exclude = ["docs/draft/**"],
-    ) + ["//tools:site_theme"],
-    conf = "//tools:site/conf.py",
-    visibility = ["//tools:__pkg__"],
-)
-
-alias(
-    name = "docs-dev",
-    actual = "//tools:site_dev",
-)
-
-# Inputs staged by CI's release matrix, not rebuilt across operating systems.
-filegroup(
-    name = "ansible_release_artifacts",
-    # VERSION is optional outside the release job, like the tarballs.
-    # buildifier: disable=constant-glob
-    srcs = glob(
-        [
-            "dist/release/VERSION",
-            "dist/release/mirum-*.tar.gz",
-        ],
-        exclude = ["dist/release/mirum-docs-*.tar.gz"],
-        allow_empty = True,
-    ),
-)
-
-# The build manifest of the staged component archives. The Ansible collection
-# pins it, and distribution completes it with the collection and docs.
-manifest(
-    name = "manifest",
-    components = [":ansible_release_artifacts"],
-    tags = ["manual"],
-    visibility = ["//ansible:__pkg__"],
-)
-
-# Release-wide files for the archives staged in dist/release: the Ansible
-# collection, documentation, manifest.json and SHASUMS256 to be signed.
-distribution(
-    name = "distribution",
-    collection = "//ansible:collection",
-    docs = ":docs",
-    manifest = ":manifest",
-    tags = ["manual"],
+    visibility = [
+        "//docs:__pkg__",
+        "//engine:__pkg__",
+    ],
 )
 
 # Every component archive released for the target platform, named for
 # publication, with the release version.
-release(
-    name = "release",
+bundle(
+    name = "bundle",
     os = OS,
     arch = ARCH,
     components = [
-        "//engine:controller",
+        "//engine",
         "//monitor:component",
         "//drivers",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],
+)
+
+crossbundle(
+    name = "crossbundle",
+    bundle = ":bundle",
+    tags = ["manual"],
+)
+
+bool_flag(
+    name = "prebuilt",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "use_prebuilt",
+    flag_values = {":prebuilt": "true"},
+)
+
+# CI stages one manifest per platform, without downloading component archives.
+filegroup(
+    name = "bundles",
+    srcs = select({
+        ":use_prebuilt": glob(
+            ["dist/manifests/**/*.json"],
+            allow_empty = True,
+        ),
+        "//conditions:default": [":crossbundle"],
+    }),
+    tags = ["manual"],
+    visibility = ["//ansible:__pkg__"],
+)
+
+release(
+    name = "release",
+    manifests = [
+        ":bundles",
+        "//ansible",
+        "//docs",
+    ],
+    tags = ["manual"],
 )

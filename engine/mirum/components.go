@@ -133,7 +133,7 @@ func newComponentsCommand() *cobra.Command {
 		Use:   "install --os OS --arch ARCH [COMPONENT...]",
 		Short: "Download, verify and record components of this release",
 		Long: "Download the archives of this CLI's release for one platform, verify the\n" +
-			"signed chain and record them. Without arguments, the monitor and every\n" +
+			"signed manifest and record them. Without arguments, the monitor and every\n" +
 			"driver are installed; name components by slug, such as driver-github.",
 		RunE: func(cmd *cobra.Command, slugs []string) error {
 			settings, err := o.settings()

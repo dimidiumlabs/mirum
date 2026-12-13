@@ -15,8 +15,8 @@ check(
 )
 
 component_manifest(
-    name = "controller_manifest",
-    kind = "controller",
+    name = "engine_manifest",
+    kind = "engine",
     os = OS,
     arch = ARCH,
     abi = "any",
@@ -32,15 +32,15 @@ test_suite(
     ],
 )
 
-# The controller is the host installation: daemon, CLI, service definitions,
+# The engine is the host installation: daemon, CLI, service definitions,
 # hooks, example configuration and documentation.
 service(
-    name = "controller",
+    name = "engine",
     service = "mirum",
     description = "Mirum",
     deps = [
-        "//:docs_sources",
         "//:licenses",
+        "//docs:sources",
         "//engine/mirum",
     ],
     os = OS,
@@ -53,7 +53,7 @@ service(
         "{config}",
     ],
     config = "//engine/mirum-daemon:pkg/daemon.json",
-    manifest = ":controller_manifest",
+    manifest = ":engine_manifest",
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

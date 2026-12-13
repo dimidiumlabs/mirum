@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-KINDS = {"controller", "monitor", "driver"}
+KINDS = {"engine", "monitor", "driver"}
 PLATFORMS = {"linux", "darwin", "windows"}
 ARCHES = {"amd64", "arm64"}
 ABIS = {"linux": {"gnu", "musl", "any"}, "darwin": {"any"}, "windows": {"any"}}

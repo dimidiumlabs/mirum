@@ -14,6 +14,8 @@ import sys
 import tarfile
 import tempfile
 
+from release import describe, encode, manifest
+
 
 def stage(workspace, destination):
     docs = workspace / "docs"
@@ -97,7 +99,14 @@ def main():
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+[-+A-Za-z0-9.]*", version):
             raise ValueError(f"Invalid documentation version: {version}")
         output.mkdir(parents=True, exist_ok=True)
-        archive(directory, output / f"mirum-docs-{version}.tar.gz")
+        path = output / f"mirum-docs-{version}.tar.gz"
+        archive(directory, path)
+        document = manifest(
+            version,
+            os.environ["MIRUM_DOCS_COMMIT"],
+            [describe(path, {"kind": "documentation"})],
+        )
+        (output / "manifest-docs.json").write_bytes(encode(document))
         return
 
     if args.text:

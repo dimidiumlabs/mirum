@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("//tools:tools.bzl", "docs_archive")
+load("//tools/check:defs.bzl", "check")
+
+check()
+
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["**/*.rst"],
+        exclude = ["draft/**"],
+    ),
+    visibility = ["//engine:__pkg__"],
+)
+
+docs_archive(
+    name = "docs",
+    srcs = [
+        ":sources",
+        "//:licenses",
+        "//tools:site_theme",
+    ],
+    conf = "//tools:site/conf.py",
+    visibility = [
+        "//:__pkg__",
+        "//tools:__pkg__",
+    ],
+)
+
+alias(
+    name = "dev",
+    actual = "//tools:site_dev",
+)

@@ -28,27 +28,22 @@ per call. Run package, identity, secret and config in that order; no role invoke
 the others. Identity and secret preparation can use the installed CLI without
 requiring a running daemon.
 Each collection archive pins the filename and SHA-256 hash of one mirum
-release's controller archive. The package role then runs
+release's engine archive. The package role then runs
 ``mirum components install``, which downloads the monitor and drivers from
-the same mirror and verifies them against the signed checksums. On the Ansible controller (Linux or macOS), use a fresh
-working directory with ``curl`` installed to download and install the collection
-for this version of mirum:
+the same mirror and verifies them against the signed release manifest.
+On the Ansible controller (Linux or macOS), use a fresh working directory
+with ``curl``, ``gpg`` and ``jq`` installed.
 
 .. code-block:: sh
 
    release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-   archive="ansible-collection-@MIRUM_VERSION@.tar.gz"
+   archive="mirum-collection-@MIRUM_VERSION@.tar.gz"
 
-   curl -fLO "$release/$archive" -O "$release/SHASUMS256"
-   case $(uname -s) in
-       Darwin) shasum -a 256 -c --ignore-missing SHASUMS256 ;;
-       *) sha256sum -c --ignore-missing SHASUMS256 ;;
-   esac
+   curl -fLO "$release/$archive"
 
-Stop if download or checksum verification fails.
-Verify the `checksum signature <#verify-the-checksum-signature>`__ before
-installing the collection; the embedded checksum verifies the controller, not
-the collection itself. After verification, install the collection:
+Follow the POSIX shell steps to
+`verify the manifest and archive <#verify-the-manifest-and-archive>`__
+in the same shell. Install the collection only after both checks pass.
 
 .. code-block:: sh
 
@@ -178,10 +173,10 @@ Manual installation
 -------------------
 
 Use a fresh working directory and the same shell session. A release consists
-of component archives: the controller (daemon, CLI, service definitions and
-hooks), the monitor and the drivers. Download and verify the controller for
+of component archives: the engine (daemon, CLI, service definitions and
+hooks), the monitor and the drivers. Download and verify the engine for
 your platform and install its files. The CLI then downloads the other
-components, verifies their signed checksums and records them for the daemon.
+components, verifies them against the signed manifest and records them for the daemon.
 Configure and start the service below.
 
 Download
@@ -201,48 +196,45 @@ Download
       $arch = switch ($machine) { AMD64 { 'amd64' } ARM64 { 'arm64' } }
 
       $release = "https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      $controller = "mirum-controller-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
-      Invoke-WebRequest "$release/SHASUMS256" -OutFile SHASUMS256
-      Invoke-WebRequest "$release/$controller" -OutFile $controller
-      Get-FileHash $controller -Algorithm SHA256
-
-   Compare the hash with the archive's entry in ``SHASUMS256`` before continuing.
+      $engine = "mirum-windows-$arch-any-@MIRUM_VERSION@.tar.gz"
+      Invoke-WebRequest "$release/$engine" -OutFile $engine
 
    macOS
    ~~~~~
 
-   Requires ``curl``:
+   Requires ``curl``, ``gpg`` and ``jq``.
 
    .. code-block:: sh
 
       case $(uname -m) in x86_64) arch=amd64 ;; arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      controller="mirum-controller-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
-      curl -fL -O "$release/SHASUMS256" -O "$release/$controller"
-      shasum -a 256 -c --ignore-missing SHASUMS256
+      engine="mirum-darwin-$arch-any-@MIRUM_VERSION@.tar.gz"
+      archive="$engine"
+      curl -fLO "$release/$archive"
 
    Linux
    ~~~~~
 
-   Requires ``curl``:
+   Requires ``curl``, ``gpg`` and ``jq``.
 
    .. code-block:: sh
 
       case $(uname -m) in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
       release="https://pkg.dimidiumlabs.io/mirum/builds/@MIRUM_VERSION@"
-      controller="mirum-controller-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
-      curl -fL -O "$release/SHASUMS256" -O "$release/$controller"
-      sha256sum -c --ignore-missing SHASUMS256
+      engine="mirum-linux-$arch-any-@MIRUM_VERSION@.tar.gz"
+      archive="$engine"
+      curl -fLO "$release/$archive"
 
-Stop if download or checksum verification fails.
+Stop if the download fails.
 
-.. _verify-the-checksum-signature:
+.. _verify-the-manifest-and-archive:
 
-**Verify the checksum signature**
+**Verify the manifest and archive**
 
 Import the `signing key <https://pkg.dimidiumlabs.io/packages.gpg>`__ into GPG
 and independently confirm its `fingerprint <../index.rst#package-signing>`__.
-Verify the signature in the same shell used for the download:
+Use the same shell as above. Check that GPG reports a valid signature from
+the expected key before using the manifest to verify the downloaded file.
 
 .. tabs::
    :group: command-shell
@@ -253,21 +245,45 @@ Verify the signature in the same shell used for the download:
 
    .. code-block:: powershell
 
-      Invoke-WebRequest "$release/SHASUMS256.asc" -OutFile SHASUMS256.asc
-      gpg --verify SHASUMS256.asc SHASUMS256
+      Invoke-WebRequest "$release/manifest.json" -OutFile manifest.json
+      Invoke-WebRequest "$release/manifest.json.asc" -OutFile manifest.json.asc
+      gpg --verify manifest.json.asc manifest.json
+      if ($LASTEXITCODE -ne 0) { throw "Invalid manifest signature" }
+
+   Verify the engine archive.
+
+   .. code-block:: powershell
+
+      $manifest = Get-Content -Raw manifest.json | ConvertFrom-Json
+      $entry = @($manifest.artifacts | Where-Object { $_.filename -ceq $engine })
+      if ($entry.Count -ne 1 -or (Get-FileHash $engine -Algorithm SHA256).Hash -ne $entry[0].sha256) {
+          throw "Archive verification failed"
+      }
 
    POSIX shell
    ~~~~~~~~~~~
 
    .. code-block:: sh
 
-      curl -fLO "$release/SHASUMS256.asc"
-      gpg --verify SHASUMS256.asc SHASUMS256
+      curl -fLO "$release/manifest.json" &&
+        curl -fLO "$release/manifest.json.asc" &&
+        gpg --verify manifest.json.asc manifest.json
 
+   Verify the archive selected above (engine or Ansible collection).
 
-Stop on a bad signature or an unverified signing key. Before extracting, match
-the archive's checksum against the signed ``SHASUMS256``. The CLI verifies the
-other components itself, with the signing key fingerprint built into it.
+   .. code-block:: sh
+
+      expected=$(jq -er --arg file "$archive" '
+        [.artifacts[] | select(.filename == $file)] | select(length == 1) |
+        .[0].sha256 | select(test("^[0-9a-f]{64}$"))
+      ' manifest.json) &&
+        case $(uname -s) in
+          Darwin) printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c - ;;
+          *) printf '%s  %s\n' "$expected" "$archive" | sha256sum -c - ;;
+        esac
+
+Stop if any command fails or the signing key is unverified. The CLI verifies
+the other components with the signing key fingerprint built into it.
 
 **Optional: verify build provenance**
 
@@ -275,7 +291,7 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 
 .. code-block:: sh
 
-   gh attestation verify "$controller" -R dimidiumlabs/mirum
+   gh attestation verify "$engine" -R dimidiumlabs/mirum
 
 
 **Extract the archive**
@@ -289,18 +305,18 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 
    .. code-block:: powershell
 
-      New-Item -ItemType Directory mirum-install\controller | Out-Null
+      New-Item -ItemType Directory mirum-install\engine | Out-Null
       Set-Location mirum-install
-      tar -xzf "..\$controller" -C controller
+      tar -xzf "..\$engine" -C engine
 
    POSIX shell
    ~~~~~~~~~~~
 
    .. code-block:: sh
 
-      mkdir -p mirum-install/controller
+      mkdir -p mirum-install/engine
       cd mirum-install
-      tar -xzf "../$controller" -C controller
+      tar -xzf "../$engine" -C engine
 
 
 .. _installation-1:
@@ -332,7 +348,7 @@ Installation
 
    .. code-block:: powershell
 
-      Copy-Item .\controller\mirum.exe, .\controller\mirum-daemon.exe -Destination $installRoot -Force
+      Copy-Item .\engine\mirum.exe, .\engine\mirum-daemon.exe -Destination $installRoot -Force
 
    Register the native service on the first installation only:
 
@@ -376,11 +392,11 @@ Installation
 
    .. code-block:: sh
 
-      sudo ./controller/scripts/preinstall.sh
+      sudo ./engine/scripts/preinstall.sh
       sudo install -d -m 0755 -o root -g wheel /usr/local/bin
-      sudo install -m 0755 -o root -g wheel controller/mirum controller/mirum-daemon /usr/local/bin/
+      sudo install -m 0755 -o root -g wheel engine/mirum engine/mirum-daemon /usr/local/bin/
       sudo /usr/local/bin/mirum components install --os darwin --arch "$arch"
-      sudo install -m 0644 -o root -g wheel controller/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
+      sudo install -m 0644 -o root -g wheel engine/services/io.dimidiumlabs.mirum.plist /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
       sudo plutil -lint /Library/LaunchDaemons/io.dimidiumlabs.mirum.plist
 
    Linux / Systemd
@@ -390,7 +406,7 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0644 -o root -g root controller/services/mirum.systemd /etc/systemd/system/mirum.service
+      sudo install -m 0644 -o root -g root engine/services/mirum.systemd /etc/systemd/system/mirum.service
       sudo systemctl daemon-reload
 
    Linux / OpenRC
@@ -400,7 +416,7 @@ Installation
 
    .. code-block:: sh
 
-      sudo install -m 0755 -o root -g root controller/services/mirum.alpine /etc/init.d/mirum
+      sudo install -m 0755 -o root -g root engine/services/mirum.alpine /etc/init.d/mirum
 
 Other Linux init systems require manual service setup.
 

@@ -111,7 +111,7 @@ configuration directory, or from ``--config``.
        ``mirum/builds/<version>/``, as published.
    * - ``components.signingKey``
      - Built in, the release signing key
-     - Fingerprint of the key that signs ``SHASUMS256``. The CLI rejects a
+     - Fingerprint of the key that signs ``manifest.json``. The CLI rejects a
        revoked key.
 
 The CLI installs components of its own version only:
@@ -360,10 +360,10 @@ changes; standalone secret calls do not. Explicit sources remain unmanaged.
 Values are plaintext on disk; writes suppress logs/diffs and are not transactional
 with config installation.
 
-Each collection pins a release: the controller archive's checksum, and through
+Each collection pins a release: the engine archive's checksum, and through
 the CLI, the release signing key. To vendor binaries, copy ``packages.gpg`` and
-``mirum/builds/<version>/`` with ``manifest.json``, ``SHASUMS256``,
-``SHASUMS256.asc`` and the archives, keeping their names, and set
+``mirum/builds/<version>/`` with ``manifest.json``,
+``manifest.json.asc`` and the archives, keeping their names, and set
 ``mirum_artifact_source`` to the copy's root. Package copies the files for the
 host to it. Changing the source does not disable verification. There is no
 separate binary version override.

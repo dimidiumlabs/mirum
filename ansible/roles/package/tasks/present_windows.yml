@@ -50,36 +50,36 @@
         suffix: -mirum
       register: _mirum_service_download
 
-    - name: Download controller archive
+    - name: Download engine archive
       ansible.windows.win_get_url:
         url: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
         checksum: "{{ item.sha256 }}"
         checksum_algorithm: sha256
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is match('^https?://')
 
-    - name: Copy vendored controller archive from controller
+    - name: Copy vendored engine archive from controller
       ansible.windows.win_copy:
         src: "{{ _mirum_service_builds }}/{{ item.filename }}"
         dest: '{{ _mirum_service_download.path }}\{{ item.filename }}'
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       when: mirum_artifact_source is not match('^https?://')
 
-    - name: Hash controller archive
+    - name: Hash engine archive
       ansible.windows.win_stat:
         path: '{{ _mirum_service_download.path }}\{{ item.filename }}'
         checksum_algorithm: sha256
-      loop: "{{ _mirum_service_controller }}"
+      loop: "{{ _mirum_service_engine }}"
       loop_control:
         label: "{{ item.filename }}"
       register: _mirum_service_archives
 
-    - name: Verify controller archive
+    - name: Verify engine archive
       ansible.builtin.assert:
         that: item.stat.checksum == item.item.sha256
         fail_msg: mirum archive SHA-256 mismatch.
@@ -88,19 +88,19 @@
       loop_control:
         label: "{{ item.item.filename }}"
 
-    - name: Create controller directory
+    - name: Create engine directory
       ansible.windows.win_file:
-        path: '{{ _mirum_service_download.path }}\controller'
+        path: '{{ _mirum_service_download.path }}\engine'
         state: directory
 
-    - name: Extract controller archive
+    - name: Extract engine archive
       ansible.windows.win_command:
         argv:
           - tar.exe
           - -xzf
-          - "{{ _mirum_service_controller[0].filename }}"
+          - "{{ _mirum_service_engine[0].filename }}"
           - -C
-          - controller
+          - engine
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true
 
@@ -197,7 +197,7 @@
 
     - name: Install binaries
       ansible.windows.win_copy:
-        src: '{{ _mirum_service_download.path }}\controller\{{ item }}'
+        src: '{{ _mirum_service_download.path }}\engine\{{ item }}'
         dest: '{{ _mirum_service_path.bin }}\{{ item }}'
         remote_src: true
       loop:
@@ -277,7 +277,7 @@
         src: "{{ mirum_artifact_source | regex_replace('/+$', '') }}/{{ item }}"
         dest: '{{ _mirum_service_mirror.path }}\{{ item | replace("/", "\\") }}'
       loop: >-
-        {{ ['packages.gpg'] + (['manifest.json', 'SHASUMS256', 'SHASUMS256.asc']
+        {{ ['packages.gpg'] + (['manifest.json', 'manifest.json.asc']
            + _mirum_service_components | map(attribute='filename') | list)
            | map('regex_replace', '^', 'mirum/builds/' ~ _mirum_service_release_version ~ '/') | list }}
       when: mirum_artifact_source is not match('^https?://')

@@ -40,12 +40,12 @@ func newComponentsFixture(t *testing.T) *componentsFixture {
 		{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"},
 		{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "musl"},
 		{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "any"},
-		{Kind: "controller", Name: "controller", OS: "linux", Arch: "amd64", ABI: "any"},
+		{Kind: "engine", Name: "engine", OS: "linux", Arch: "amd64", ABI: "any"},
 	} {
 		programs := map[string]string{"monitor": "mirum-monitor"}
 		if identity.Kind == "driver" {
 			programs = map[string]string{"queue": "mirum-github-queue", "worker": "mirum-github-worker"}
-		} else if identity.Kind == "controller" {
+		} else if identity.Kind == "engine" {
 			programs = nil
 		}
 		f.mirror.Add(t, identity, ct.Entries(t, identity, config.Version, programs))
@@ -160,7 +160,7 @@ func TestComponentsInstallErrors(t *testing.T) {
 	_, otherFingerprint := ct.NewKey(t)
 	for name, args := range map[string][]string{
 		"unknown component":  {"--os", "linux", "--arch", "amd64", "driver-forgejo"},
-		"controller":         {"--os", "linux", "--arch", "amd64", "controller"},
+		"engine":             {"--os", "linux", "--arch", "amd64", "engine"},
 		"unpublished":        {"--os", "windows", "--arch", "amd64"},
 		"missing platform":   {"--os", "linux"},
 		"other signing key":  {"--os", "linux", "--arch", "amd64", "--signing-key", otherFingerprint},

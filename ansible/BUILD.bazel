@@ -40,6 +40,7 @@ py_binary(
     srcs = ["package.py"],
     legacy_create_init = False,
     deps = [
+        "//tools:release_lib",
         "@ansible_deps//ansible_core",
         "@ansible_deps//pyyaml",
     ],
@@ -66,6 +67,7 @@ py_test(
         "@ansible_windows_test//file",
     ],
     deps = [
+        "//tools:release_lib",
         "@ansible_deps//ansible_core",
         "@ansible_deps//pyyaml",
     ],
@@ -85,7 +87,7 @@ test_suite(
 
 string_flag(
     name = "artifact_source",
-    build_setting_default = "",
+    build_setting_default = "https://pkg.dimidiumlabs.io",
 )
 
 filegroup(
@@ -99,7 +101,8 @@ filegroup(
 )
 
 collection(
-    name = "collection",
+    name = "ansible",
+    manifests = ["//:bundles"],
     srcs = [":sources"],
     tags = ["manual"],
     visibility = ["//:__pkg__"],

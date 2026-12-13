@@ -4,7 +4,7 @@
 load("@rules_go//go:def.bzl", "go_test")
 load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools/check:defs.bzl", "check")
-load("//tools/rules_service:component.bzl", "component", "release")
+load("//tools/rules_service:component.bzl", "bundle", "component")
 
 check(deps = [
     "//drivers/nope/queue",
@@ -30,8 +30,8 @@ component(
     visibility = ["//drivers:__pkg__"],
 )
 
-release(
-    name = "release",
+bundle(
+    name = "bundle",
     os = OS,
     arch = ARCH,
     components = [":component"],

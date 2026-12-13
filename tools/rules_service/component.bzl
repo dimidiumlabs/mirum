@@ -7,15 +7,15 @@ A component is installed and delivered as a unit. Each part is a directory with
 the files of one process, and the manifest names the command that starts it,
 relative to the archive root. The manifest also records the component's
 identity, platform and stamped build version, so installers can verify an
-archive without relying on its file name. A release names each archive after
-that identity and lists its checksum.
+archive without relying on its file name. A bundle names each archive after
+that identity. The release manifest lists its checksum.
 """
 
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//tools:platforms.bzl", "ARCH", "OS")
 
-KINDS = ["controller", "monitor", "driver"]
+KINDS = ["engine", "monitor", "driver"]
 
 def _manifest_impl(ctx):
     parts = {}
@@ -75,7 +75,7 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
 
     Args:
         name: Archive target name; the archive is NAME.tar.gz.
-        kind: Component kind: controller, monitor or driver.
+        kind: Component kind: engine, monitor or driver.
         parts: Part directory name to (files, command). files are rules_pkg
             mappings placed under the part directory; command is relative to
             the archive root, naming the executable without .exe.
@@ -130,7 +130,7 @@ def component(name, kind, parts = {}, component = None, abi = "any", license = N
         visibility = visibility,
     )
 
-def _release_impl(ctx):
+def _bundle_impl(ctx):
     output = ctx.actions.declare_directory(ctx.label.name)
     archives = ctx.files.components
     args = ctx.actions.args()
@@ -144,22 +144,54 @@ def _release_impl(ctx):
         arguments = [args],
         inputs = archives + [ctx.info_file],
         outputs = [output],
-        mnemonic = "ComponentRelease",
-        progress_message = "Collecting release archives %{label}",
+        mnemonic = "ComponentBundle",
+        progress_message = "Bundling component archives %{label}",
     )
     return [DefaultInfo(files = depset([output]))]
 
-release = rule(
-    implementation = _release_impl,
+bundle = rule(
+    implementation = _bundle_impl,
     attrs = {
         "arch": attr.string(mandatory = True, values = ["amd64", "arm64"]),
         "components": attr.label_list(allow_files = [".tar.gz"], mandatory = True),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
-        "_tool": attr.label(default = Label("//tools/rules_service:release"), executable = True, cfg = "exec"),
+        "_tool": attr.label(default = Label("//tools/rules_service:bundle"), executable = True, cfg = "exec"),
     },
-    doc = """Collect one platform's component archives into a release directory.
+    doc = """Collect one platform's component archives into a bundle directory.
 
     The directory holds each archive under the name derived from its manifest
-    and VERSION.
+    and a platform manifest with checksums.
     """,
+)
+
+def _platforms_impl(_settings, _attr):
+    return {
+        platform: {"//command_line_option:platforms": ["//tools:" + platform]}
+        for os in ["linux", "darwin", "windows"]
+        for arch in ["amd64", "arm64"]
+        for platform in [os + "_" + arch]
+    }
+
+_platforms = transition(
+    implementation = _platforms_impl,
+    inputs = [],
+    outputs = ["//command_line_option:platforms"],
+)
+
+def _crossbundle_impl(ctx):
+    outputs = []
+    for platform, target in ctx.split_attr.bundle.items():
+        # Give each configured bundle a stable path outside the configuration hash.
+        output = ctx.actions.declare_directory("bundles/" + platform)
+        ctx.actions.symlink(output = output, target_file = target.files.to_list()[0])
+        outputs.append(output)
+    return [DefaultInfo(files = depset(outputs))]
+
+crossbundle = rule(
+    implementation = _crossbundle_impl,
+    attrs = {
+        "bundle": attr.label(cfg = _platforms, mandatory = True),
+        "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
+    },
+    doc = "Build the same component bundle for every supported target platform.",
 )

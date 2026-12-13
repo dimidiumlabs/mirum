@@ -23,14 +23,14 @@
           - mirum_components is sequence and mirum_components is not string
         fail_msg: Supply an HTTP(S) mirror or absolute controller directory, and a list of component slugs.
 
-    # The controller is installed from the pinned build manifest; the CLI then
+    # The engine is installed from the pinned build manifest; the CLI then
     # installs the components through the signed mirror. Ansible manages glibc
     # Linux hosts; other systems have a single platform ABI.
     - name: Select release archives
       ansible.builtin.set_fact:
-        _mirum_service_controller: >-
+        _mirum_service_engine: >-
           {{ _mirum_service_release_artifacts
-             | selectattr('kind', 'equalto', 'controller')
+             | selectattr('kind', 'equalto', 'engine')
              | selectattr('os', 'equalto', _mirum_service_os)
              | selectattr('arch', 'equalto', _mirum_service_arch)
              | list }}
@@ -58,14 +58,14 @@
              | zip(_mirum_service_components | map(attribute='name'))
              | map('join', '-') | map('regex_replace', '^([a-z]+)-\1$', '\1') | list }}
 
-    - name: Require the controller and the requested components
+    - name: Require the engine and the requested components
       ansible.builtin.assert:
         that:
-          - _mirum_service_controller | length == 1
+          - _mirum_service_engine | length == 1
           - _mirum_service_components | length > 0
           - _mirum_service_unknown | length == 0
         fail_msg: >-
-          The pinned release has no controller or no requested components for this
+          The pinned release has no engine or no requested components for this
           platform{{ (': ' ~ _mirum_service_unknown | join(', ')) if _mirum_service_unknown else '' }}.
 
     - name: Install on this OS

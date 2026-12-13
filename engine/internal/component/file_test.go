@@ -46,13 +46,13 @@ func TestFile(t *testing.T) {
 		t.Fatalf("absolute archive=%q", got)
 	}
 
-	controller := `{"kind":"controller","name":"controller","os":"linux","arch":"amd64","abi":"any","sha256":"` + strings.Repeat("a", 64) + `","archive":"a"}`
+	engine := `{"kind":"engine","name":"engine","os":"linux","arch":"amd64","abi":"any","sha256":"` + strings.Repeat("a", 64) + `","archive":"a"}`
 	entry := `{"kind":"monitor","name":"monitor","os":"linux","arch":"amd64","abi":"any","sha256":"` + strings.Repeat("a", 64) + `","archive":"a"}`
 	for name, document := range map[string]string{
-		"controller": `{"components":[` + controller + `]}`,
-		"duplicate":  `{"components":[` + entry + `,` + entry + `]}`,
-		"checksum":   `{"components":[` + strings.Replace(entry, strings.Repeat("a", 64), "A", 1) + `]}`,
-		"unknown":    `{"components":[],"mirror":"x"}`,
+		"engine":    `{"components":[` + engine + `]}`,
+		"duplicate": `{"components":[` + entry + `,` + entry + `]}`,
+		"checksum":  `{"components":[` + strings.Replace(entry, strings.Repeat("a", 64), "A", 1) + `]}`,
+		"unknown":   `{"components":[],"mirror":"x"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := os.WriteFile(path, []byte(document), 0644); err != nil {

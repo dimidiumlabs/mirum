@@ -6,6 +6,7 @@ common --repo_env=ASPECT_TOOLS_TELEMETRY=-all
 
 build --stamp
 build --compilation_mode=opt
+build:prebuilt --//:prebuilt
 
 # Workspace status runs on the host, including during cross-compilation.
 build:linux --workspace_status_command="sh tools/workspace_status.sh"

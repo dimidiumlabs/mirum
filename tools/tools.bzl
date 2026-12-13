@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Build tools, the documentation archive, the release manifest and distribution files."""
+"""Build tools, the documentation archive and release metadata."""
 
 def _export_tool_impl(ctx):
     tool = ctx.file.src
@@ -65,73 +65,34 @@ docs_archive = rule(
     },
 )
 
-def _manifest_impl(ctx):
-    output = ctx.actions.declare_file(ctx.label.name + ".json")
-    version = [file for file in ctx.files.components if file.basename == "VERSION"]
-    archives = [file for file in ctx.files.components if file.basename != "VERSION"]
-    if len(version) != 1:
-        fail("components must include exactly one VERSION file")
-    args = ctx.actions.args()
-    args.add("manifest")
-    args.add("--status", ctx.info_file)
-    args.add("--version", version[0])
-    args.add("--output", output)
-    args.add_all(archives)
-    ctx.actions.run(
-        executable = ctx.executable._tool,
-        arguments = [args],
-        inputs = ctx.files.components + [ctx.info_file],
-        outputs = [output],
-        mnemonic = "ReleaseManifest",
-        progress_message = "Writing release manifest %{label}",
-    )
-    return [DefaultInfo(files = depset([output]))]
+def manifest_path(file):
+    """Select manifest files from expanded bundles and staged CI inputs."""
 
-manifest = rule(
-    implementation = _manifest_impl,
-    doc = """Describe the component archives of a release.
+    # Expand tree artifacts from local producers alongside staged JSON files.
+    return file.path if file.basename.endswith(".json") else None
 
-    The output is the build manifest listing each archive's name, checksum,
-    size and identity. The Ansible collection pins it, and distribution
-    completes it with the collection and documentation.
-    """,
-    attrs = {
-        "components": attr.label_list(allow_files = True, mandatory = True, doc = "Component archives and their VERSION file."),
-        "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
-    },
-)
-
-def _distribution_impl(ctx):
+def _release_impl(ctx):
     output = ctx.actions.declare_directory(ctx.label.name)
     args = ctx.actions.args()
-    args.add("assemble")
-    args.add("--manifest", ctx.file.manifest)
-    args.add("--collection", ctx.file.collection)
-    args.add("--docs", ctx.file.docs.path)
+    args.add("--status", ctx.info_file)
     args.add("--output", output.path)
+    args.add_all(ctx.files.manifests, map_each = manifest_path)
     ctx.actions.run(
         executable = ctx.executable._tool,
         arguments = [args],
-        inputs = [ctx.file.manifest, ctx.file.collection, ctx.file.docs],
+        inputs = ctx.files.manifests + [ctx.info_file],
         outputs = [output],
-        mnemonic = "ReleaseDistribution",
-        progress_message = "Assembling release distribution %{label}",
+        mnemonic = "ReleaseManifest",
+        progress_message = "Merging release manifests %{label}",
     )
     return [DefaultInfo(files = depset([output]))]
 
-distribution = rule(
-    implementation = _distribution_impl,
-    doc = """Assemble the release-wide files published beside the component archives.
-
-    The output directory holds the Ansible collection and documentation under
-    their release names, manifest.json completed with them, and SHASUMS256 for
-    signing.
-    """,
+release = rule(
+    implementation = _release_impl,
+    doc = "Merge artifact manifests and write manifest.json for signing.",
     attrs = {
-        "collection": attr.label(allow_single_file = [".tar.gz"], mandatory = True),
-        "docs": attr.label(allow_single_file = True, mandatory = True, doc = "Directory holding mirum-docs-<version>.tar.gz."),
-        "manifest": attr.label(allow_single_file = [".json"], mandatory = True, doc = "The release manifest of the component archives."),
-        "_tool": attr.label(default = Label("//tools:distribution"), executable = True, cfg = "exec"),
+        "manifests": attr.label_list(allow_files = True, mandatory = True),
+        "_tool": attr.label(default = Label("//tools:release"), executable = True, cfg = "exec"),
     },
 )
 

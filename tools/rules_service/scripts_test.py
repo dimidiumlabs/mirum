@@ -15,11 +15,11 @@ import unittest
 
 
 import manifest
-import release
+import bundle
 
 WINDOWS_ARCHIVE = Path(sys.argv.pop(1))
 COMPONENT_ARCHIVE = Path(sys.argv.pop(1))
-RELEASE_DIRECTORY = Path(sys.argv.pop(1))
+BUNDLE_DIRECTORY = Path(sys.argv.pop(1))
 FIXTURES = {}
 HOOKS = {"preinstall.sh", "postinstall.sh", "preremove.sh", "postremove.sh"}
 
@@ -62,8 +62,8 @@ class ScriptsTest(unittest.TestCase):
         self.assertEqual(
             {key: document[key] for key in ("kind", "name", "os", "arch", "abi")},
             {
-                "kind": "controller",
-                "name": "controller",
+                "kind": "engine",
+                "name": "engine",
                 "os": "windows",
                 "arch": "amd64",
                 "abi": "any",
@@ -113,22 +113,35 @@ class ScriptsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "STABLE_MIRUM_VERSION"):
             manifest.render(template, {})
 
-    def test_release_directory(self):
+    def test_bundle_directory(self):
         _files, document = self.read_archive(COMPONENT_ARCHIVE)
         version, os_name, arch = document["version"], document["os"], document["arch"]
         archive = f"mirum-driver-fixture-{os_name}-{arch}-any-{version}.tar.gz"
+        metadata = f"manifest-{os_name}-{arch}.json"
         self.assertEqual(
-            {path.name for path in RELEASE_DIRECTORY.iterdir()},
-            {archive, "VERSION"},
+            {path.name for path in BUNDLE_DIRECTORY.iterdir()},
+            {archive, metadata},
         )
         self.assertEqual(
-            (RELEASE_DIRECTORY / archive).read_bytes(), COMPONENT_ARCHIVE.read_bytes()
+            (BUNDLE_DIRECTORY / archive).read_bytes(), COMPONENT_ARCHIVE.read_bytes()
         )
         self.assertEqual(
-            (RELEASE_DIRECTORY / "VERSION").read_bytes(), f"{version}\n".encode()
+            json.loads((BUNDLE_DIRECTORY / metadata).read_bytes()),
+            {
+                "schemaVersion": 2,
+                "product": "mirum",
+                "version": version,
+                "commit": document["commit"],
+                "artifacts": [
+                    bundle.describe(
+                        BUNDLE_DIRECTORY / archive,
+                        {k: document[k] for k in ("kind", "name", "os", "arch", "abi")},
+                    )
+                ],
+            },
         )
 
-    def test_release_validation(self):
+    def test_bundle_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             _files, document = self.read_archive(COMPONENT_ARCHIVE)
@@ -139,20 +152,33 @@ class ScriptsTest(unittest.TestCase):
             ):
                 with self.subTest(name):
                     with self.assertRaisesRegex(ValueError, error):
-                        release.collect([COMPONENT_ARCHIVE], *args, directory / name)
+                        bundle.collect(
+                            [COMPONENT_ARCHIVE],
+                            *args,
+                            directory / name,
+                            document["commit"],
+                        )
             with self.assertRaisesRegex(ValueError, "Duplicate"):
-                release.collect(
+                bundle.collect(
                     [COMPONENT_ARCHIVE, COMPONENT_ARCHIVE],
                     version,
                     document["os"],
                     document["arch"],
                     directory / "duplicate",
+                    document["commit"],
                 )
             empty = directory / "empty.tar.gz"
             with tarfile.open(empty, "w:gz"):
                 pass
             with self.assertRaisesRegex(ValueError, "Missing manifest.json"):
-                release.collect([empty], version, "linux", "amd64", directory / "e")
+                bundle.collect(
+                    [empty],
+                    version,
+                    "linux",
+                    "amd64",
+                    directory / "e",
+                    document["commit"],
+                )
 
     def test_platform_selection_and_substitutions(self):
         self.assertEqual(

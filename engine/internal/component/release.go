@@ -4,7 +4,6 @@
 package component
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -24,7 +23,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-// maxSigned bounds the key, checksum list, signature and build manifest.
+// maxSigned bounds the key, signature and build manifest.
 const maxSigned = 4 << 20
 
 // Source reads files laid out like the mirror: packages.gpg at the root and
@@ -124,8 +123,7 @@ func signingKey(data []byte, fingerprint string, now time.Time) (*openpgp.Entity
 	return found, nil
 }
 
-// FetchRelease verifies the chain packages.gpg → SHASUMS256.asc → SHASUMS256 →
-// manifest.json for one version and returns the build manifest.
+// FetchRelease verifies the release manifest signature before parsing it.
 func FetchRelease(ctx context.Context, source Source, version, fingerprint string, now time.Time) (*Release, error) {
 	fingerprint, err := NormalizeFingerprint(fingerprint)
 	if err != nil {
@@ -140,28 +138,17 @@ func FetchRelease(ctx context.Context, source Source, version, fingerprint strin
 		return nil, err
 	}
 	prefix := "mirum/builds/" + version + "/"
-	sums, err := readSmall(ctx, source, prefix+"SHASUMS256")
-	if err != nil {
-		return nil, err
-	}
-	signature, err := readSmall(ctx, source, prefix+"SHASUMS256.asc")
-	if err != nil {
-		return nil, err
-	}
-	config := &packet.Config{Time: func() time.Time { return now }}
-	if _, err := openpgp.CheckArmoredDetachedSignature(openpgp.EntityList{key}, bytes.NewReader(sums), bytes.NewReader(signature), config); err != nil {
-		return nil, fmt.Errorf("%w: SHASUMS256 signature: %w", ErrInvalid, err)
-	}
-	expected, err := checksum(sums, "manifest.json")
-	if err != nil {
-		return nil, err
-	}
 	data, err := readSmall(ctx, source, prefix+"manifest.json")
 	if err != nil {
 		return nil, err
 	}
-	if got := sha256.Sum256(data); hex.EncodeToString(got[:]) != expected {
-		return nil, fmt.Errorf("%w: manifest.json does not match SHASUMS256", ErrInvalid)
+	signature, err := readSmall(ctx, source, prefix+"manifest.json.asc")
+	if err != nil {
+		return nil, err
+	}
+	config := &packet.Config{Time: func() time.Time { return now }}
+	if _, err := openpgp.CheckArmoredDetachedSignature(openpgp.EntityList{key}, bytes.NewReader(data), bytes.NewReader(signature), config); err != nil {
+		return nil, fmt.Errorf("%w: manifest.json signature: %w", ErrInvalid, err)
 	}
 	release, err := ParseRelease(data)
 	if err != nil {
@@ -171,18 +158,6 @@ func FetchRelease(ctx context.Context, source Source, version, fingerprint strin
 		return nil, fmt.Errorf("%w: manifest of %s describes %s", ErrInvalid, version, release.Version)
 	}
 	return release, nil
-}
-
-// checksum finds one file in a sha256sum listing.
-func checksum(sums []byte, name string) (string, error) {
-	scanner := bufio.NewScanner(bytes.NewReader(sums))
-	for scanner.Scan() {
-		sum, file, ok := strings.Cut(scanner.Text(), "  ")
-		if ok && file == name && sha256Pattern.MatchString(sum) {
-			return sum, nil
-		}
-	}
-	return "", fmt.Errorf("%w: SHASUMS256 does not list %s", ErrInvalid, name)
 }
 
 // Download copies a release artifact into dir under its filename, verifying

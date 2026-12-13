@@ -32,7 +32,7 @@ func TestParseManifest(t *testing.T) {
 		"escaping command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
 		"empty command":        ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {}}),
 		"bad version":          ct.Manifest(t, testDriver, "latest", nil),
-		"controller abi":       ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
+		"monitor abi":          ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
 		"unknown part member":  strings.Replace(ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
 		"schema":               strings.Replace(ct.Manifest(t, testDriver, testVersion, nil), `"schemaVersion":1`, `"schemaVersion":2`, 1),
 	} {

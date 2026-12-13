@@ -84,15 +84,19 @@ Changed
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
   ``//drivers/github:bundled-dotnet``.
 - Release each platform as separate component archives instead of one bundle:
-  ``mirum-controller-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
+  ``mirum-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
   definitions, hooks and documentation), ``mirum-monitor-…`` and
   ``mirum-driver-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
   Each archive carries a ``manifest.json`` with its identity and part commands,
   replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
   and lists every component with its kind, name, OS, architecture and ABI.
-  ``//:release`` builds a directory with the platform's named archives and
-  ``VERSION``.
-- Install only the daemon and CLI from the controller archive, and the monitor
+  ``//:bundle`` builds a directory with the platform's named archives and
+  ``manifest-<os>-<arch>.json``. ``//:release`` builds all six platforms locally
+  or reads staged platform manifests with ``--config=prebuilt``. It merges the
+  platform, Ansible and documentation manifests into ``manifest.json``. CI signs
+  that file directly and publishes ``manifest.json.asc``. The CLI verifies the
+  signature before reading the manifest. This replaces ``SHASUMS256`` and its signature.
+- Install only the daemon and CLI from the engine archive, and the monitor
   and drivers with ``mirum components install``. The daemon verifies the
   recorded archives at startup and in ``-config-check``, unpacks the monitor and
   Worker into root-owned ``unpacked/<sha256>`` directories under its state that
@@ -102,7 +106,7 @@ Changed
   ``daemon.json``. The Unix state directory is ``0711`` so space accounts can
   reach the unpacked components; on Windows, the config role grants them access
   to ``state\unpacked``.
-- The Ansible package role installs the controller from the pinned build
+- The Ansible package role installs the engine from the pinned build
   manifest and components through the CLI; ``mirum_components`` selects them.
   ``mirum_artifact_source`` is now a mirror root with ``packages.gpg`` and
   ``mirum/builds/<version>/``.
