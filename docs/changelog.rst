@@ -82,7 +82,7 @@ Changed
 - Require an explicit ``type`` for each forge; ``github`` is no longer implied.
 - Build ``mirum-github-queue`` without cgo, like ``mirum-daemon`` and
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
-  ``//cmd/driver-github:bundled-dotnet``.
+  ``//drivers/github:bundled-dotnet``.
 - Release each platform as separate component archives instead of one bundle:
   ``mirum-controller-<os>-<arch>-any-<version>.tar.gz`` (daemon, service
   definitions, hooks and documentation), ``mirum-monitor-…`` and
@@ -90,7 +90,7 @@ Changed
   Each archive carries a ``manifest.json`` with its identity and part commands,
   replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
   and lists every component with its kind, name, OS, architecture and ABI.
-  ``//cmd:release`` builds a directory with the platform's named archives and
+  ``//:release`` builds a directory with the platform's named archives and
   ``VERSION``.
 - Install only the daemon and CLI from the controller archive, and the monitor
   and drivers with ``mirum components install``. The daemon verifies the

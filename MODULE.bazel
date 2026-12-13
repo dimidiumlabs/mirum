@@ -71,4 +71,4 @@ register_toolchains("@pythons_hub//:all")
 # Section: modules
 include("//ansible:DEPS.MODULE.bazel")
 include("//tools:DEPS.MODULE.bazel")
-include("//cmd/driver-github/worker:DEPS.MODULE.bazel")
+include("//drivers/github/worker:DEPS.MODULE.bazel")

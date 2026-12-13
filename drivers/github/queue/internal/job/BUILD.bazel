@@ -9,7 +9,7 @@ check_sources()
 go_library(
     name = "job",
     srcs = ["job.go"],
-    importpath = "dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/job",
-    visibility = ["//cmd/driver-github/queue:__subpackages__"],
+    importpath = "dimidiumlabs.io/mirum/drivers/github/queue/internal/job",
+    visibility = ["//drivers/github/queue:__subpackages__"],
     deps = ["//internal/driver"],
 )

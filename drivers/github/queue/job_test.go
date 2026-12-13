@@ -11,7 +11,7 @@ import (
 	"os"
 	"testing"
 
-	"dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/listener"
+	"dimidiumlabs.io/mirum/drivers/github/queue/internal/listener"
 	"dimidiumlabs.io/mirum/internal/driver"
 )
 

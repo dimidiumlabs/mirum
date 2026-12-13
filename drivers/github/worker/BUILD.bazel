@@ -119,7 +119,7 @@ RID = select({
 
 config_setting(
     name = "bundled_dotnet",
-    flag_values = {"//cmd/driver-github:bundled-dotnet": "true"},
+    flag_values = {"//drivers/github:bundled-dotnet": "true"},
 )
 
 py_binary(
@@ -229,5 +229,5 @@ pkg_filegroup(
         ":worker_metadata",
         ":worker_scripts",
     ],
-    visibility = ["//cmd/driver-github:__pkg__"],
+    visibility = ["//drivers/github:__pkg__"],
 )

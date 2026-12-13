@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	jobdata "dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/job"
-	"dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/listener"
+	jobdata "dimidiumlabs.io/mirum/drivers/github/queue/internal/job"
+	"dimidiumlabs.io/mirum/drivers/github/queue/internal/listener"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
 

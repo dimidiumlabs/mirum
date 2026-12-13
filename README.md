@@ -164,7 +164,7 @@ The shared mirum core and tooling are licensed under
 
 For convenience, drivers are licensed under the license of the main runner:
 
-- The GitHub driver in `cmd/driver-github/` is licensed under
+- The GitHub driver in `drivers/github/` is licensed under
   [MIT](LICENSES/MIT.txt). This covers the queue, Worker adapter,
   and upstream runner patches.
 

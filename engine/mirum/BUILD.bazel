@@ -7,12 +7,12 @@ load("//tools/check:sources.bzl", "check_sources")
 check_sources()
 
 go_library(
-    name = "cli_lib",
+    name = "mirum_lib",
     srcs = glob(
         ["*.go"],
         exclude = ["*_test.go"],
     ),  # keep
-    importpath = "dimidiumlabs.io/mirum/cmd/cli",
+    importpath = "dimidiumlabs.io/mirum/engine/mirum",
     visibility = ["//visibility:private"],
     deps = [
         "//internal/component",
@@ -22,18 +22,18 @@ go_library(
 )
 
 go_binary(
-    name = "cli",
+    name = "mirum",
     basename = "mirum",
-    embed = [":cli_lib"],
+    embed = [":mirum_lib"],
     pure = "on",
     visibility = ["//visibility:public"],
 )
 
 go_test(
-    name = "cli_test",
+    name = "mirum_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
-    embed = [":cli_lib"],
+    embed = [":mirum_lib"],
     deps = [
         "//internal/component",
         "//internal/component/componenttest",

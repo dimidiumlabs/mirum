@@ -7,10 +7,10 @@ load("//tools/rules_service:component.bzl", "component")
 
 check_sources(
     deps = [
-        "//cmd/driver-github/queue",
-        "//cmd/driver-github/queue/internal/job",
-        "//cmd/driver-github/queue/internal/listener",
-        "//cmd/driver-github/worker",
+        "//drivers/github/queue",
+        "//drivers/github/queue/internal/job",
+        "//drivers/github/queue/internal/listener",
+        "//drivers/github/worker",
     ],
 )
 
@@ -18,7 +18,7 @@ check_sources(
 bool_flag(
     name = "bundled-dotnet",
     build_setting_default = True,
-    visibility = ["//cmd/driver-github:__subpackages__"],
+    visibility = ["//drivers/github:__subpackages__"],
 )
 
 # The driver is delivered as one unit: the queue runs beside the daemon and
@@ -33,11 +33,11 @@ component(
     }),
     parts = {
         "queue": (
-            ["//cmd/driver-github/queue:queue_files"],
+            ["//drivers/github/queue:queue_files"],
             ["queue/mirum-github-queue"],
         ),
         "worker": (
-            ["//cmd/driver-github/worker:worker_files"],
+            ["//drivers/github/worker:worker_files"],
             ["worker/mirum-github-worker"],
         ),
     },
@@ -49,9 +49,9 @@ component(
 test_suite(
     name = "test",
     tests = [
-        "//cmd/driver-github/queue:queue_test",
-        "//cmd/driver-github/queue/internal/listener:listener_test",
-        "//cmd/driver-github/worker:runtime_config_test",
-        "//cmd/driver-github/worker:worker_test",
+        "//drivers/github/queue:queue_test",
+        "//drivers/github/queue/internal/listener:listener_test",
+        "//drivers/github/worker:runtime_config_test",
+        "//drivers/github/worker:worker_test",
     ],
 )

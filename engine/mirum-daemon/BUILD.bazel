@@ -8,16 +8,16 @@ check_sources()
 
 exports_files(
     ["pkg/daemon.json"],
-    visibility = ["//cmd:__pkg__"],
+    visibility = ["//engine:__pkg__"],
 )
 
 go_library(
-    name = "daemon_lib",
+    name = "mirum-daemon_lib",
     srcs = glob(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/mirum/cmd/daemon",
+    importpath = "dimidiumlabs.io/mirum/engine/mirum-daemon",
     visibility = ["//:__pkg__"],  # keep
     deps = [
         "//internal/component",
@@ -33,9 +33,9 @@ go_library(
 )
 
 go_binary(
-    name = "daemon",
+    name = "mirum-daemon",
     basename = "mirum-daemon",
-    embed = [":daemon_lib"],
+    embed = [":mirum-daemon_lib"],
     gc_linkopts = [
         "-s",
         "-w",
@@ -45,11 +45,11 @@ go_binary(
 )
 
 go_test(
-    name = "daemon_test",
+    name = "mirum-daemon_test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     data = ["pkg/daemon.json"],
-    embed = [":daemon_lib"],
+    embed = [":mirum-daemon_lib"],
     deps = [
         "//internal/component",
         "//internal/component/componenttest",

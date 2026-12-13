@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/listener"
+	"dimidiumlabs.io/mirum/drivers/github/queue/internal/listener"
 )
 
 type runnerRegistration struct {

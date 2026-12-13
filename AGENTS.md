@@ -13,7 +13,7 @@ the public API.
 Use only Bazel from the repository root;
 do not invoke toolchains or Aspect CLI directly.
 
-- Build: `bazel build //:daemon`, `//:monitor`, or `//cmd:release`.
+- Build: `bazel build //:daemon`, `//:monitor`, or `//:release`.
 - Tests:
   `bazel test //:tests --test_output=errors`.
   Include new test targets in `//:tests`. Documentation tests require workspace

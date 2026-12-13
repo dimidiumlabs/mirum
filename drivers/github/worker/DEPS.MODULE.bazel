@@ -16,18 +16,18 @@ http_file(
 
 http_archive(
     name = "actions_runner",
-    build_file_content = 'load("@mirum//cmd/driver-github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
+    build_file_content = 'load("@mirum//drivers/github/worker:runner.bzl", "runner_sources")\nrunner_sources(version = "%s")\n' % RUNNER_VERSION,
     patch_args = ["-p2"],
     patches = [
-        "//cmd/driver-github/worker:patch/runtime-config.patch",
-        "//cmd/driver-github/worker:patch/grpc.patch",
+        "//drivers/github/worker:patch/runtime-config.patch",
+        "//drivers/github/worker:patch/grpc.patch",
     ],
     sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
     strip_prefix = "runner-%s/src" % RUNNER_VERSION,
     urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
 )
 
-msbuild_deps = use_extension("//cmd/driver-github/worker:runner.bzl", "dependencies")
+msbuild_deps = use_extension("//drivers/github/worker:runner.bzl", "dependencies")
 use_repo(msbuild_deps, "msbuild_feed")
 
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")

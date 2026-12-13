@@ -10,7 +10,7 @@ check_sources()
 
 exports_files(
     ["driver.proto"],
-    visibility = ["//cmd:__subpackages__"],
+    visibility = ["//drivers/github/worker:__pkg__"],
 )
 
 # gazelle:proto disable_global

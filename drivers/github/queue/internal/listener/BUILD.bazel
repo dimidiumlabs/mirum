@@ -12,8 +12,8 @@ go_library(
         ["*.go"],
         exclude = ["*_test.go"],
     ),
-    importpath = "dimidiumlabs.io/mirum/cmd/driver-github/queue/internal/listener",
-    visibility = ["//cmd/driver-github/queue:__subpackages__"],  # keep
+    importpath = "dimidiumlabs.io/mirum/drivers/github/queue/internal/listener",
+    visibility = ["//drivers/github/queue:__subpackages__"],  # keep
     deps = [
         "@org_golang_x_oauth2//:oauth2",
         "@org_golang_x_oauth2//clientcredentials",

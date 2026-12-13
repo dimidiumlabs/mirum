@@ -345,10 +345,10 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
-    "//cmd/driver-github/worker:runner.bzl%dependencies": {
+    "//drivers/github/worker:runner.bzl%dependencies": {
       "os:linux,arch:amd64": {
-        "bzlTransitiveDigest": "NhGRkd/+qW5IhnrpbHSXXAOPA2j3it2LZl6OzsEORMI=",
-        "usagesDigest": "StMMw+dVoaRJdPFDi+NjnxqHTh5UyhROHWREjmKgmsg=",
+        "bzlTransitiveDigest": "ZFverxX74h7S+yoMrGvT2/uD8HcP361v7PuO7yK8CVY=",
+        "usagesDigest": "KuyEM0Wd4rV8cUbZl9Jktav6MNbB3H5vwHTajIrroqU=",
         "recordedInputs": [
           "REPO_MAPPING:,actions_runner +http_archive+actions_runner",
           "REPO_MAPPING:,bazel_skylib bazel_skylib+",
@@ -356,7 +356,7 @@
         ],
         "generatedRepoSpecs": {
           "msbuild_feed": {
-            "repoRuleId": "@@//cmd/driver-github/worker:runner.bzl%_feed",
+            "repoRuleId": "@@//drivers/github/worker:runner.bzl%_feed",
             "attributes": {
               "sdk": "@@rules_dotnet++dotnet+dotnet_sdk.10.0.404_x86_64-unknown-linux-gnu//:dotnet"
             }

@@ -16,7 +16,7 @@ import (
 )
 
 // monitorPeer implements only the messages needed by host lifecycle tests.
-// Production monitor behavior is tested in cmd/monitor.
+// Production monitor behavior is tested in monitor/.
 type monitorPeer struct {
 	capacity atomic.Uint64
 	running  atomic.Uint64

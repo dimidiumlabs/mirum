@@ -3,7 +3,7 @@
 
 """Describe and assemble the release-wide files published beside the archives.
 
-manifest: list the component archives, checked when //cmd:release named them,
+manifest: list the component archives, checked when //:release named them,
 in the build manifest; the Ansible collection pins this list.
 assemble: add the Ansible collection and documentation under their release
 names, completing manifest.json, and write SHASUMS256 covering the artifacts

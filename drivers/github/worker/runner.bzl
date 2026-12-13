@@ -118,7 +118,7 @@ _feed = repository_rule(
             "Runner.Common/Runner.Common.csproj",
             "Runner.Worker/Runner.Worker.csproj",
         ]]),
-        "worker_props": attr.label(default = Label("//cmd/driver-github/worker:csharp/Worker.props")),
+        "worker_props": attr.label(default = Label("//drivers/github/worker:csharp/Worker.props")),
     },
 )
 
