@@ -13,13 +13,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	goruntime "runtime"
+	"runtime"
 
 	"dimidiumlabs.io/mirum/engine/internal/component"
 	"dimidiumlabs.io/mirum/engine/internal/service"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
 	"dimidiumlabs.io/mirum/internal/space"
 	spacehost "dimidiumlabs.io/mirum/internal/space-host"
@@ -58,14 +58,14 @@ func (c *ForgeConfig) Validate() error {
 	return nil
 }
 
-func (c ForgeConfig) NewQueue(id, version string, command []string, pool *runtime.Pool, onError func(error)) (driver.Queue, error) {
+func (c ForgeConfig) NewQueue(id, version string, command []string, pool *rt.Pool, onError func(error)) (driver.Queue, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	var user *runtime.User
-	if goruntime.GOOS != "windows" {
+	var user *rt.User
+	if runtime.GOOS != "windows" {
 		var err error
-		user, err = runtime.LookupUser("mirum")
+		user, err = rt.LookupUser("mirum")
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +99,7 @@ type SpaceConfig struct {
 	}]
 }
 
-func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, drivers map[string][]byte, processes *runtime.Pool) (space.Space, error) {
+func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, drivers map[string][]byte, processes *rt.Pool) (space.Space, error) {
 	switch spec := c.Value().(type) {
 	case *spacehost.Config:
 		user, err := lookupSpaceUser(spec.User)
@@ -109,7 +109,7 @@ func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, d
 		if len(monitor) == 0 {
 			return nil, fmt.Errorf("%w: space %q: no monitor command", space.ErrInvalidConfig, spec.ID)
 		}
-		command := runtime.Command{Path: monitor[0], Args: monitor[1:], Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
+		command := rt.Command{Path: monitor[0], Args: monitor[1:], Dir: user.HomeDir, User: user, Env: user.Environ(), Stdout: os.Stdout, Stderr: os.Stderr}
 		slotConfig, err := pool.executionConfig()
 		if err != nil {
 			return nil, err
@@ -127,8 +127,8 @@ func (c SpaceConfig) NewSpace(pool SlotConfig, capacity int, monitor []string, d
 	}
 }
 
-func lookupSpaceUser(name string) (*runtime.User, error) {
-	user, err := runtime.LookupUser(name)
+func lookupSpaceUser(name string) (*rt.User, error) {
+	user, err := rt.LookupUser(name)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func main() {
 }
 
 func runDaemon(ctx context.Context, cfg *Config, installed []installedComponent) (err error) {
-	if goruntime.GOOS != "windows" && os.Geteuid() != 0 {
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
 		return errors.New("mirum-daemon must run as root on Unix")
 	}
 	demands := make(Demands, len(cfg.Spaces))
@@ -232,7 +232,7 @@ func runDaemon(ctx context.Context, cfg *Config, installed []installedComponent)
 }
 
 func notifyDrain(drain func()) func() {
-	drainSignal := runtime.UserSignal1()
+	drainSignal := rt.UserSignal1()
 	if drainSignal == nil {
 		return func() {}
 	}

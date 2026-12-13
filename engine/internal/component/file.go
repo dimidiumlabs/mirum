@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -154,7 +154,7 @@ func writeAtomic(path string, data []byte, perm os.FileMode) (err error) {
 
 // ConfigDir holds daemon.json and components.json.
 func ConfigDir() string {
-	switch goruntime.GOOS {
+	switch runtime.GOOS {
 	case "darwin":
 		return "/usr/local/etc/mirum"
 	case "windows":
@@ -166,7 +166,7 @@ func ConfigDir() string {
 
 // StateDir holds archives/ and the directories unpacked from them.
 func StateDir() string {
-	switch goruntime.GOOS {
+	switch runtime.GOOS {
 	case "darwin":
 		return "/usr/local/var/mirum"
 	case "windows":

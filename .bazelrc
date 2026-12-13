@@ -2,16 +2,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 common --enable_platform_specific_config
-
-# Disable Aspect ruleset telemetry.
 common --repo_env=ASPECT_TOOLS_TELEMETRY=-all
+
+build --stamp
+build --compilation_mode=opt
 
 # Workspace status runs on the host, including during cross-compilation.
 build:linux --workspace_status_command="sh tools/workspace_status.sh"
 build:macos --workspace_status_command="sh tools/workspace_status.sh"
 build:windows --workspace_status_command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/workspace_status.ps1"
-build --stamp
-build --compilation_mode=opt
 
 # Generate protobuf/gRPC with the platform protoc toolchain, without a C++ build.
 build --@com_google_protobuf//bazel/toolchains:prefer_prebuilt_protoc
@@ -29,5 +28,3 @@ build --action_env=PROGRAMFILES
 build --action_env=PROGRAMFILES(X86)
 build --action_env=PROCESSOR_ARCHITECTURE
 build --action_env=PROCESSOR_ARCHITEW6432
-
-build:lint --aspects=//tools/check:linter.bzl%buildifier

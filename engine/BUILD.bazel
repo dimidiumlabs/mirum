@@ -2,11 +2,17 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("//tools:platforms.bzl", "ARCH", "OS")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load("//tools/rules_service:component.bzl", "component_manifest")
 load("//tools/rules_service:service.bzl", "service")
 
-check_sources()
+check(
+    deps = [
+        "//engine/internal",
+        "//engine/mirum",
+        "//engine/mirum-daemon",
+    ],
+)
 
 component_manifest(
     name = "controller_manifest",
@@ -15,6 +21,15 @@ component_manifest(
     arch = ARCH,
     abi = "any",
     tags = ["manual"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//engine/internal:test",
+        "//engine/mirum:test",
+        "//engine/mirum-daemon:test",
+    ],
 )
 
 # The controller is the host installation: daemon, CLI, service definitions,

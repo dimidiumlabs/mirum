@@ -20,7 +20,7 @@ import (
 
 	"dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"github.com/bazelbuild/rules_go/go/runfiles"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -51,9 +51,9 @@ func TestAnonymousPipeTransport(t *testing.T) {
 	defer cancel()
 	payload := bytes.Repeat([]byte("opaque control payload Привет\n"), 8192)
 	var stdout, stderr bytes.Buffer
-	child, err := runtime.StartChild(ctx, runtime.Command{
+	child, err := rt.StartChild(ctx, rt.Command{
 		Path: path, Args: []string{"--echo-channel"},
-		Pipes:  []runtime.PipeDirection{runtime.PipeRead, runtime.PipeWrite},
+		Pipes:  []rt.PipeDirection{rt.PipeRead, rt.PipeWrite},
 		Stdout: &stdout, Stderr: &stderr,
 	})
 	if err != nil {
@@ -109,7 +109,7 @@ func launch(t *testing.T) (*driver.WorkerSession, context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	t.Cleanup(cancel)
-	child, err := driver.LaunchWorker(ctx, runtime.Command{Path: path}, &runtime.Pool{})
+	child, err := driver.LaunchWorker(ctx, rt.Command{Path: path}, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestWorkerRejectsOversizedMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := driver.LaunchWorker(t.Context(), runtime.Command{Path: path}, &runtime.Pool{})
+	child, err := driver.LaunchWorker(t.Context(), rt.Command{Path: path}, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestWorkerRejectsOversizedMessage(t *testing.T) {
 		// retirement timing, C# observes ResourceExhausted (exit 1) or cancellation
 		// (exit 0). This is an intentional protocol failure, not normal shutdown.
 		if err := child.Err(); err != nil {
-			var exit *runtime.ExitError
+			var exit *rt.ExitError
 			if !errors.As(err, &exit) || exit.Code != 1 {
 				t.Error(err)
 			}
@@ -263,10 +263,10 @@ func TestWorkerEnvironmentInheritance(t *testing.T) {
 	// The C# fixture runs the real adapter and validates that applying worker
 	// configuration preserves the environment inherited from the monitor.
 	logs := t.TempDir()
-	child, err := driver.LaunchWorker(ctx, runtime.Command{
+	child, err := driver.LaunchWorker(ctx, rt.Command{
 		Path: path, Args: []string{"--worker-env"},
 		Env: append(os.Environ(), "MIRUM_SPACE_DIR_LOG="+logs),
-	}, &runtime.Pool{})
+	}, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestRuntimeWorkerAdapter(t *testing.T) {
 	t.Cleanup(cancel)
 	run, err := driver.StartWorker(ctx, driver.ProcessConfig{
 		Command: []string{path}, Config: json.RawMessage(`{}`),
-	}, []byte(`{"ID":"test","Job":{}}`), runtime.Command{}, &runtime.Pool{})
+	}, []byte(`{"ID":"test","Job":{}}`), rt.Command{}, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}

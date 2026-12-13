@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("//tools/check:defs.bzl", "check")
+
+check(
+    deps = [
+        "//engine/internal/component",
+        "//engine/internal/resource",
+        "//engine/internal/service",
+    ],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//engine/internal/component:test",
+        "//engine/internal/resource:test",
+        "//engine/internal/service:test",
+    ],
+)

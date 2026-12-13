@@ -3,10 +3,10 @@
 
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load("//tools/rules_service:component.bzl", "component")
 
-check_sources()
+check()
 
 go_library(
     name = "mirum-monitor_lib",
@@ -19,7 +19,7 @@ go_library(
     deps = [
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "//internal/slot",
         "//internal/slot-pgroup",
         "//internal/space",
@@ -38,14 +38,14 @@ go_binary(
 )
 
 go_test(
-    name = "mirum-monitor_test",
+    name = "test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     embed = [":mirum-monitor_lib"],
     deps = [
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "//internal/slot",
         "//internal/space",
         "@org_golang_google_grpc//:grpc",

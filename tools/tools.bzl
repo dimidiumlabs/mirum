@@ -5,18 +5,9 @@
 
 def _export_tool_impl(ctx):
     tool = ctx.file.src
-    suffix = ".exe" if not ctx.file.wrapper and tool.extension == "exe" else ""
+    suffix = ".exe" if tool.extension == "exe" else ""
     executable = ctx.actions.declare_file(ctx.label.name + suffix)
-    if ctx.file.wrapper:
-        runfile = tool.short_path.removeprefix("../") if tool.short_path.startswith("../") else ctx.workspace_name + "/" + tool.short_path
-        ctx.actions.expand_template(
-            template = ctx.file.wrapper,
-            output = executable,
-            substitutions = {"@TOOL_RUNFILE@": runfile},
-            is_executable = True,
-        )
-    else:
-        ctx.actions.symlink(output = executable, target_file = tool, is_executable = True)
+    ctx.actions.symlink(output = executable, target_file = tool, is_executable = True)
     runfiles = ctx.runfiles(files = [tool]).merge(ctx.attr.src[DefaultInfo].default_runfiles)
     providers = [DefaultInfo(executable = executable, runfiles = runfiles)]
     if RunEnvironmentInfo in ctx.attr.src:
@@ -150,6 +141,5 @@ export_tool = rule(
     executable = True,
     attrs = {
         "src": attr.label(mandatory = True, allow_single_file = True, cfg = "exec"),
-        "wrapper": attr.label(allow_single_file = True, doc = "Optional shell template with @TOOL_RUNFILE@."),
     },
 )

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@rules_go//go:def.bzl", "go_library", "go_test")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 
-check_sources()
+check()
 
 go_library(
     name = "config",
@@ -26,7 +26,7 @@ go_library(
 )
 
 go_test(
-    name = "config_test",
+    name = "test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     embed = [":config"],

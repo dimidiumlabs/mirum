@@ -18,13 +18,13 @@ import (
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
 func TestWindowsQueueKeepsServiceIdentity(t *testing.T) {
 	c := ForgeConfig{placement: mirumconfig.Driver{Type: "github"}}
-	queue, err := c.NewQueue("test", "test", []string{`C:\queue.exe`}, &runtime.Pool{}, nil)
+	queue, err := c.NewQueue("test", "test", []string{`C:\queue.exe`}, &rt.Pool{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if name == "" {
 		t.Skip("requires isolated privileged Windows space fixture")
 	}
-	user, err := runtime.LookupUser(name)
+	user, err := rt.LookupUser(name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestWindowsSpaceUser(t *testing.T) {
 	if err := config.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	pool := &runtime.Pool{}
+	pool := &rt.Pool{}
 	defer pool.Close()
 	self, err := os.Executable()
 	if err != nil {
@@ -153,7 +153,7 @@ func TestWindowsSpaceWorker(t *testing.T) {
 	if len(flag.Args()) != 2 {
 		t.Skip("worker subprocess helper")
 	}
-	conn, err := runtime.InheritedConnection(flag.Args())
+	conn, err := rt.InheritedConnection(flag.Args())
 	if err != nil {
 		t.Fatal(err)
 	}

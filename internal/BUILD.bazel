@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("//tools/check:defs.bzl", "check")
+
+check(
+    bazel = ["BUILD.bazel"],
+    deps = [
+        "//internal/config",
+        "//internal/driver",
+        "//internal/rt",
+        "//internal/slot",
+        "//internal/slot-pgroup",
+        "//internal/space",
+        "//internal/space-host",
+    ],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//internal/config:test",
+        "//internal/driver:test",
+        "//internal/rt:test",
+        "//internal/slot-pgroup:test",
+        "//internal/space:test",
+        "//internal/space-host:test",
+    ],
+)

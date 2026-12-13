@@ -18,7 +18,7 @@ import (
 
 	"dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -58,7 +58,7 @@ func (e rpcExecutor) run(ctx context.Context, name string, data []byte, stops <-
 func rpcPeer(t *testing.T, execute rpcExecute) (net.Conn, <-chan error) {
 	t.Helper()
 	left, right := net.Pipe()
-	r := newRPC(runtime.WatchConnection(right))
+	r := newRPC(rt.WatchConnection(right))
 	done := make(chan error, 1)
 	go func() {
 		err := r.Handshake(t.Context())
@@ -164,7 +164,7 @@ func TestHandshake(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			left, right := net.Pipe()
 			defer left.Close()
-			r := newRPC(runtime.WatchConnection(right))
+			r := newRPC(rt.WatchConnection(right))
 			defer r.Close()
 			if err := r.Handshake(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("handshake timeout: %v", err)
@@ -173,7 +173,7 @@ func TestHandshake(t *testing.T) {
 	})
 	t.Run("disconnect", func(t *testing.T) {
 		left, right := net.Pipe()
-		r := newRPC(runtime.WatchConnection(right))
+		r := newRPC(rt.WatchConnection(right))
 		defer r.Close()
 		left.Close()
 		if err := r.Handshake(t.Context()); !errors.Is(err, net.ErrClosed) {
@@ -184,7 +184,7 @@ func TestHandshake(t *testing.T) {
 		root := t.TempDir()
 		t.Chdir(root)
 		left, right := net.Pipe()
-		r := newRPC(runtime.WatchConnection(right))
+		r := newRPC(rt.WatchConnection(right))
 		defer r.Close()
 		connection, err := dial(left)
 		if err != nil {
@@ -332,7 +332,7 @@ func TestDisconnectStopsAllRunsAndWaitsForCleanup(t *testing.T) {
 func TestInitConfigAndFailure(t *testing.T) {
 	for _, valid := range []bool{true, false} {
 		left, right := net.Pipe()
-		r := newRPC(runtime.WatchConnection(right))
+		r := newRPC(rt.WatchConnection(right))
 		done := make(chan error, 1)
 		go func() { done <- r.Handshake(t.Context()) }()
 		cfg := &space.Config{Capacity: 3, SpaceType: "vm", Ephemeral: true, Slot: "test", SlotConfig: []byte{0, 255}, Drivers: map[string][]byte{"test": {128, 0}}}

@@ -13,7 +13,7 @@ import (
 	"syscall"
 
 	"dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 func main() {
@@ -29,7 +29,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	conn, err := runtime.InheritedConnection(flag.Args())
+	conn, err := rt.InheritedConnection(flag.Args())
 	if err == nil {
 		err = ServeQueue(ctx, conn)
 	}

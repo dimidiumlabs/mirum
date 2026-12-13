@@ -3,10 +3,10 @@
 
 load("@rules_go//go:def.bzl", "go_test")
 load("//tools:platforms.bzl", "ARCH", "OS")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load("//tools/rules_service:component.bzl", "component", "release")
 
-check_sources(deps = [
+check(deps = [
     "//drivers/nope/queue",
     "//drivers/nope/worker",
 ])
@@ -27,7 +27,7 @@ component(
     },
     license = "//:LICENSE",
     tags = ["manual"],
-    visibility = ["//:__pkg__"],
+    visibility = ["//drivers:__pkg__"],
 )
 
 release(
@@ -39,7 +39,7 @@ release(
 )
 
 go_test(
-    name = "nope_test",
+    name = "test",
     srcs = ["nope_test.go"],
     args = [
         "-queue=$(rlocationpath //drivers/nope/queue)",
@@ -51,13 +51,8 @@ go_test(
     ],
     deps = [
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "@org_golang_google_grpc//:grpc",
         "@rules_go//go/runfiles",
     ],
-)
-
-test_suite(
-    name = "test",
-    tests = [":nope_test"],
 )

@@ -14,7 +14,7 @@ import (
 	"dimidiumlabs.io/mirum/engine/internal/resource"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 // Controller implements the daemon's fanout and owns active jobs, routing
@@ -52,7 +52,7 @@ type managedForge struct {
 	id, space string
 	queue     driver.Queue
 	demand    driver.Demand
-	processes *runtime.Pool
+	processes *rt.Pool
 	resource  *managedQueue
 	ref       *resource.Ref
 }
@@ -108,7 +108,7 @@ func NewController(cfg *Config, demands Demands, host *hostComponents) (_ *Contr
 		if slots == nil {
 			continue
 		}
-		processes := &runtime.Pool{}
+		processes := &rt.Pool{}
 		environment, err := spec.NewSpace(*slots, demands.Capacity(string(spec.Base().ID)), host.monitor, host.drivers, processes)
 		if err != nil {
 			return nil, err
@@ -139,7 +139,7 @@ func NewController(cfg *Config, demands Demands, host *hostComponents) (_ *Contr
 		if demand == nil {
 			return nil, fmt.Errorf("forge %q: no demand for space %q", forge.ID, spaceID)
 		}
-		processes := &runtime.Pool{}
+		processes := &rt.Pool{}
 		queue, err := variant.NewQueue(string(cfg.InstanceID), mirumconfig.Version, host.queues[forge.Type], processes, c.recordFailure)
 		if err != nil {
 			return nil, fmt.Errorf("forge %q: %w", forge.ID, err)

@@ -8,7 +8,7 @@ import (
 	"context"
 	"os/signal"
 
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 // Run starts the application and waits for its shutdown, including cleanup.
@@ -20,7 +20,7 @@ func Run(ctx context.Context, name, logDir string, run func(context.Context) err
 }
 
 func runConsole(parent context.Context, run func(context.Context) error) error {
-	ctx, stop := signal.NotifyContext(parent, runtime.TerminationSignals()...)
+	ctx, stop := signal.NotifyContext(parent, rt.TerminationSignals()...)
 	defer stop()
 	return run(ctx)
 }

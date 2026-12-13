@@ -7,7 +7,7 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -19,10 +19,10 @@ import (
 )
 
 func hostIdentity(kind, name, abi string) component.Identity {
-	if goruntime.GOOS != "linux" {
+	if runtime.GOOS != "linux" {
 		abi = "any"
 	}
-	return component.Identity{Kind: kind, Name: name, OS: goruntime.GOOS, Arch: goruntime.GOARCH, ABI: abi}
+	return component.Identity{Kind: kind, Name: name, OS: runtime.GOOS, Arch: runtime.GOARCH, ABI: abi}
 }
 
 // writeComponents records archives of the given identities in a components file.
@@ -78,7 +78,7 @@ func TestPrepareComponents(t *testing.T) {
 		t.Fatal(err)
 	}
 	exe := ""
-	if goruntime.GOOS == "windows" {
+	if runtime.GOOS == "windows" {
 		exe = ".exe"
 	}
 	shas := map[component.Identity]string{}
@@ -113,7 +113,7 @@ func TestPrepareComponents(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(spaces, shas[github], "queue")); !os.IsNotExist(err) {
 		t.Fatalf("queue unpacked for spaces: %v", err)
 	}
-	if goruntime.GOOS != "windows" {
+	if runtime.GOOS != "windows" {
 		info, err := os.Stat(filepath.Join(state, "queue", shas[github]))
 		if err != nil || info.Mode().Perm() != 0750 {
 			t.Fatalf("queue directory: %v %v", info, err)
@@ -146,7 +146,7 @@ func TestComponentsRejected(t *testing.T) {
 			}
 		})
 	}
-	if goruntime.GOOS == "linux" {
+	if runtime.GOOS == "linux" {
 		musl := hostIdentity("driver", "github", "musl")
 		if _, err := verifyComponents(cfg, writeComponents(t, mirumconfig.Version, monitor, github, musl)); err == nil || !strings.Contains(err.Error(), "ABI") {
 			t.Fatalf("two ABIs: %v", err)

@@ -10,13 +10,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"slices"
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/protobuf/proto"
 )
@@ -26,10 +26,10 @@ type SpaceHost struct {
 
 	mu sync.Mutex
 
-	child   *runtime.Child
-	pool    *runtime.Pool
+	child   *rt.Child
+	pool    *rt.Pool
 	name    string
-	command runtime.Command
+	command rt.Command
 	config  *space.Config
 
 	initialized bool
@@ -41,7 +41,7 @@ var (
 )
 
 // New prepares configuration only. Run launches mirum-monitor on the first Job.
-func New(name string, command runtime.Command, config *space.Config, pool *runtime.Pool) (*SpaceHost, error) {
+func New(name string, command rt.Command, config *space.Config, pool *rt.Pool) (*SpaceHost, error) {
 	if name == "" || command.Dir == "" || command.Path == "" || config == nil {
 		return nil, fmt.Errorf("%w: space name, root, monitor command and configuration are required", space.ErrInvalidConfig)
 	}
@@ -53,7 +53,7 @@ func New(name string, command runtime.Command, config *space.Config, pool *runti
 
 	command.Args = slices.Clone(command.Args)
 	command.Env = slices.Clone(command.Env)
-	path, err := runtime.ExecutablePath(command.Path)
+	path, err := rt.ExecutablePath(command.Path)
 	if err != nil {
 		return nil, fmt.Errorf("%w: find monitor: %w", space.ErrInvalidConfig, err)
 	}
@@ -135,11 +135,11 @@ func (s *SpaceHost) start(ctx context.Context) error {
 	startup, cancel := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)
 	defer cancel()
 	command := s.command
-	if goruntime.GOOS == "windows" {
-		command.Transport = runtime.NamedPipeTransport
+	if runtime.GOOS == "windows" {
+		command.Transport = rt.NamedPipeTransport
 	}
 	var err error
-	s.child, err = s.pool.Start(startup, runtime.ChildSpec{
+	s.child, err = s.pool.Start(startup, rt.ChildSpec{
 		Command: command,
 	})
 	if err != nil {

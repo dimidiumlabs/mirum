@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/slot"
 )
 
@@ -29,7 +29,7 @@ type Environment interface {
 // Worker selection and process launch are explicit implementation details.
 type Slot struct {
 	environment   Environment
-	group         *runtime.Group
+	group         *rt.Group
 	launch        func(context.Context, *Slot, driver.Job) (driver.Run, error)
 	mu            sync.Mutex
 	active        *run
@@ -41,7 +41,7 @@ type Slot struct {
 }
 
 // New creates a process slot with trusted driver commands.
-func New(environment Environment, drivers map[string]driver.ProcessConfig, pool *runtime.Pool) (*Slot, error) {
+func New(environment Environment, drivers map[string]driver.ProcessConfig, pool *rt.Pool) (*Slot, error) {
 	return newSlot(environment, func(ctx context.Context, target *Slot, job driver.Job) (driver.Run, error) {
 		config, ok := drivers[job.Type()]
 		if !ok {
@@ -51,7 +51,7 @@ func New(environment Environment, drivers map[string]driver.ProcessConfig, pool 
 		if err != nil {
 			return nil, err
 		}
-		return driver.StartWorker(ctx, config, payload, runtime.Command{
+		return driver.StartWorker(ctx, config, payload, rt.Command{
 			Group: target.group, Dir: target.Cwd(), Env: target.environment.Environment(),
 			Stdout: os.Stdout, Stderr: os.Stderr,
 		}, pool)
@@ -59,7 +59,7 @@ func New(environment Environment, drivers map[string]driver.ProcessConfig, pool 
 }
 
 func newSlot(environment Environment, launch func(context.Context, *Slot, driver.Job) (driver.Run, error)) (*Slot, error) {
-	group, err := runtime.NewGroup()
+	group, err := rt.NewGroup()
 	if err != nil {
 		return nil, errors.Join(slot.ErrPrepare, err)
 	}

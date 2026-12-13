@@ -10,12 +10,12 @@ import (
 
 	"dimidiumlabs.io/mirum/engine/internal/resource"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
-// runtime.Pool remains the low-level child membership mechanism inside each
+// rt.Pool remains the low-level child membership mechanism inside each
 // queue/space, not an independent daemon-wide owner. Domains share no processes.
-func collectProcesses(ctx context.Context, processes *runtime.Pool, level resource.Level) error {
+func collectProcesses(ctx context.Context, processes *rt.Pool, level resource.Level) error {
 	if processes == nil {
 		return nil
 	}

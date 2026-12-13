@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 type queue struct{}
@@ -21,7 +21,7 @@ func (queue) Serve(ctx context.Context, _ driver.Demand) <-chan driver.Handle {
 }
 
 func main() {
-	conn, err := runtime.InheritedConnection(os.Args[1:])
+	conn, err := rt.InheritedConnection(os.Args[1:])
 	if err != nil {
 		log.Fatal(err)
 	}

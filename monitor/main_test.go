@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
@@ -30,8 +30,8 @@ func TestMain(m *testing.M) {
 func TestMonitorPreparesDirectoryAfterInit(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, "jobs", "build")
-	var pool runtime.Pool
-	child, err := pool.Start(t.Context(), runtime.ChildSpec{Command: runtime.Command{
+	var pool rt.Pool
+	child, err := pool.Start(t.Context(), rt.ChildSpec{Command: rt.Command{
 		Path: os.Args[0], Args: []string{"mirum-monitor-directory-child", root},
 		Dir: home, Stderr: os.Stderr,
 	}})

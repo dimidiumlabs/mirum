@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os/user"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"strconv"
 
 	"dimidiumlabs.io/mirum/engine/internal/component"
@@ -87,7 +87,7 @@ func forHost(installed []installedComponent, kind, name string) (*installedCompo
 	var found *installedComponent
 	for i := range installed {
 		c := &installed[i]
-		if c.Kind != kind || c.Name != name || c.OS != goruntime.GOOS || c.Arch != goruntime.GOARCH {
+		if c.Kind != kind || c.Name != name || c.OS != runtime.GOOS || c.Arch != runtime.GOARCH {
 			continue
 		}
 		if found != nil {
@@ -97,7 +97,7 @@ func forHost(installed []installedComponent, kind, name string) (*installedCompo
 	}
 	if found == nil {
 		slug := component.Identity{Kind: kind, Name: name}.Slug()
-		return nil, fmt.Errorf("components file lists no %s for %s/%s", slug, goruntime.GOOS, goruntime.GOARCH)
+		return nil, fmt.Errorf("components file lists no %s for %s/%s", slug, runtime.GOOS, runtime.GOARCH)
 	}
 	return found, nil
 }
@@ -167,7 +167,7 @@ func prepareComponents(cfg *Config, installed []installedComponent, state string
 // queueGroup is the group that may read unpacked queues: the queue runs as the
 // mirum account on Unix and as the daemon's own account on Windows.
 func queueGroup() (int, error) {
-	if goruntime.GOOS == "windows" {
+	if runtime.GOOS == "windows" {
 		return -1, nil
 	}
 	group, err := user.LookupGroup("mirum")

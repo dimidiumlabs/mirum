@@ -4,44 +4,55 @@
 load("@gazelle//:def.bzl", "gazelle")
 load("//tools:platforms.bzl", "ARCH", "OS")
 load("//tools:tools.bzl", "distribution", "docs_archive", "manifest")
-load("//tools/check:formatters.bzl", "repository_format")
-load("//tools/check:linter.bzl", "buildifier_test", "shellcheck_test")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load("//tools/rules_service:component.bzl", "release")
 
-check_sources(
+# gazelle:prefix dimidiumlabs.io/mirum
+# gazelle:resolve go dimidiumlabs.io/mirum/internal/driver //internal/driver
+# gazelle:resolve go dimidiumlabs.io/mirum/internal/space //internal/space
+# gazelle:exclude dist
+gazelle(name = "gazelle")
+
+check(
     bazel = [
         "BUILD.bazel",
         "MODULE.bazel",
     ],
     deps = [
         "//ansible",
-        "//drivers/github",
-        "//drivers/nope",
+        "//drivers",
         "//engine",
-        "//engine/internal/component",
-        "//engine/internal/component/componenttest",
-        "//engine/internal/resource",
-        "//engine/internal/service",
-        "//engine/mirum",
-        "//engine/mirum-daemon",
-        "//internal/config",
-        "//internal/driver",
-        "//internal/runtime",
-        "//internal/slot",
-        "//internal/slot-pgroup",
-        "//internal/space",
-        "//internal/space-host",
+        "//internal",
         "//monitor",
         "//tools",
     ],
 )
 
+test_suite(
+    name = "test",
+    tests = [
+        "//ansible:test",
+        "//drivers:test",
+        "//engine:test",
+        "//internal:test",
+        "//monitor:test",
+        "//tools:test",
+    ],
+)
+
+# Licenses
 exports_files([
     "LICENSE",
     "LICENSES/MIT.txt",
 ])
 
+filegroup(
+    name = "licenses",
+    srcs = ["LICENSE"] + glob(["LICENSES/*"]),
+    visibility = ["//engine:__pkg__"],
+)
+
+# Docs
 filegroup(
     name = "docs_sources",
     srcs = glob(
@@ -49,36 +60,6 @@ filegroup(
         exclude = ["docs/draft/**"],
     ),
     visibility = ["//engine:__pkg__"],
-)
-
-repository_format(
-    name = "format",
-    srcs = [":check_sources"],
-)
-
-buildifier_test(
-    name = "lint_starlark",
-    srcs = [":bazel_sources"],
-    size = "small",
-)
-
-shellcheck_test(
-    name = "lint_shell",
-    srcs = [":sh_sources"],
-    size = "small",
-)
-
-test_suite(
-    name = "lint",
-    tests = [
-        ":lint_shell",
-        ":lint_starlark",
-    ],
-)
-
-alias(
-    name = "docs-dev",
-    actual = "//tools:site_dev",
 )
 
 docs_archive(
@@ -94,10 +75,9 @@ docs_archive(
     visibility = ["//tools:__pkg__"],
 )
 
-filegroup(
-    name = "licenses",
-    srcs = ["LICENSE"] + glob(["LICENSES/*"]),
-    visibility = ["//engine:__pkg__"],
+alias(
+    name = "docs-dev",
+    actual = "//tools:site_dev",
 )
 
 # Inputs staged by CI's release matrix, not rebuilt across operating systems.
@@ -134,71 +114,6 @@ distribution(
     tags = ["manual"],
 )
 
-# gazelle:prefix dimidiumlabs.io/mirum
-# gazelle:resolve go dimidiumlabs.io/mirum/internal/driver //internal/driver
-# gazelle:resolve go dimidiumlabs.io/mirum/internal/space //internal/space
-# gazelle:exclude dist
-
-gazelle(name = "gazelle")
-
-test_suite(
-    name = "tests",
-    tests = [
-        "//ansible:collection_test",
-        "//ansible:requirements.test",
-        "//drivers/github:test",
-        "//drivers/nope:test",
-        "//engine/internal/component:component_test",
-        "//engine/internal/resource:resource_test",
-        "//engine/internal/service:service_test",
-        "//engine/mirum:mirum_test",
-        "//engine/mirum-daemon:mirum-daemon_test",
-        "//internal/config:config_test",
-        "//internal/driver:driver_test",
-        "//internal/runtime:runtime_test",
-        "//internal/slot-pgroup:slot-pgroup_test",
-        "//internal/space:space_test",
-        "//internal/space-host:space-host_test",
-        "//monitor:mirum-monitor_test",
-        "//tools:requirements.test",
-        "//tools:site_test",
-        "//tools/rules_service:scripts_test",
-    ],
-)
-
-alias(
-    name = "cli",
-    actual = "//engine/mirum",
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "daemon",
-    actual = "//engine/mirum-daemon",
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "monitor",
-    actual = "//monitor:mirum-monitor",
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "driver-github",
-    actual = "//drivers/github:component",
-    tags = ["manual"],
-)
-
-filegroup(
-    name = "drivers",
-    srcs = [
-        "//drivers/github:component",
-        "//drivers/nope:component",
-    ],
-    tags = ["manual"],
-)
-
 # Every component archive released for the target platform, named for
 # publication, with the release version.
 release(
@@ -208,7 +123,7 @@ release(
     components = [
         "//engine:controller",
         "//monitor:component",
-        ":drivers",
+        "//drivers",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

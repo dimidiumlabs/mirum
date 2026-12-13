@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/slot"
 	"dimidiumlabs.io/mirum/internal/space"
 )
@@ -131,7 +131,7 @@ func newMonitorHarness(t *testing.T, reuse bool) *monitorHarness {
 	server, client := net.Pipe()
 	config := &space.Config{Capacity: 1, Ephemeral: !reuse}
 	go func() {
-		r := newRPC(runtime.WatchConnection(server))
+		r := newRPC(rt.WatchConnection(server))
 		defer r.Close()
 		if err := r.Handshake(t.Context()); err != nil {
 			h.done <- err

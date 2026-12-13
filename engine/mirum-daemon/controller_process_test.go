@@ -13,14 +13,14 @@ import (
 	"time"
 
 	"dimidiumlabs.io/mirum/engine/internal/resource"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 func TestControllerHeapProcessPeer(t *testing.T) {
 	if os.Getenv("MIRUM_RESOURCE_PROCESS_PEER") != "1" {
 		return
 	}
-	conn, err := runtime.InheritedConnection(flag.Args())
+	conn, err := rt.InheritedConnection(flag.Args())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,11 +44,11 @@ func TestControllerOwnsProcessesThroughResourceCollection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			processes := &runtime.Pool{}
+			processes := &rt.Pool{}
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
-			child, err := processes.Start(ctx, runtime.ChildSpec{
-				Command: runtime.Command{Path: self, Args: []string{"-test.run=^TestControllerHeapProcessPeer$"}, Env: append(os.Environ(), "MIRUM_RESOURCE_PROCESS_PEER=1")},
+			child, err := processes.Start(ctx, rt.ChildSpec{
+				Command: rt.Command{Path: self, Args: []string{"-test.run=^TestControllerHeapProcessPeer$"}, Env: append(os.Environ(), "MIRUM_RESOURCE_PROCESS_PEER=1")},
 			})
 			if err != nil {
 				t.Fatal(err)

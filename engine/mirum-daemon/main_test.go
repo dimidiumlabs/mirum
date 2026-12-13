@@ -11,11 +11,11 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"strings"
 	"testing"
 
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 // Run the real entry point in a subprocess so exit codes and the absence of
@@ -101,16 +101,16 @@ func TestSpaceUsesConfiguredAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if account.Uid == "0" || (goruntime.GOOS == "windows" && !strings.HasPrefix(account.Uid, "S-1-5-21-")) {
+	if account.Uid == "0" || (runtime.GOOS == "windows" && !strings.HasPrefix(account.Uid, "S-1-5-21-")) {
 		t.Skip("requires a regular non-root current account")
 	}
-	target, err := runtime.LookupUser(account.Username)
+	target, err := rt.LookupUser(account.Username)
 	if err != nil {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
 	name := "mirum-monitor"
-	if goruntime.GOOS == "windows" {
+	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	// NewSpace only resolves the executable; it does not start it or create HOME.
@@ -123,7 +123,7 @@ func TestSpaceUsesConfiguredAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Spaces[0].Base().User = account.Username
-	pool := &runtime.Pool{}
+	pool := &rt.Pool{}
 	defer pool.Close()
 	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, []string{monitor}, nil, pool)
 	if err != nil {
@@ -140,7 +140,7 @@ func TestSpaceRejectsMissingAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Spaces[0].Base().User = "mirum_missing_7f4e3d"
-	pool := &runtime.Pool{}
+	pool := &rt.Pool{}
 	defer pool.Close()
 	s, err := cfg.Spaces[0].NewSpace(cfg.Slots[0], 1, []string{"/monitor"}, nil, pool)
 	if err == nil || s != nil || !strings.Contains(err.Error(), `space "build"`) || !strings.Contains(err.Error(), cfg.Spaces[0].Base().User) {

@@ -59,11 +59,8 @@ jobs:
       - name: Check licenses
         run: bazel run //tools:reuse -- --root "$GITHUB_WORKSPACE" lint
 
-      - name: Check formatting
-        run: bazel test //:format --test_output=errors
-
-      - name: Lint repository
-        run: bazel test //:lint --test_output=errors
+      - name: Check formatting and lint
+        run: bazel test //:check --test_output=errors
 
   build:
     needs: [preflight]
@@ -106,7 +103,7 @@ jobs:
           printf 'build "--action_env=BAZEL_SH=%s"\n' "$shell" >> ~/.bazelrc
 
       - name: Test
-        run: bazel test //:tests --test_output=errors
+        run: bazel test //:test --test_output=errors
 
       - id: build
         name: Build release archives

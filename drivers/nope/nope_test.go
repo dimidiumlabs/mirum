@@ -10,7 +10,7 @@ import (
 	"time"
 
 	d "dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"github.com/bazelbuild/rules_go/go/runfiles"
 	"google.golang.org/grpc"
 )
@@ -89,7 +89,7 @@ func TestDriver(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			child, err := (&runtime.Pool{}).Start(ctx, runtime.ChildSpec{Command: runtime.Command{Path: path}})
+			child, err := (&rt.Pool{}).Start(ctx, rt.ChildSpec{Command: rt.Command{Path: path}})
 			if err != nil {
 				t.Fatal(err)
 			}

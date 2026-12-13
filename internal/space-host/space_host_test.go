@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	if len(os.Args) == 4 && os.Args[1] == "space-test-peer" {
-		conn, err := runtime.InternalConnection(context.Background(), os.Args[2:])
+		conn, err := rt.InternalConnection(context.Background(), os.Args[2:])
 		if err != nil {
 			os.Exit(20)
 		}
@@ -62,7 +62,7 @@ func testSpace(t *testing.T) *SpaceHost {
 	// The monitor is named by an explicit path, with the minimal PATH of a service.
 	t.Setenv("PATH", "")
 	config := &space.Config{Capacity: 2}
-	s, err := New("test-space", runtime.Command{Path: self, Args: []string{"space-test-peer"}, Dir: t.TempDir()}, config, &runtime.Pool{})
+	s, err := New("test-space", rt.Command{Path: self, Args: []string{"space-test-peer"}, Dir: t.TempDir()}, config, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestInspectionUsesExplicitStatus(t *testing.T) {
 }
 
 func TestDestroyFailureIsPublished(t *testing.T) {
-	child, err := runtime.StartChild(t.Context(), runtime.Command{Path: os.Args[0], Args: []string{"space-test-exit"}})
+	child, err := rt.StartChild(t.Context(), rt.Command{Path: os.Args[0], Args: []string{"space-test-exit"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestDestroyFailureIsPublished(t *testing.T) {
 	s := &SpaceHost{child: child}
 	s.SetStatus(space.Starting, nil)
 	err = s.Destroy()
-	var exitErr *runtime.ExitError
+	var exitErr *rt.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 12 || s.Status() != space.Broken {
 		t.Fatalf("destroy failure: status=%v error=%v", s.Status(), err)
 	}
@@ -138,7 +138,7 @@ func TestDestroyFailureIsPublished(t *testing.T) {
 }
 
 func TestCleanupReapsUnconnectedProcess(t *testing.T) {
-	child, err := runtime.StartChild(t.Context(), runtime.Command{Path: os.Args[0], Args: []string{"space-test-exit"}})
+	child, err := rt.StartChild(t.Context(), rt.Command{Path: os.Args[0], Args: []string{"space-test-exit"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestCleanupReapsUnconnectedProcess(t *testing.T) {
 	if cleanupErr != nil {
 		t.Fatalf("cleanup of exited process: %v", cleanupErr)
 	}
-	var processErr *runtime.ExitError
+	var processErr *rt.ExitError
 	if !errors.As(exitErr, &processErr) || !childExited(child) || s.child != nil {
 		t.Fatalf("cleanup did not reap the process and return its outcome: %v", exitErr)
 	}
@@ -403,7 +403,7 @@ func TestDisconnectDelegatesCleanup(t *testing.T) {
 	if !childExited(process) || s.Status() != space.Broken {
 		t.Fatal("disconnect cleanup did not reap the monitor or preserve Broken")
 	}
-	var exitErr *runtime.ExitError
+	var exitErr *rt.ExitError
 	if !errors.As(s.Err(), &exitErr) || exitErr.ExitCode() != 12 {
 		t.Fatalf("disconnect cleanup lost the process outcome: %v", s.Err())
 	}
@@ -500,7 +500,7 @@ func TestLostMonitorFailsRunsAndRestarts(t *testing.T) {
 	}
 }
 
-func childExited(c *runtime.Child) bool {
+func childExited(c *rt.Child) bool {
 	select {
 	case <-c.Done():
 		return true

@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -210,7 +210,7 @@ type WorkerSession struct {
 	cancel    context.CancelFunc
 	server    *grpc.Server
 	conn      net.Conn
-	child     *runtime.Child
+	child     *rt.Child
 	closeOnce sync.Once
 	closeErr  error
 
@@ -223,7 +223,7 @@ type WorkerSession struct {
 	pending map[uint64]chan *WorkerReply
 }
 
-func LaunchWorker(ctx context.Context, command runtime.Command, pool *runtime.Pool) (*WorkerSession, error) {
+func LaunchWorker(ctx context.Context, command rt.Command, pool *rt.Pool) (*WorkerSession, error) {
 	if command.Path == "" {
 		return nil, errors.New("worker command is required")
 	}
@@ -242,7 +242,7 @@ func LaunchWorker(ctx context.Context, command runtime.Command, pool *runtime.Po
 	RegisterWorkerServiceServer(s.server, s)
 	context.AfterFunc(lifetime, s.server.Stop)
 	var err error
-	s.child, err = pool.Start(startup, runtime.ChildSpec{
+	s.child, err = pool.Start(startup, rt.ChildSpec{
 		Command: command,
 	})
 	if err != nil {
@@ -395,7 +395,7 @@ func (s *WorkerSession) Close() error {
 }
 
 // StartWorker launches one worker in the caller's execution environment.
-func StartWorker(ctx context.Context, config ProcessConfig, payload []byte, command runtime.Command, pool *runtime.Pool) (Run, error) {
+func StartWorker(ctx context.Context, config ProcessConfig, payload []byte, command rt.Command, pool *rt.Pool) (Run, error) {
 	if len(config.Command) == 0 {
 		return nil, errors.New("worker command is required")
 	}

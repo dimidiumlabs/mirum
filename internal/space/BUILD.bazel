@@ -4,9 +4,9 @@
 load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 load("@rules_go//proto:def.bzl", "go_grpc_library")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 
-check_sources()
+check()
 
 # gazelle:proto disable_global
 proto_library(
@@ -32,7 +32,7 @@ go_library(
     deps = [
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "//internal/slot",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
@@ -40,7 +40,7 @@ go_library(
 )
 
 go_test(
-    name = "space_test",
+    name = "test",
     srcs = glob(["*_test.go"]),  # keep
     embed = [":space"],
 )

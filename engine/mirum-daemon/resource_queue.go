@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 
 	"dimidiumlabs.io/mirum/engine/internal/resource"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 // managedQueue keeps the driver's process membership alive until all jobs
@@ -20,7 +20,7 @@ type managedQueue struct {
 	done      chan struct{}
 	ctx       context.Context
 	stop      context.CancelFunc
-	processes *runtime.Pool
+	processes *rt.Pool
 }
 
 func (q *managedQueue) Quiesce(ctx context.Context) error {

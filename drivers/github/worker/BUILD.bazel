@@ -6,10 +6,10 @@ load("@rules_go//go:def.bzl", "go_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_test.bzl", "py_test")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load(":runner.bzl", "worker_binary")
 
-check_sources(bazel = [
+check(bazel = [
     "BUILD.bazel",
     "*.bzl",
     "*.MODULE.bazel",
@@ -179,7 +179,7 @@ go_test(
     deps = [
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",
         "@rules_go//go/runfiles",
@@ -230,4 +230,12 @@ pkg_filegroup(
         ":worker_scripts",
     ],
     visibility = ["//drivers/github:__pkg__"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        ":runtime_config_test",
+        ":worker_test",
+    ],
 )

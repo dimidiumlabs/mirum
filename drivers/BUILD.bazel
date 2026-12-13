@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("//tools/check:defs.bzl", "check")
+
+check(
+    deps = [
+        "//drivers/github",
+        "//drivers/nope",
+    ],
+)
+
+filegroup(
+    name = "drivers",
+    srcs = [
+        "//drivers/github:component",
+        "//drivers/nope:component",
+    ],
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        "//drivers/github:test",
+        "//drivers/nope:test",
+    ],
+    visibility = ["//visibility:public"],
+)

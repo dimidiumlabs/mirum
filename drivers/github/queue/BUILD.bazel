@@ -4,9 +4,9 @@
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 
-check_sources()
+check(deps = ["//drivers/github/queue/internal"])
 
 copy_file(
     name = "runner_version",
@@ -28,7 +28,7 @@ go_library(
         "//drivers/github/queue/internal/listener",
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "@com_github_actions_scaleset//:scaleset",
         "@com_github_golang_jwt_jwt_v5//:jwt",
     ],
@@ -62,4 +62,12 @@ pkg_files(
     attributes = pkg_attributes(mode = "0755"),
     strip_prefix = strip_prefix.files_only(),
     visibility = ["//drivers/github:__pkg__"],
+)
+
+test_suite(
+    name = "test",
+    tests = [
+        ":queue_test",
+        "//drivers/github/queue/internal:test",
+    ],
 )

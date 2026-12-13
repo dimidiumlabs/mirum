@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 type run struct{ done chan error }
@@ -19,7 +19,7 @@ func (run) Result() (driver.Result, []byte)               { return driver.Succee
 func (run) Stop(context.Context, driver.StopReason) error { return nil }
 
 func main() {
-	conn, err := runtime.InheritedConnection(os.Args[1:])
+	conn, err := rt.InheritedConnection(os.Args[1:])
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -22,8 +22,8 @@ import (
 // ProcessQueue owns one queue process per Serve session. Cancellation stops
 // acquisition only; the process remains until all delivered handles are closed.
 type ProcessQueue struct {
-	Pool                    *runtime.Pool
-	User                    *runtime.User
+	Pool                    *rt.Pool
+	User                    *rt.User
 	OnError                 func(error)
 	Command                 []string
 	Config                  []byte
@@ -36,14 +36,14 @@ type queueProcess struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	server *grpc.Server
-	child  *runtime.Child
+	child  *rt.Child
 	ready  chan struct{}
 	mu     sync.Mutex
 	stream grpc.BidiStreamingServer[QueueOutput, QueueInput]
 	once   sync.Once
 }
 
-func launchQueue(ctx context.Context, command []string, pool *runtime.Pool, user *runtime.User) (*queueProcess, error) {
+func launchQueue(ctx context.Context, command []string, pool *rt.Pool, user *rt.User) (*queueProcess, error) {
 	if len(command) == 0 {
 		return nil, errors.New("queue command is required")
 	}
@@ -55,12 +55,12 @@ func launchQueue(ctx context.Context, command []string, pool *runtime.Pool, user
 	RegisterQueueServiceServer(p.server, p)
 	context.AfterFunc(lifetime, p.server.Stop)
 	var err error
-	spec := runtime.Command{Path: command[0], Args: command[1:], Stdout: os.Stdout, Stderr: os.Stderr, User: user}
+	spec := rt.Command{Path: command[0], Args: command[1:], Stdout: os.Stdout, Stderr: os.Stderr, User: user}
 	if user != nil {
 		spec.Dir = user.HomeDir
 		spec.Env = user.Environ()
 	}
-	p.child, err = pool.Start(startup, runtime.ChildSpec{Command: spec})
+	p.child, err = pool.Start(startup, rt.ChildSpec{Command: spec})
 	if err != nil {
 		cancel()
 		return nil, err
@@ -118,7 +118,7 @@ func (q *ProcessQueue) Serve(ctx context.Context, demand Demand) <-chan Handle {
 	jobs := make(chan Handle)
 	pool := q.Pool
 	if pool == nil {
-		pool = &runtime.Pool{}
+		pool = &rt.Pool{}
 	}
 	go func() {
 		startup, stop := context.WithTimeout(ctx, mirumconfig.ProcessStartTimeout)

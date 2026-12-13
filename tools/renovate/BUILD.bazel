@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("//tools:tools.bzl", "export_tool")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load(":sdk.bzl", "go_sdk_file")
 
-check_sources(
+check(
     sh = ["*.sh"],
 )
 

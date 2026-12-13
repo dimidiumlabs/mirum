@@ -14,7 +14,7 @@ import (
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"google.golang.org/grpc"
 )
 
@@ -53,7 +53,7 @@ type daemonConnection struct {
 	owner     *Daemon
 	conn      *grpc.ClientConn
 	rpc       MonitorClient
-	transport runtime.Connection
+	transport rt.Connection
 	done      chan struct{}
 	once      sync.Once
 }
@@ -113,7 +113,7 @@ func NewDaemon(ctx context.Context, conn net.Conn, config *Config) (*Daemon, err
 func (c *Daemon) Connect(ctx context.Context, conn net.Conn, config *Config) error {
 	c.Close()
 	c.SetStatus(Starting, nil)
-	watched := runtime.WatchConnection(conn)
+	watched := rt.WatchConnection(conn)
 	connection, err := dial(watched)
 	if err != nil {
 		conn.Close()

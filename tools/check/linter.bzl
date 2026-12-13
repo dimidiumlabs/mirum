@@ -32,8 +32,8 @@ gofmt_file = rule(
 )
 
 buildifier = lint_buildifier_aspect(
-    args = BUILDIFIER_ARGS,
-    binary = Label("//tools/check:buildifier_lint"),
+    args = ["-mode=check"] + BUILDIFIER_ARGS,
+    binary = Label("//tools/check:buildifier"),
     warnings = "all",
 )
 

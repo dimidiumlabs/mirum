@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 
-check_sources()
+check()
 
 exports_files(
     ["pkg/daemon.json"],
@@ -25,7 +25,7 @@ go_library(
         "//engine/internal/service",
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "//internal/slot-pgroup",
         "//internal/space",
         "//internal/space-host",
@@ -45,7 +45,7 @@ go_binary(
 )
 
 go_test(
-    name = "mirum-daemon_test",
+    name = "test",
     size = "small",
     srcs = glob(["*_test.go"]),  # keep
     data = ["pkg/daemon.json"],
@@ -56,7 +56,7 @@ go_test(
         "//engine/internal/resource",
         "//internal/config",
         "//internal/driver",
-        "//internal/runtime",
+        "//internal/rt",
         "//internal/space",
     ] + select({
         "@rules_go//go/platform:windows": ["@org_golang_x_sys//windows"],

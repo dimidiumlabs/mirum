@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: MIT
+
+load("//tools/check:defs.bzl", "check")
+
+check(
+    deps = [
+        "//drivers/github/queue/internal/job",
+        "//drivers/github/queue/internal/listener",
+    ],
+)
+
+test_suite(
+    name = "test",
+    tests = ["//drivers/github/queue/internal/listener:test"],
+)

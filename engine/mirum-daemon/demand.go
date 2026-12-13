@@ -13,7 +13,7 @@ import (
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
@@ -215,11 +215,11 @@ func spaceCapacities(cfg *Config) ([]int, error) {
 			return []int{math.MaxInt32}, nil
 		}
 	}
-	cpu, err := runtime.CPUCapacity()
+	cpu, err := rt.CPUCapacity()
 	if err != nil {
 		return nil, err
 	}
-	memory, err := runtime.MemoryCapacity()
+	memory, err := rt.MemoryCapacity()
 	if err != nil {
 		return nil, err
 	}

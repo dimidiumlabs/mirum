@@ -8,7 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -77,7 +77,7 @@ func TestCheck(t *testing.T) {
 func TestExtract(t *testing.T) {
 	path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 	root := t.TempDir()
-	dest, err := Extract(path, sha, root, []string{"worker"}, 0755, -1)
+	dest, err := Extract(path, sha, root, []string{"worker"}, 0o755, -1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,11 +91,11 @@ func TestExtract(t *testing.T) {
 	if err != nil || string(data) != "data" {
 		t.Fatalf("link=%q err=%v", data, err)
 	}
-	if goruntime.GOOS != "windows" {
+	if runtime.GOOS != "windows" {
 		for name, want := range map[string]os.FileMode{
-			"worker/mirum-github-worker": 0755,
-			"worker/externals/data":      0644,
-			".":                          0755 | os.ModeDir,
+			"worker/mirum-github-worker": 0o755,
+			"worker/externals/data":      0o644,
+			".":                          0o755 | os.ModeDir,
 		} {
 			info, err := os.Stat(filepath.Join(dest, name))
 			if err != nil {
@@ -110,26 +110,26 @@ func TestExtract(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); err != nil || again != dest {
+	if again, err := Extract(path, sha, root, []string{"worker"}, 0o755, -1); err != nil || again != dest {
 		t.Fatalf("reuse: %q %v", again, err)
 	}
 }
 
 func TestExtractRejectsUnsafeArchives(t *testing.T) {
 	for name, entry := range map[string]ct.Entry{
-		"parent":         ct.File("worker/../../escape", "x", 0644),
-		"absolute":       ct.File("/worker/escape", "x", 0644),
+		"parent":         ct.File("worker/../../escape", "x", 0o644),
+		"absolute":       ct.File("/worker/escape", "x", 0o644),
 		"escaping link":  ct.Symlink("worker/link", "../../escape"),
 		"absolute link":  ct.Symlink("worker/link", "/etc/passwd"),
 		"hard link":      {Header: tar.Header{Name: "worker/hard", Typeflag: tar.TypeLink, Linkname: "worker/data"}},
 		"device":         {Header: tar.Header{Name: "worker/device", Typeflag: tar.TypeChar}},
-		"duplicate file": ct.File("worker/mirum-github-worker", "again", 0755),
+		"duplicate file": ct.File("worker/mirum-github-worker", "again", 0o755),
 	} {
 		t.Run(name, func(t *testing.T) {
 			entries := append(driverEntries(t), entry)
 			path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 			root := t.TempDir()
-			if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); err == nil {
+			if _, err := Extract(path, sha, root, []string{"worker"}, 0o755, -1); err == nil {
 				t.Fatal("unsafe archive was extracted")
 			}
 			left, err := os.ReadDir(root)
@@ -139,9 +139,9 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		})
 	}
 	t.Run("link through directory link", func(t *testing.T) {
-		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0644))
+		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/mirum-github-queue", "x", 0o644))
 		path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
-		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0755, -1); err == nil {
+		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0o755, -1); err == nil {
 			t.Fatal("write through a directory link was accepted")
 		}
 	})
@@ -149,7 +149,7 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		path, _ := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", driverEntries(t))
 		root := t.TempDir()
 		sha := strings.Repeat("0", 64)
-		if _, err := Extract(path, sha, root, []string{"worker"}, 0755, -1); !errors.Is(err, ErrInvalid) {
+		if _, err := Extract(path, sha, root, []string{"worker"}, 0o755, -1); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("err=%v", err)
 		}
 		if _, err := os.Stat(filepath.Join(root, sha)); !errors.Is(err, os.ErrNotExist) {
@@ -161,7 +161,7 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 func TestPrune(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"keep", "old", ".interrupted-1"} {
-		if err := os.Mkdir(filepath.Join(root, name), 0755); err != nil {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

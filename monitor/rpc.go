@@ -11,7 +11,7 @@ import (
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -20,7 +20,7 @@ import (
 
 // rpc owns the transport and Init handshake, not the execution environment.
 type rpc struct {
-	conn      runtime.Connection
+	conn      rt.Connection
 	server    *grpc.Server
 	done      chan struct{}
 	serveErr  error
@@ -43,7 +43,7 @@ type rpcMonitor interface {
 
 var _ space.MonitorServer = (*rpc)(nil)
 
-func newRPC(conn runtime.Connection) *rpc {
+func newRPC(conn rt.Connection) *rpc {
 	r := &rpc{
 		conn: conn, done: make(chan struct{}),
 		initialized: make(chan struct{}), ready: make(chan struct{}),

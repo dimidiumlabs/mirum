@@ -13,14 +13,15 @@ the public API.
 Use only Bazel from the repository root;
 do not invoke toolchains or Aspect CLI directly.
 
-- Build: `bazel build //:daemon`, `//:monitor`, or `//:release`.
+- Build: `bazel build //engine/mirum-daemon`, `//monitor:mirum-monitor`, or `//:release`.
 - Tests:
-  `bazel test //:tests --test_output=errors`.
-  Include new test targets in `//:tests`. Documentation tests require workspace
+  `bazel test //:test --test_output=errors`.
+  Expose tests as `:test` in each package and include each child suite in its parent.
+  Documentation tests require workspace
   status to provide `STABLE_MIRUM_VERSION`.
-- Starlark lint: `bazel test //:lint_starlark --test_output=errors`.
-- Format Go, Python, shell, and Starlark: `bazel run //:format -- --fix`;
-  check without changes: `bazel test //:format --test_output=errors`.
+- Check formatting and lint with `bazel test //:check --test_output=errors`.
+  Use `check()` in each package and list child packages in its `deps`.
+- Format Go, Python, shell, and Starlark with `bazel run //:format`.
   Preserve `-buildifier_disable=callsort` and argument ordering.
 - Update BUILD files: `bazel run //:gazelle`.
 - Platform: `--platforms=//tools:<linux|darwin|windows>_<amd64|arm64>`. .NET

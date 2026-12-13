@@ -15,7 +15,7 @@ import (
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/slot"
 	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
 	"dimidiumlabs.io/mirum/internal/space"
@@ -29,7 +29,7 @@ type allocation struct {
 
 type Monitor struct {
 	rpc               *rpc
-	pool              *runtime.Pool
+	pool              *rt.Pool
 	mu                sync.Mutex
 	limit, used, next int
 	waiting           int
@@ -202,7 +202,7 @@ func NewMonitor(r *rpc) (*Monitor, error) {
 	}
 
 	environment := space.NewEnvSpace(root, config.SpaceType, config.Slot)
-	pool := &runtime.Pool{}
+	pool := &rt.Pool{}
 	s, err := newSlotMonitor(int(config.Capacity), !config.Ephemeral, func(ctx context.Context, _ string) (slot.Slot, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err

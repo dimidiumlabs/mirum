@@ -9,7 +9,7 @@ import (
 
 	"dimidiumlabs.io/mirum/engine/internal/resource"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 
@@ -18,7 +18,7 @@ type managedSpace struct {
 	level       resource.Level
 	environment space.Space
 	demand      driver.Demand
-	processes   *runtime.Pool
+	processes   *rt.Pool
 	ref         *resource.Ref
 }
 

@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 func TestDrainSignal(t *testing.T) {
-	drainSignal := runtime.UserSignal1()
+	drainSignal := rt.UserSignal1()
 	if drainSignal == nil {
 		stop := notifyDrain(func() { t.Error("unsupported signal requested drain") })
 		stop()

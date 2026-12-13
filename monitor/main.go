@@ -15,7 +15,7 @@ import (
 	"syscall"
 
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 )
 
 var (
@@ -52,7 +52,7 @@ func main() {
 }
 
 func serve(ctx context.Context, args []string) (err error) {
-	conn, err := runtime.InternalConnection(ctx, args)
+	conn, err := rt.InternalConnection(ctx, args)
 	if err != nil {
 		return fmt.Errorf("Coudn't connect to admin sock: %w", err)
 	}

@@ -2,14 +2,12 @@
 # SPDX-License-Identifier: MIT
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 load("//tools/rules_service:component.bzl", "component")
 
-check_sources(
+check(
     deps = [
         "//drivers/github/queue",
-        "//drivers/github/queue/internal/job",
-        "//drivers/github/queue/internal/listener",
         "//drivers/github/worker",
     ],
 )
@@ -43,15 +41,13 @@ component(
     },
     license = "//:LICENSES/MIT.txt",
     tags = ["manual"],
-    visibility = ["//visibility:public"],
+    visibility = ["//drivers:__pkg__"],
 )
 
 test_suite(
     name = "test",
     tests = [
-        "//drivers/github/queue:queue_test",
-        "//drivers/github/queue/internal/listener:listener_test",
-        "//drivers/github/worker:runtime_config_test",
-        "//drivers/github/worker:worker_test",
+        "//drivers/github/queue:test",
+        "//drivers/github/worker:test",
     ],
 )

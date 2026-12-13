@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 
 load("@rules_go//go:def.bzl", "go_library", "go_test")
-load("//tools/check:sources.bzl", "check_sources")
+load("//tools/check:defs.bzl", "check")
 
-check_sources()
+check()
 
 go_library(
     name = "listener",
@@ -21,7 +21,7 @@ go_library(
 )
 
 go_test(
-    name = "listener_test",
+    name = "test",
     size = "small",
     srcs = glob(["*_test.go"]),
     embed = [":listener"],

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	p "dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/runtime"
+	"dimidiumlabs.io/mirum/internal/rt"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 		os.Exit(42)
 	}
 	if len(os.Args) == 4 && os.Args[1] == "connected-exit-child" {
-		conn, err := runtime.InheritedConnection(os.Args[2:])
+		conn, err := rt.InheritedConnection(os.Args[2:])
 		if err != nil {
 			os.Exit(30)
 		}
@@ -39,7 +39,7 @@ func TestMain(m *testing.M) {
 		os.Exit(42)
 	}
 	if len(os.Args) == 4 && os.Args[1] == "queue-child" {
-		conn, err := runtime.InheritedConnection(os.Args[2:])
+		conn, err := rt.InheritedConnection(os.Args[2:])
 		if err != nil {
 			os.Exit(30)
 		}
@@ -56,7 +56,7 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	if len(os.Args) == 4 && os.Args[1] == "worker-child" {
-		conn, err := runtime.InheritedConnection(os.Args[2:])
+		conn, err := rt.InheritedConnection(os.Args[2:])
 		if err != nil {
 			os.Exit(32)
 		}
@@ -82,7 +82,7 @@ func TestMain(m *testing.M) {
 // Open a second application stream without replacing the accepted connection.
 // Rejection must not cancel the original worker channel.
 func workerReplacementChild() {
-	connection, err := runtime.InheritedConnection(os.Args[2:])
+	connection, err := rt.InheritedConnection(os.Args[2:])
 	if err != nil {
 		os.Exit(30)
 	}
@@ -431,7 +431,7 @@ func TestQueueInvalidConfigurationReported(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	var pool runtime.Pool
+	var pool rt.Pool
 	defer pool.Close()
 	failures := make(chan error, 1)
 	q := &p.ProcessQueue{Pool: &pool, Command: []string{self, "queue-child"}, Config: []byte("invalid-config"), Name: "broken", OnError: func(err error) { failures <- err }}
@@ -579,7 +579,7 @@ func testWorker(t *testing.T, mode string) (*p.WorkerSession, context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	child, err := p.LaunchWorker(ctx, runtime.Command{Path: self, Args: []string{mode}}, &runtime.Pool{})
+	child, err := p.LaunchWorker(ctx, rt.Command{Path: self, Args: []string{mode}}, &rt.Pool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -693,7 +693,7 @@ func TestEarlyChildExitDoesNotWaitForStartupTimeout(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
-			child, err := p.LaunchWorker(ctx, runtime.Command{Path: self, Args: []string{mode}}, &runtime.Pool{})
+			child, err := p.LaunchWorker(ctx, rt.Command{Path: self, Args: []string{mode}}, &rt.Pool{})
 			if child != nil {
 				child.Close()
 				t.Fatal("exited child was accepted")
@@ -742,7 +742,7 @@ func TestWorkerIPCOutcomeCancellationAndFailure(t *testing.T) {
 			if mode == "force" {
 				config = "wait"
 			}
-			r, err := p.StartWorker(t.Context(), p.ProcessConfig{Command: []string{self, "worker-child"}, Config: []byte(config)}, []byte{0, 255, 128}, runtime.Command{}, &runtime.Pool{})
+			r, err := p.StartWorker(t.Context(), p.ProcessConfig{Command: []string{self, "worker-child"}, Config: []byte(config)}, []byte{0, 255, 128}, rt.Command{}, &rt.Pool{})
 			if err != nil {
 				t.Fatal(err)
 			}
