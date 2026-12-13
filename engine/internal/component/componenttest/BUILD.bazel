@@ -10,10 +10,10 @@ go_library(
     name = "componenttest",
     testonly = True,
     srcs = glob(["*.go"]),  # keep
-    importpath = "dimidiumlabs.io/mirum/internal/component/componenttest",
-    visibility = ["//:__subpackages__"],
+    importpath = "dimidiumlabs.io/mirum/engine/internal/component/componenttest",
+    visibility = ["//engine:__subpackages__"],
     deps = [
-        "//internal/component",
+        "//engine/internal/component",
         "@com_github_protonmail_go_crypto//openpgp",
         "@com_github_protonmail_go_crypto//openpgp/armor",
     ],

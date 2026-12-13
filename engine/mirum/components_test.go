@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"dimidiumlabs.io/mirum/internal/component"
-	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
+	"dimidiumlabs.io/mirum/engine/internal/component"
+	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
 	"dimidiumlabs.io/mirum/internal/config"
 )
 

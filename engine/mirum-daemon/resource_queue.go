@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync/atomic"
 
-	"dimidiumlabs.io/mirum/internal/resource"
+	"dimidiumlabs.io/mirum/engine/internal/resource"
 	"dimidiumlabs.io/mirum/internal/runtime"
 )
 

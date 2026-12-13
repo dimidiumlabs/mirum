@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"testing"
 
-	. "dimidiumlabs.io/mirum/internal/component"
-	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
+	. "dimidiumlabs.io/mirum/engine/internal/component"
+	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
 )
 
 // The daemon runs under UMask=0077, yet space users must read what it unpacks.

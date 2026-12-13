@@ -15,11 +15,11 @@ import (
 	"os/signal"
 	goruntime "runtime"
 
-	"dimidiumlabs.io/mirum/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/service"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
 	"dimidiumlabs.io/mirum/internal/runtime"
-	"dimidiumlabs.io/mirum/internal/service"
 	slotpgroup "dimidiumlabs.io/mirum/internal/slot-pgroup"
 	"dimidiumlabs.io/mirum/internal/space"
 	spacehost "dimidiumlabs.io/mirum/internal/space-host"

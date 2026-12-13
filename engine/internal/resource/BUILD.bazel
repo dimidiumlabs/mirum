@@ -9,8 +9,8 @@ check_sources()
 go_library(
     name = "resource",
     srcs = ["heap.go"],
-    importpath = "dimidiumlabs.io/mirum/internal/resource",
-    visibility = ["//:__subpackages__"],
+    importpath = "dimidiumlabs.io/mirum/engine/internal/resource",
+    visibility = ["//engine:__subpackages__"],
 )
 
 go_test(

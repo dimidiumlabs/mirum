@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 
-	"dimidiumlabs.io/mirum/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 )
 

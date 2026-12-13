@@ -6,8 +6,8 @@ package component_test
 import (
 	"testing"
 
-	"dimidiumlabs.io/mirum/internal/component"
-	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
+	"dimidiumlabs.io/mirum/engine/internal/component"
+	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
 )
 
 const testVersion = "1.2.3"

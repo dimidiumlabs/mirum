@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	. "dimidiumlabs.io/mirum/internal/component"
+	. "dimidiumlabs.io/mirum/engine/internal/component"
 )
 
 func TestFile(t *testing.T) {

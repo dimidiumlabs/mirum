@@ -10,9 +10,9 @@ import (
 	"log/slog"
 	"time"
 
+	"dimidiumlabs.io/mirum/engine/internal/resource"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
-	"dimidiumlabs.io/mirum/internal/resource"
 	"dimidiumlabs.io/mirum/internal/space"
 )
 

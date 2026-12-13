@@ -20,12 +20,12 @@ go_library(
     importpath = "dimidiumlabs.io/mirum/engine/mirum-daemon",
     visibility = ["//:__pkg__"],  # keep
     deps = [
-        "//internal/component",
+        "//engine/internal/component",
+        "//engine/internal/resource",
+        "//engine/internal/service",
         "//internal/config",
         "//internal/driver",
-        "//internal/resource",
         "//internal/runtime",
-        "//internal/service",
         "//internal/slot-pgroup",
         "//internal/space",
         "//internal/space-host",
@@ -51,11 +51,11 @@ go_test(
     data = ["pkg/daemon.json"],
     embed = [":mirum-daemon_lib"],
     deps = [
-        "//internal/component",
-        "//internal/component/componenttest",
+        "//engine/internal/component",
+        "//engine/internal/component/componenttest",
+        "//engine/internal/resource",
         "//internal/config",
         "//internal/driver",
-        "//internal/resource",
         "//internal/runtime",
         "//internal/space",
     ] + select({

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	. "dimidiumlabs.io/mirum/internal/component"
-	ct "dimidiumlabs.io/mirum/internal/component/componenttest"
+	. "dimidiumlabs.io/mirum/engine/internal/component"
+	ct "dimidiumlabs.io/mirum/engine/internal/component/componenttest"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 

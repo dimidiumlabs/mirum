@@ -14,7 +14,7 @@ import (
 	"slices"
 	"time"
 
-	"dimidiumlabs.io/mirum/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/component"
 	"dimidiumlabs.io/mirum/internal/config"
 	"github.com/spf13/cobra"
 )

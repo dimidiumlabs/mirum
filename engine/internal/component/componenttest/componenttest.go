@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"dimidiumlabs.io/mirum/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/component"
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 )

@@ -12,7 +12,7 @@ import (
 	goruntime "runtime"
 	"strconv"
 
-	"dimidiumlabs.io/mirum/internal/component"
+	"dimidiumlabs.io/mirum/engine/internal/component"
 	mirumconfig "dimidiumlabs.io/mirum/internal/config"
 	"dimidiumlabs.io/mirum/internal/driver"
 )
