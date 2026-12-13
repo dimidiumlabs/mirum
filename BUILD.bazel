@@ -17,6 +17,7 @@ check_sources(
     deps = [
         "//ansible",
         "//drivers/github",
+        "//drivers/nope",
         "//engine",
         "//engine/internal/component",
         "//engine/internal/component/componenttest",
@@ -146,6 +147,7 @@ test_suite(
         "//ansible:collection_test",
         "//ansible:requirements.test",
         "//drivers/github:test",
+        "//drivers/nope:test",
         "//engine/internal/component:component_test",
         "//engine/internal/resource:resource_test",
         "//engine/internal/service:service_test",
@@ -188,6 +190,15 @@ alias(
     tags = ["manual"],
 )
 
+filegroup(
+    name = "drivers",
+    srcs = [
+        "//drivers/github:component",
+        "//drivers/nope:component",
+    ],
+    tags = ["manual"],
+)
+
 # Every component archive released for the target platform, named for
 # publication, with the release version.
 release(
@@ -197,7 +208,7 @@ release(
     components = [
         "//engine:controller",
         "//monitor:component",
-        "//drivers/github:component",
+        ":drivers",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

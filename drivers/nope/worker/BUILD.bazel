@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_go//go:def.bzl", "go_binary")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
+load("//tools/check:sources.bzl", "check_sources")
+
+check_sources()
+
+go_binary(
+    name = "worker",
+    srcs = ["main.go"],
+    basename = "mirum-nope-worker",
+    pure = "on",
+    visibility = ["//drivers/nope:__pkg__"],
+    deps = [
+        "//internal/driver",
+        "//internal/runtime",
+    ],
+)
+
+pkg_files(
+    name = "worker_files",
+    srcs = [":worker"],
+    attributes = pkg_attributes(mode = "0755"),
+    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//drivers/nope:__pkg__"],
+)

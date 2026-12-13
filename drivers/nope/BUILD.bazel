@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_go//go:def.bzl", "go_test")
+load("//tools:platforms.bzl", "ARCH", "OS")
+load("//tools/check:sources.bzl", "check_sources")
+load("//tools/rules_service:component.bzl", "component", "release")
+
+check_sources(deps = [
+    "//drivers/nope/queue",
+    "//drivers/nope/worker",
+])
+
+component(
+    name = "component",
+    kind = "driver",
+    component = "nope",
+    parts = {
+        "queue": (
+            ["//drivers/nope/queue:queue_files"],
+            ["queue/mirum-nope-queue"],
+        ),
+        "worker": (
+            ["//drivers/nope/worker:worker_files"],
+            ["worker/mirum-nope-worker"],
+        ),
+    },
+    license = "//:LICENSE",
+    tags = ["manual"],
+    visibility = ["//:__pkg__"],
+)
+
+release(
+    name = "release",
+    os = OS,
+    arch = ARCH,
+    components = [":component"],
+    tags = ["manual"],
+)
+
+go_test(
+    name = "nope_test",
+    srcs = ["nope_test.go"],
+    args = [
+        "-queue=$(rlocationpath //drivers/nope/queue)",
+        "-worker=$(rlocationpath //drivers/nope/worker)",
+    ],
+    data = [
+        "//drivers/nope/queue",
+        "//drivers/nope/worker",
+    ],
+    deps = [
+        "//internal/driver",
+        "//internal/runtime",
+        "@org_golang_google_grpc//:grpc",
+        "@rules_go//go/runfiles",
+    ],
+)
+
+test_suite(
+    name = "test",
+    tests = [":nope_test"],
+)
