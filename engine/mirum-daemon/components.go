@@ -107,7 +107,7 @@ func command(dir string, c *installedComponent, part string) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s has no %s part", c.Identity, part)
 	}
-	return append([]string{filepath.Join(dir, filepath.FromSlash(spec.Command[0]))}, spec.Command[1:]...), nil
+	return append([]string{filepath.Join(dir, part, filepath.FromSlash(spec.Command[0]))}, spec.Command[1:]...), nil
 }
 
 // prepareComponents unpacks what runs on this host under state: queue/ into a

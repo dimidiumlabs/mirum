@@ -70,7 +70,7 @@ component(
     parts = {
         "monitor": (
             [":monitor_files"],
-            ["monitor/mirum-monitor"],
+            ["mirum-monitor"],
         ),
     },
     license = "//:LICENSE",

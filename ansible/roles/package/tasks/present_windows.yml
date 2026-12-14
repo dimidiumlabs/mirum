@@ -88,10 +88,13 @@
       loop_control:
         label: "{{ item.item.filename }}"
 
-    - name: Create engine directory
+    - name: Create directories for engine parts
       ansible.windows.win_file:
-        path: '{{ _mirum_service_download.path }}\engine'
+        path: '{{ _mirum_service_download.path }}\engine\{{ item }}'
         state: directory
+      loop:
+        - cli
+        - daemon
 
     - name: Extract engine archive
       ansible.windows.win_command:
@@ -102,6 +105,20 @@
           - -C
           - engine
         chdir: "{{ _mirum_service_download.path }}"
+      changed_when: true
+
+    - name: Extract engine parts
+      ansible.windows.win_command:
+        argv:
+          - tar.exe
+          - -xf
+          - "{{ item }}.tar"
+          - -C
+          - "{{ item }}"
+        chdir: '{{ _mirum_service_download.path }}\engine'
+      loop:
+        - cli
+        - daemon
       changed_when: true
 
     # SCM can schedule recovery even for a stop that reports a cleanup error.

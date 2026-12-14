@@ -65,7 +65,7 @@ component(
                 ":documentation",
                 ":licenses",
             ],
-            ["cli/mirum"],
+            ["mirum"],
         ),
         "daemon": (
             [
@@ -73,7 +73,7 @@ component(
                 ":daemon_files",
                 "//engine/mirum-daemon:service_files",
             ],
-            ["daemon/mirum-daemon"],
+            ["mirum-daemon"],
         ),
     },
     tags = ["manual"],

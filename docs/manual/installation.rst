@@ -298,6 +298,9 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
 
 **Extract the archive**
 
+The engine archive contains two uncompressed tar files. Extract each into
+its own directory. The commands below use these directories for installation.
+
 .. tabs::
    :group: command-shell
    :label: Command shell
@@ -310,6 +313,9 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
       New-Item -ItemType Directory mirum-install\engine | Out-Null
       Set-Location mirum-install
       tar -xzf "..\$engine" -C engine
+      New-Item -ItemType Directory engine\cli, engine\daemon | Out-Null
+      tar -xf engine\cli.tar -C engine\cli
+      tar -xf engine\daemon.tar -C engine\daemon
 
    POSIX shell
    ~~~~~~~~~~~
@@ -319,6 +325,9 @@ With `GitHub CLI <https://cli.github.com/>`__, in either shell:
       mkdir -p mirum-install/engine
       cd mirum-install
       tar -xzf "../$engine" -C engine
+      mkdir engine/cli engine/daemon
+      tar -xf engine/cli.tar -C engine/cli
+      tar -xf engine/daemon.tar -C engine/daemon
 
 
 .. _installation-1:

@@ -14,19 +14,20 @@ const testVersion = "1.2.3"
 
 var testDriver = component.Identity{Kind: "driver", Name: "github", OS: "linux", Arch: "amd64", ABI: "gnu"}
 
-func driverEntries(t *testing.T) []ct.Entry {
+func driverEntries(t *testing.T, extra ...ct.Entry) []ct.Entry {
 	t.Helper()
+	worker := []ct.Entry{
+		ct.File("./main", "worker", 04755),
+		ct.File("./externals/data", "data", 0600),
+		ct.Symlink("./externals/link", "data"),
+	}
 	return []ct.Entry{
 		ct.Dir("./"),
 		ct.File("./manifest.json", ct.Manifest(t, testDriver, testVersion, map[string][]string{
-			"queue":  {"queue/main"},
-			"worker": {"worker/main"},
+			"queue":  {"main"},
+			"worker": {"main"},
 		}), 0644),
-		ct.Dir("./queue/"),
-		ct.File("./queue/main", "queue", 0755),
-		ct.Dir("./worker/"),
-		ct.File("./worker/main", "worker", 04755),
-		ct.File("./worker/externals/data", "data", 0600),
-		ct.Symlink("./worker/externals/link", "data"),
+		ct.Part(t, "queue", ct.File("./main", "queue", 0755)),
+		ct.Part(t, "worker", append(worker, extra...)...),
 	}
 }

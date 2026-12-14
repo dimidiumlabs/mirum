@@ -84,12 +84,13 @@ Changed
   ``mirum-monitor``. Move the build flag ``//:bundled-dotnet`` to
   ``//drivers/github:bundled-dotnet``.
 - Release each platform as separate component archives instead of one bundle:
-  ``mirum-<os>-<arch>-any-<version>.tar.gz`` (``cli/mirum``,
-  ``daemon/mirum-daemon``, service definitions, hooks and documentation), ``mirum-monitor-…`` and
-  ``mirum-github-…`` (``queue/`` and ``worker/``; ABI ``gnu`` on Linux).
-  Each archive carries a ``manifest.json`` with its identity and commands under ``parts``,
-  replacing ``TARGET``. The build ``manifest.json`` moves to ``schemaVersion`` 2
-  and lists every component with its kind, name, OS, architecture and ABI.
+  ``mirum-<os>-<arch>-any-<version>.tar.gz`` (``cli.tar`` and ``daemon.tar``),
+  ``mirum-monitor-…`` (``monitor.tar``) and ``mirum-github-…`` (``queue.tar`` and
+  ``worker.tar``, ABI ``gnu`` on Linux). Each part is an uncompressed tar archive.
+  The component's ``manifest.json`` replaces ``TARGET`` and records the component
+  identity. Each command in ``parts`` is relative to the root of its own archive.
+  The build ``manifest.json`` moves to ``schemaVersion`` 2 and lists every
+  component with its kind, name, OS, architecture and ABI.
   ``//:bundle`` builds a directory with the platform's named archives and
   ``manifest-<os>-<arch>.json``. ``//:release`` builds all six platforms locally
   or reads staged platform manifests with ``--config=prebuilt``. It merges the

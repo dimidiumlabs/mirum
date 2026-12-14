@@ -21,7 +21,7 @@ var (
 	versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 )
 
-// Part is one directory of an archive and the command that starts it.
+// Part describes the command relative to the root of <part>.tar.
 type Part struct {
 	Command []string `json:"command"`
 }
@@ -69,9 +69,8 @@ func (m *Manifest) validate() error {
 		if !namePattern.MatchString(name) {
 			return fmt.Errorf("%w: invalid part name %q", ErrInvalid, name)
 		}
-		// The command lives inside its own part directory.
-		if len(part.Command) == 0 || !localPath(part.Command[0]) || !strings.HasPrefix(part.Command[0], name+"/") {
-			return fmt.Errorf("%w: part %q needs a command inside %s/", ErrInvalid, name, name)
+		if len(part.Command) == 0 || !localPath(part.Command[0]) || part.Command[0] == "." || strings.Contains(part.Command[0], ":") {
+			return fmt.Errorf("%w: part %q needs a relative command", ErrInvalid, name)
 		}
 	}
 	return nil

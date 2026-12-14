@@ -34,30 +34,43 @@ func TestBuiltArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(data)
-	if _, err := Inspect(path, hex.EncodeToString(sum[:])); err != nil {
+	sha := hex.EncodeToString(sum[:])
+	manifest, err := Inspect(path, sha)
+	if err != nil {
 		t.Fatal(err)
+	}
+	parts := []string{"cli", "daemon"}
+	dir, err := Extract(path, sha, t.TempDir(), parts, 0755, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range parts {
+		if _, err := os.Stat(filepath.Join(dir, part, manifest.Parts[part].Command[0])); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
 func TestParseManifest(t *testing.T) {
 	m, err := ParseManifest([]byte(ct.Manifest(t, testDriver, testVersion, map[string][]string{
-		"queue": {"queue/main", "-flag"},
+		"queue": {"main", "-flag"},
 	})))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Identity != testDriver || !slices.Equal(m.Parts["queue"].Command, []string{"queue/main", "-flag"}) {
+	if m.Identity != testDriver || !slices.Equal(m.Parts["queue"].Command, []string{"main", "-flag"}) {
 		t.Fatalf("manifest=%+v", m)
 	}
 	for name, document := range map[string]string{
-		"command outside part": ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"worker/x"}}),
-		"escaping command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/../../x"}}),
+		"absolute command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"/x"}}),
+		"escaping command":     ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"../x"}}),
+		"directory command":    ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"."}}),
 		"empty command":        ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {}}),
 		"incompatible driver":  strings.Replace(ct.Manifest(t, testDriver, testVersion, nil), `"protocol":1`, `"protocol":2`, 1),
 		"incompatible monitor": strings.Replace(ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "linux", Arch: "amd64", ABI: "any"}, testVersion, nil), `"protocol":1`, `"protocol":2`, 1),
 		"bad version":          ct.Manifest(t, testDriver, "latest", nil),
 		"monitor abi":          ct.Manifest(t, Identity{Kind: "monitor", Name: "monitor", OS: "darwin", Arch: "arm64", ABI: "gnu"}, testVersion, nil),
-		"unknown part member":  strings.Replace(ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"queue/q"}}), `"command"`, `"env":1,"command"`, 1),
+		"unknown part member":  strings.Replace(ct.Manifest(t, testDriver, testVersion, map[string][]string{"queue": {"q"}}), `"command"`, `"env":1,"command"`, 1),
 		"schema":               strings.Replace(ct.Manifest(t, testDriver, testVersion, nil), `"schemaVersion":1`, `"schemaVersion":2`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -98,6 +111,23 @@ func TestCheck(t *testing.T) {
 	missing, sha := ct.WriteArchive(t, t.TempDir(), "empty.tar.gz", []ct.Entry{ct.Dir("./")})
 	if _, err := Inspect(missing, sha); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("archive without manifest: %v", err)
+	}
+}
+
+func TestInvalidParts(t *testing.T) {
+	entries := driverEntries(t)
+	missing := entries[:len(entries)-1]
+	for name, invalid := range map[string][]ct.Entry{
+		"missing":     missing,
+		"duplicate":   append(entries, entries[len(entries)-1]),
+		"invalid tar": append(slices.Clone(missing), ct.File("worker.tar", "bad", 0644)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", invalid)
+			if _, err := Inspect(path, sha); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("err=%v", err)
+			}
+		})
 	}
 }
 
@@ -144,16 +174,16 @@ func TestExtract(t *testing.T) {
 
 func TestExtractRejectsUnsafeArchives(t *testing.T) {
 	for name, entry := range map[string]ct.Entry{
-		"parent":         ct.File("worker/../../escape", "x", 0o644),
-		"absolute":       ct.File("/worker/escape", "x", 0o644),
-		"escaping link":  ct.Symlink("worker/link", "../../escape"),
-		"absolute link":  ct.Symlink("worker/link", "/etc/passwd"),
-		"hard link":      {Header: tar.Header{Name: "worker/hard", Typeflag: tar.TypeLink, Linkname: "worker/data"}},
-		"device":         {Header: tar.Header{Name: "worker/device", Typeflag: tar.TypeChar}},
-		"duplicate file": ct.File("worker/main", "again", 0o755),
+		"parent":         ct.File("../escape", "x", 0o644),
+		"absolute":       ct.File("/escape", "x", 0o644),
+		"escaping link":  ct.Symlink("link", "../queue/main"),
+		"absolute link":  ct.Symlink("link", "/etc/passwd"),
+		"hard link":      {Header: tar.Header{Name: "hard", Typeflag: tar.TypeLink, Linkname: "data"}},
+		"device":         {Header: tar.Header{Name: "device", Typeflag: tar.TypeChar}},
+		"duplicate file": ct.File("main", "again", 0o755),
 	} {
 		t.Run(name, func(t *testing.T) {
-			entries := append(driverEntries(t), entry)
+			entries := driverEntries(t, entry)
 			path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 			root := t.TempDir()
 			if _, err := Extract(path, sha, root, []string{"worker"}, 0o755, -1); err == nil {
@@ -166,7 +196,7 @@ func TestExtractRejectsUnsafeArchives(t *testing.T) {
 		})
 	}
 	t.Run("link through directory link", func(t *testing.T) {
-		entries := append(driverEntries(t), ct.Symlink("worker/up", ".."), ct.File("worker/up/queue/main", "x", 0o644))
+		entries := driverEntries(t, ct.Symlink("dir", "externals"), ct.File("dir/main", "x", 0o644))
 		path, sha := ct.WriteArchive(t, t.TempDir(), "driver.tar.gz", entries)
 		if _, err := Extract(path, sha, t.TempDir(), []string{"worker"}, 0o755, -1); err == nil {
 			t.Fatal("write through a directory link was accepted")

@@ -70,14 +70,14 @@ component(
     parts = {
         "cli": (
             [":fixture_binary"],
-            ["cli/fixture"],
+            ["fixture"],
         ),
         "daemon": (
             [
                 ":fixture_binary",
                 ":fixture_config",
             ],
-            ["daemon/fixture"],
+            ["fixture"],
         ),
     },
     tags = ["manual"],
@@ -88,7 +88,10 @@ pkg_files(
     name = "fixture_queue_files",
     srcs = ["manifest.py"],
     attributes = pkg_attributes(mode = "0755"),
-    renames = {"manifest.py": "fixture-queue"},
+    renames = select({
+        "@platforms//os:windows": {"manifest.py": "fixture-queue.exe"},
+        "//conditions:default": {"manifest.py": "fixture-queue"},
+    }),
     tags = ["manual"],
 )
 
@@ -102,7 +105,7 @@ component(
         "queue": (
             [":fixture_queue_files"],
             [
-                "queue/fixture-queue",
+                "fixture-queue",
                 "--flag",
             ],
         ),

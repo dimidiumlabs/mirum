@@ -18,11 +18,11 @@ component(
     parts = {
         "queue": (
             ["//drivers/nope/queue:queue_files"],
-            ["queue/main"],
+            ["main"],
         ),
         "worker": (
             ["//drivers/nope/worker:worker_files"],
-            ["worker/main"],
+            ["main"],
         ),
     },
     license = "//:LICENSE",

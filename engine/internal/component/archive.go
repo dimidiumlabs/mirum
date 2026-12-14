@@ -45,9 +45,9 @@ func openArchive(name string) (*archiveReader, error) {
 	return r, nil
 }
 
-// next returns the following entry with its slash-separated relative name.
-func (r *archiveReader) next() (*tar.Header, string, error) {
-	header, err := r.tar.Next()
+// nextEntry returns the following entry with its slash-separated relative name.
+func nextEntry(r *tar.Reader) (*tar.Header, string, error) {
+	header, err := r.Next()
 	if err != nil {
 		return nil, "", err
 	}
@@ -79,19 +79,38 @@ func (r *archiveReader) Close() error { return r.file.Close() }
 
 // Inspect verifies the archive checksum and returns its manifest.
 func Inspect(name, sha string) (*Manifest, error) {
+	return readArchive(name, sha, "", nil)
+}
+
+// readArchive inspects all parts or unpacks only the requested ones.
+// The manifest and part archives may occur in any order.
+func readArchive(name, sha, dest string, parts []string) (*Manifest, error) {
 	r, err := openArchive(name)
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
 	var manifest *Manifest
+	seen := make(map[string]bool)
 	for {
-		header, entry, err := r.next()
+		header, entry, err := nextEntry(r.tar)
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if part, ok := strings.CutSuffix(entry, ".tar"); ok {
+			if header.Typeflag != tar.TypeReg || !namePattern.MatchString(part) || seen[part] {
+				return nil, fmt.Errorf("%w: %s: invalid or duplicate part %q", ErrInvalid, name, entry)
+			}
+			seen[part] = true
+			if dest == "" || slices.Contains(parts, part) {
+				if err := readPart(r.tar, dest, part); err != nil {
+					return nil, fmt.Errorf("%s: %s: %w", name, entry, err)
+				}
+			}
+			continue
 		}
 		if entry != "manifest.json" || header.Typeflag != tar.TypeReg {
 			continue
@@ -116,7 +135,60 @@ func Inspect(name, sha string) (*Manifest, error) {
 	if manifest == nil {
 		return nil, fmt.Errorf("%w: %s has no manifest.json", ErrInvalid, name)
 	}
+	for part := range manifest.Parts {
+		if !seen[part] {
+			return nil, fmt.Errorf("%w: %s has no %s.tar", ErrInvalid, name, part)
+		}
+	}
+	if len(seen) != len(manifest.Parts) {
+		return nil, fmt.Errorf("%w: %s contains undeclared parts", ErrInvalid, name)
+	}
+	for _, part := range parts {
+		if !seen[part] {
+			return nil, fmt.Errorf("%w: %s has no %s.tar", ErrInvalid, name, part)
+		}
+	}
 	return manifest, nil
+}
+
+// readPart streams a single uncompressed tar, confining links to that part.
+func readPart(src io.Reader, dest, part string) error {
+	var root *os.Root
+	if dest != "" {
+		dir := filepath.Join(dest, part)
+		if err := os.Mkdir(dir, 0755); err != nil {
+			return err
+		}
+		var err error
+		root, err = os.OpenRoot(dir)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+	}
+	r := tar.NewReader(src)
+	empty := true
+	for {
+		header, entry, err := nextEntry(r)
+		if err == io.EOF {
+			if empty {
+				return fmt.Errorf("%w: empty part", ErrInvalid)
+			}
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		if entry == "." {
+			continue
+		}
+		empty = false
+		if root != nil {
+			if err := extractEntry(root, r, header, entry); err != nil {
+				return fmt.Errorf("%s: %w", entry, err)
+			}
+		}
+	}
 }
 
 // Check verifies a recorded archive. During installation, also match it
@@ -160,36 +232,7 @@ func Extract(name, sha, root string, parts []string, perm os.FileMode, gid int) 
 			err = errors.Join(err, os.RemoveAll(temp))
 		}
 	}()
-	r, err := openArchive(name)
-	if err != nil {
-		return "", err
-	}
-	defer r.Close()
-	target, err := os.OpenRoot(temp)
-	if err != nil {
-		return "", err
-	}
-	defer target.Close()
-	for {
-		header, entry, err := r.next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return "", fmt.Errorf("%s: %w", name, err)
-		}
-		if entry == "." || !slices.Contains(parts, strings.SplitN(entry, "/", 2)[0]) {
-			continue
-		}
-		if err := extractEntry(target, r.tar, header, entry); err != nil {
-			return "", fmt.Errorf("%s: %s: %w", name, entry, err)
-		}
-	}
-	if err := r.finish(sha); err != nil {
-		return "", fmt.Errorf("%s: %w", name, err)
-	}
-	// Windows refuses to rename a directory while a handle to it is open.
-	if err := target.Close(); err != nil {
+	if _, err := readArchive(name, sha, temp, parts); err != nil {
 		return "", err
 	}
 	// Directories must stay traversable whatever the process umask is.

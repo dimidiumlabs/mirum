@@ -25,7 +25,20 @@ class ComponentTest(unittest.TestCase):
                 if member.isfile()
             }
             data = archive.extractfile(files["manifest.json"]).read()
-        return files, json.loads(data)
+            document = json.loads(data)
+            parts = {}
+            for part in document["parts"]:
+                member = files[part + ".tar"]
+                self.assertEqual(member.mode & 0o777, 0o644)
+                with tarfile.open(
+                    fileobj=archive.extractfile(member), mode="r:"
+                ) as inner:
+                    parts[part] = {
+                        item.name.removeprefix("./"): item
+                        for item in inner
+                        if item.isfile()
+                    }
+        return files, parts, document
 
     def assert_header(self, document):
         self.assertEqual(
@@ -50,36 +63,31 @@ class ComponentTest(unittest.TestCase):
         self.assertTrue(document["commit"])
 
     def test_engine_archive(self):
-        files, document = self.read_archive(ENGINE_ARCHIVE)
+        files, parts, document = self.read_archive(ENGINE_ARCHIVE)
         self.assert_header(document)
         self.assertEqual(document["kind"], "engine")
         self.assertEqual(document["name"], "engine")
         executable = "fixture.exe" if document["os"] == "windows" else "fixture"
-        paths = {part: f"{part}/{executable}" for part in ("cli", "daemon")}
-        self.assertEqual(
-            set(files), {"manifest.json", "daemon/daemon.json", *paths.values()}
-        )
-        self.assertEqual(
-            document["parts"],
-            {part: {"command": [path]} for part, path in paths.items()},
-        )
-        for path in paths.values():
-            self.assertEqual(files[path].mode & 0o777, 0o755)
+        self.assertEqual(set(files), {"manifest.json", "cli.tar", "daemon.tar"})
+        self.assertEqual(set(parts["cli"]), {executable})
+        self.assertEqual(set(parts["daemon"]), {executable, "daemon.json"})
+        for part in ("cli", "daemon"):
+            self.assertEqual(document["parts"][part], {"command": [executable]})
+            self.assertEqual(parts[part][executable].mode & 0o777, 0o755)
 
     def test_component_archive(self):
-        files, document = self.read_archive(COMPONENT_ARCHIVE)
+        files, parts, document = self.read_archive(COMPONENT_ARCHIVE)
         self.assert_header(document)
         executable = "fixture-queue" + (".exe" if document["os"] == "windows" else "")
-        self.assertEqual(
-            set(files), {"manifest.json", "LICENSE", "queue/fixture-queue"}
-        )
+        self.assertEqual(set(files), {"manifest.json", "LICENSE", "queue.tar"})
+        self.assertEqual(set(parts["queue"]), {executable})
         self.assertEqual(document["kind"], "driver")
         self.assertEqual(document["name"], "nope")
         self.assertEqual(document["abi"], "any")
         self.assertEqual(
-            document["parts"]["queue"], {"command": [f"queue/{executable}", "--flag"]}
+            document["parts"]["queue"], {"command": [executable, "--flag"]}
         )
-        self.assertEqual(files["queue/fixture-queue"].mode & 0o777, 0o755)
+        self.assertEqual(parts["queue"][executable].mode & 0o777, 0o755)
         self.assertEqual(files["manifest.json"].mode & 0o777, 0o644)
 
     def test_manifest_validation(self):
@@ -90,15 +98,13 @@ class ComponentTest(unittest.TestCase):
             "os": "darwin",
             "arch": "arm64",
             "abi": "any",
-            "parts": {"monitor": ["monitor/mirum-monitor"]},
+            "parts": {"monitor": ["mirum-monitor"]},
         }
         status = {"STABLE_MIRUM_VERSION": "1.2.3", "STABLE_MIRUM_COMMIT": "abc"}
         document = manifest.render(template, status)
         self.assertEqual(document["version"], "1.2.3")
         self.assertEqual(document["product"], "acme")
-        self.assertEqual(
-            document["parts"]["monitor"], {"command": ["monitor/mirum-monitor"]}
-        )
+        self.assertEqual(document["parts"]["monitor"], {"command": ["mirum-monitor"]})
         for key, value, error in (
             ("abi", "gnu", "ABI"),
             ("kind", "worker", "kind"),
@@ -113,7 +119,7 @@ class ComponentTest(unittest.TestCase):
             manifest.render(template, {})
 
     def test_bundle_directory(self):
-        _files, document = self.read_archive(COMPONENT_ARCHIVE)
+        _files, _parts, document = self.read_archive(COMPONENT_ARCHIVE)
         version, os_name, arch = document["version"], document["os"], document["arch"]
         archive = f"fixture-{os_name}-{arch}-any-{version}.tar.gz"
         metadata = f"manifest-{os_name}-{arch}.json"
@@ -144,7 +150,7 @@ class ComponentTest(unittest.TestCase):
     def test_bundle_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
-            _files, document = self.read_archive(COMPONENT_ARCHIVE)
+            _files, parts, document = self.read_archive(COMPONENT_ARCHIVE)
             version = document["version"]
             for name, args, error in (
                 ("version", ("0.0.0", "linux", "amd64"), "Version mismatch"),

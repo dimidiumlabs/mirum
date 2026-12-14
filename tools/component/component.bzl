@@ -1,16 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Nikolay Govorov
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Package a Mirum component archive: manifest.json and one directory per part.
+"""Package a Mirum component archive: manifest.json and one uncompressed tar per part.
 
-A component is installed and delivered as a unit. Each part is a directory with
-the files of one process, and the manifest names the command that starts it,
-relative to the archive root. The manifest also records the component's
-identity, platform and stamped build version, so installers can verify an
-archive without relying on its file name. The release manifest lists its checksum.
+A component is installed and delivered as a unit. Each <part>.tar holds the
+files of one process. The manifest names its command relative to that tar's root.
+It also records the component's identity, platform and stamped build version,
+so installers can verify an archive without relying on its file name. The
+release manifest lists its checksum.
 """
 
-load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//tools:platforms.bzl", "ARCH", "OS")
 
@@ -64,7 +64,7 @@ _component_manifest = rule(
         "component": attr.string(doc = "Component name; defaults to kind for singleton components."),
         "kind": attr.string(mandatory = True, values = KINDS),
         "os": attr.string(mandatory = True, values = ["linux", "darwin", "windows"]),
-        "parts": attr.string_list_dict(doc = "Part directory to command; the first word gains .exe on Windows."),
+        "parts": attr.string_list_dict(doc = "Part name to command; the first word gains .exe on Windows."),
         "product": attr.string(mandatory = True),
         "_tool": attr.label(default = Label("//tools/component:manifest"), executable = True, cfg = "exec"),
     },
@@ -78,9 +78,9 @@ def component(name, kind, prefix, parts = {}, component = None, product = "mirum
         name: Archive target name.
         kind: Component kind: engine, monitor or driver.
         prefix: Archive basename before the bundle adds platform and version.
-        parts: Part directory name to (files, command). files are rules_pkg
-            mappings placed under the part directory; command is relative to
-            the archive root, naming the executable without .exe.
+        parts: Part name to (files, command). Each <part>.tar contains the given
+            rules_pkg mappings. The command is relative to its root and names
+            the executable without .exe.
         component: Component name; defaults to kind.
         product: Product publishing this archive.
         abi: Required C library ABI: gnu, musl or any.
@@ -103,6 +103,19 @@ def component(name, kind, prefix, parts = {}, component = None, product = "mirum
     root = [":" + name + "_manifest"]
     if license:
         root.append(license)
+    for part, (part_files, _command) in parts.items():
+        pkg_tar(
+            name = name + "_part_" + part,
+            out = name + "/" + part + ".tar",
+            srcs = part_files,
+            allow_duplicates_with_different_content = False,
+            mode = "",
+            package_dir = ".",
+            stamp = 0,
+            tags = tags,
+            visibility = ["//visibility:private"],
+        )
+        root.append(":" + name + "_part_" + part)
     pkg_files(
         name = name + "_root",
         srcs = root,
@@ -112,20 +125,10 @@ def component(name, kind, prefix, parts = {}, component = None, product = "mirum
         tags = tags,
         visibility = ["//visibility:private"],
     )
-    srcs = [":" + name + "_root"]
-    for part, (part_files, _command) in parts.items():
-        pkg_filegroup(
-            name = name + "_part_" + part,
-            srcs = part_files,
-            prefix = part,
-            tags = tags,
-            visibility = ["//visibility:private"],
-        )
-        srcs.append(":" + name + "_part_" + part)
     pkg_tar(
         name = name,
         out = prefix + ".tar.gz",
-        srcs = srcs,
+        srcs = [":" + name + "_root"],
         allow_duplicates_with_different_content = False,
         extension = "tar.gz",
         mode = "",

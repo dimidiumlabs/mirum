@@ -102,8 +102,10 @@
     - name: Extract engine archive
       ansible.builtin.shell: |
         set -eu
-        mkdir engine
+        mkdir -p engine/cli engine/daemon
         tar -xzf {{ _mirum_service_engine[0].filename | quote }} -C engine
+        tar -xf engine/cli.tar -C engine/cli
+        tar -xf engine/daemon.tar -C engine/daemon
       args:
         chdir: "{{ _mirum_service_download.path }}"
       changed_when: true

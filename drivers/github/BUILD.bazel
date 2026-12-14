@@ -31,11 +31,11 @@ component(
     parts = {
         "queue": (
             ["//drivers/github/queue:queue_files"],
-            ["queue/main"],
+            ["main"],
         ),
         "worker": (
             ["//drivers/github/worker:worker_files"],
-            ["worker/main"],
+            ["main"],
         ),
     },
     license = "//:LICENSES/MIT.txt",

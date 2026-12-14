@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -60,9 +61,7 @@ func Manifest(t testing.TB, identity component.Identity, version string, parts m
 	return string(data)
 }
 
-// Entries lays out a well-formed archive: each part holds an executable at
-// <part>/<program>, which its command names. Windows programs gain .exe, as
-// in published archives.
+// Entries places each program at the root of its part's tar archive.
 func Entries(t testing.TB, identity component.Identity, version string, programs map[string]string) []Entry {
 	t.Helper()
 	suffix := ""
@@ -72,23 +71,28 @@ func Entries(t testing.TB, identity component.Identity, version string, programs
 	parts := make(map[string][]string, len(programs))
 	names := make([]string, 0, len(programs))
 	for part, program := range programs {
-		parts[part] = []string{part + "/" + program + suffix}
+		parts[part] = []string{program + suffix}
 		names = append(names, part)
 	}
 	sort.Strings(names)
 	entries := []Entry{Dir("./"), File("./manifest.json", Manifest(t, identity, version, parts), 0644)}
 	for _, part := range names {
-		entries = append(entries, Dir("./"+part+"/"), File("./"+part+"/"+programs[part]+suffix, "#!/bin/sh\n", 0755))
+		entries = append(entries, Part(t, part, File("./"+parts[part][0], "#!/bin/sh\n", 0755)))
 	}
 	return entries
 }
 
-// WriteArchive writes a tar.gz and returns its path and sha256.
-func WriteArchive(t testing.TB, dir, name string, entries []Entry) (string, string) {
+// Part builds an uncompressed <name>.tar member.
+func Part(t testing.TB, name string, entries ...Entry) Entry {
 	t.Helper()
 	var buffer bytes.Buffer
-	compressed := gzip.NewWriter(&buffer)
-	archive := tar.NewWriter(compressed)
+	writeTar(t, &buffer, entries)
+	return File("./"+name+".tar", buffer.String(), 0644)
+}
+
+func writeTar(t testing.TB, w io.Writer, entries []Entry) {
+	t.Helper()
+	archive := tar.NewWriter(w)
 	for _, entry := range entries {
 		header := entry.Header
 		if err := archive.WriteHeader(&header); err != nil {
@@ -101,6 +105,14 @@ func WriteArchive(t testing.TB, dir, name string, entries []Entry) (string, stri
 	if err := archive.Close(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// WriteArchive writes a tar.gz and returns its path and sha256.
+func WriteArchive(t testing.TB, dir, name string, entries []Entry) (string, string) {
+	t.Helper()
+	var buffer bytes.Buffer
+	compressed := gzip.NewWriter(&buffer)
+	writeTar(t, compressed, entries)
 	if err := compressed.Close(); err != nil {
 		t.Fatal(err)
 	}
