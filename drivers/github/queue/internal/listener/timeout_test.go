@@ -105,3 +105,44 @@ func TestListenerAcquiresAfterAcknowledgeTimeout(t *testing.T) {
 		}
 	})
 }
+
+func TestRenewRetryHeader(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var job RunJob
+		if err := json.Unmarshal([]byte(`{"jobId":"job","messageType":"RunnerJobRequest","plan":{"planId":"plan"},"resources":{"endpoints":[{"name":"SystemVssConnection","url":"https://runner.test/","authorization":{"parameters":{"AccessToken":"job-token"}}}]}}`), &job); err != nil {
+			t.Fatal(err)
+		}
+		calls := 0
+		client, err := NewClient(ClientConfig{HTTPClient: &http.Client{Transport: oauthTestTransport(func(r *http.Request) (*http.Response, error) {
+			calls++
+			want := ""
+			if calls == 2 || calls == 4 {
+				want = "1"
+			}
+			if got := r.Header.Get("X-Is-Retry"); got != want {
+				t.Errorf("renewal %d: X-Is-Retry = %q, want %q", calls, got, want)
+			}
+			switch calls {
+			case 1, 3:
+				return oauthTestResponse(503, ""), nil
+			case 2, 4:
+				body, _ := json.Marshal(RenewJobResponse{LockedUntil: time.Now().Add(time.Minute)})
+				return oauthTestResponse(200, string(body)), nil
+			default:
+				return oauthTestResponse(404, ""), nil
+			}
+		})}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer client.Close()
+		listener := &Listener{api: client}
+		lease, err := listener.initialRenew(t.Context(), &job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := listener.renewLoop(t.Context(), &job, lease); !statusIs(err, 404) || calls != 5 {
+			t.Fatalf("renewals = %d, err = %v", calls, err)
+		}
+	})
+}

@@ -35,6 +35,9 @@ Added
 Changed
 ~~~~~~~
 
+- Update the bundled GitHub Actions runner from 2.338.2 to 2.339.0 and remove
+  Node.js 20. Actions declaring ``node12``, ``node16`` or ``node20`` now run on Node.js 24.
+- Send ``X-Is-Retry: 1`` when retrying GitHub Broker and Run Service requests.
 - Rename the project to Mirum, with the Go module ``dimidiumlabs.io/mirum``,
   ``mirum-*`` executables and release archives, the ``dimidiumlabs.mirum``
   Ansible collection, and ``MIRUM_*`` environment variables. Service accounts,

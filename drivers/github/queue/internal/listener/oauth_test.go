@@ -65,6 +65,9 @@ func TestOAuthRecovery(t *testing.T) {
 				client := oauthTestClient(t, key, func(r *http.Request) (*http.Response, error) {
 					if r.URL.Path == "/session" {
 						sessions++
+						if len(r.Header.Values("X-Is-Retry")) != 0 {
+							t.Error("OAuth retry marked the first session request as a retry")
+						}
 						return oauthTestResponse(200, `{"sessionId":"session"}`), nil
 					}
 					calls++

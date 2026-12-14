@@ -337,8 +337,8 @@ func (l *Listener) createSession(ctx context.Context) (string, error) {
 	return session.SessionID, nil
 }
 
-func (l *Listener) renew(ctx context.Context, job *RunJob) (time.Time, error) {
-	response, err := l.api.RenewJob(ctx, job)
+func (l *Listener) renew(ctx context.Context, job *RunJob, retry bool) (time.Time, error) {
+	response, err := l.api.renewJob(ctx, job, retry)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -349,7 +349,7 @@ func (l *Listener) initialRenew(ctx context.Context, job *RunJob) (time.Time, er
 	deadline, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	for attempt := 0; ; attempt++ {
-		lease, err := l.renew(deadline, job)
+		lease, err := l.renew(deadline, job, attempt > 0)
 		if err == nil || !retryable(err) || attempt >= 5 {
 			return lease, err
 		}
@@ -373,9 +373,9 @@ func (l *Listener) renewLoop(ctx context.Context, job *RunJob, lease time.Time) 
 		if err := wait(ctx, delay); err != nil {
 			return err
 		}
-		for {
+		for retry := false; ; retry = true {
 			attempt, cancel := context.WithDeadline(ctx, lease)
-			next, err := l.renew(attempt, job)
+			next, err := l.renew(attempt, job, retry)
 			cancel()
 			if err == nil {
 				lease = next

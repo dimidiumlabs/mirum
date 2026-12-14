@@ -240,8 +240,14 @@ func TestClientJobTokenRetries(t *testing.T) {
 			t.Errorf("incorrect retry: %s, %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
 		if requests.Add(1) == 1 {
+			if len(r.Header.Values("X-Is-Retry")) != 0 {
+				t.Error("first completion marked as retry")
+			}
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
+		}
+		if got := r.Header.Get("X-Is-Retry"); got != "1" {
+			t.Errorf("retry header = %q, want 1", got)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))

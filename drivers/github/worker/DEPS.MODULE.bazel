@@ -5,7 +5,7 @@ http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
-RUNNER_VERSION = "2.338.2"
+RUNNER_VERSION = "2.339.0"
 
 http_file(
     name = "actions_runner_license",
@@ -22,7 +22,7 @@ http_archive(
         "//drivers/github/worker:patch/runtime-config.patch",
         "//drivers/github/worker:patch/grpc.patch",
     ],
-    sha256 = "3b7549b6cd109cd534de3e904cb257cd8447c1d00dd96d2242b7747b3473ce1f",
+    sha256 = "5101e13831f6c267191478e150d9e72bff17881878dca88a874c119dfdef016d",
     strip_prefix = "runner-%s/src" % RUNNER_VERSION,
     urls = ["https://github.com/actions/runner/archive/refs/tags/v%s.tar.gz" % RUNNER_VERSION],
 )
@@ -35,7 +35,6 @@ node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 # Majors follow actions/runner manually; Renovate updates within each major.
 # musl builds come from actions/alpine_nodejs (x64) and unofficial-builds.nodejs.org (arm64).
 NODE = {
-    "20": ("20.20.2", "f21a2253025a5d1a14332a0b1ed48871689c5ca9aa37a6141428944b75de7d91", "7549872a8d1be4670d5219f39dc0aed6e6432c976f3cd25543bc249aa850f041"),
     "24": ("24.22.1", "8fcd43dd6fd73cd450fc6a077d0d62d816cadcf28d85cca51ff85c65587ca707", "8254125825a3e5e834bd8a260dab4c8303f720464a741506ec27989b9ba1769b"),
 }
 
@@ -78,10 +77,7 @@ NODE = {
             version + "_linux_musl_" + arch: version + "_musl_linux_" + ("amd64" if arch == "x64" else arch),
         }
     )
-    for version in [
-        "node20",
-        "node24",
-    ]
+    for version in ["node24"]
     for arch in [
         "x64",
         "arm64",

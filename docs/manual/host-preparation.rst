@@ -31,7 +31,7 @@ Common requirements
 - Provide disk space for workspaces, build output, shared caches, and job logs.
   Logs are retained independently of workspaces; plan their retention.
 
-Release archives include the Worker's .NET 8 runtime and Node.js 20/24. A
+Release archives include the Worker's .NET 8 runtime and Node.js 24. A
 separate .NET runtime, SDK, or Node.js installation is not required to run mirum.
 Your workflows may need additional versions or SDKs for their own builds.
 

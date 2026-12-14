@@ -201,7 +201,7 @@ func (c *Client) deferAuthMigration(token string) bool {
 }
 
 // do shares JSON transport, runner authentication and retries between endpoints.
-func (c *Client) do(ctx context.Context, method, base, path string, query url.Values, payload any, jobToken string, attempts int, target any) error {
+func (c *Client) do(ctx context.Context, method, base, path string, query url.Values, payload any, jobToken string, attempts int, retry bool, target any) error {
 	if !validURL(base) {
 		return errors.New("invalid runner service URL")
 	}
@@ -239,10 +239,14 @@ func (c *Client) do(ctx context.Context, method, base, path string, query url.Va
 			req.Header.Set("Accept", "application/json")
 			req.Header.Set("User-Agent", c.userAgent)
 			req.Header.Set("Authorization", "Bearer "+token)
+			if retry {
+				req.Header.Set("X-Is-Retry", "1")
+			}
 			if payload != nil {
 				req.Header.Set("Content-Type", "application/json")
 			}
 			err = c.send(req, target)
+			retry = true
 		}
 		if err == nil {
 			return nil

@@ -63,10 +63,7 @@ NODE_DISTRIBUTIONS = [
         "externals/node" + major + variant,
     )
     for platform, (os, arch) in NODE_PLATFORMS.items()
-    for major in [
-        "20",
-        "24",
-    ]
+    for major in ["24"]
     for variant in ([
         "",
         "_alpine",
