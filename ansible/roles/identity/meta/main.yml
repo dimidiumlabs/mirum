@@ -2,3 +2,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 allow_duplicates: true
+galaxy_info:
+  standalone: false
+  description: Manage a local account for a Mirum space.

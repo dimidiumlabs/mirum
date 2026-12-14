@@ -252,7 +252,7 @@ class CollectionTest(unittest.TestCase):
         self.assertEqual(variables["service_sid"], expected)
 
     def test_filters(self):
-        plugin = filter_plugin("secret")
+        plugin = filter_plugin("secret_plan")
         source = {"type": "file", "value": "/etc/mirum/secrets/token"}
         results = {
             "token": {"state": "present", "source": source, "changed": True},
@@ -274,7 +274,7 @@ class CollectionTest(unittest.TestCase):
         for results in ({}, {"token": {"state": "absent"}}):
             with self.assertRaises(plugin.AnsibleFilterError):
                 plugin.secret_plan(config, results)
-        diagnostic = filter_plugin("config_check")
+        diagnostic = filter_plugin("config_check_message")
         for stdout in (
             None,
             "must-not-leak",
@@ -294,6 +294,13 @@ class CollectionTest(unittest.TestCase):
             self.assertEqual(metadata["dependencies"], {"ansible.windows": ">=3.0.0"})
             self.assertEqual(metadata["license"], ["BSD-3-Clause", "MIT"])
             self.assertNotIn("galaxy.yml.tpl", collection.getnames())
+            for role in ("package", "identity", "secret", "config"):
+                prefix = f"roles/{role}"
+                readme = collection.extractfile(f"{prefix}/README.md")
+                self.assertTrue(readme.read().strip())
+                meta = yaml.safe_load(collection.extractfile(f"{prefix}/meta/main.yml"))
+                self.assertIs(meta["galaxy_info"]["standalone"], False)
+                self.assertTrue(meta["galaxy_info"]["description"].strip())
             url = (
                 f"https://dimidiumlabs.io/mirum/doc/{VERSION}/manual/installation.html"
             )

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+galaxy_info:
+  standalone: false
+  description: Validate Mirum configuration and manage service startup.

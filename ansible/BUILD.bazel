@@ -95,6 +95,7 @@ filegroup(
     srcs = ["README.md"] + glob([
         "meta/*.yml",
         "plugins/**/*.py",
+        "roles/*/README.md",
         "roles/**/*.yml",
         "vars/*.yml",
     ]),
