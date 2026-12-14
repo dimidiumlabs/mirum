@@ -517,7 +517,8 @@ def publish_galaxy(directory, manifest, channel):
     name = f"mirum-collection-{manifest['version']}.tar.gz"
     artifact = next((a for a in manifest["artifacts"] if a["filename"] == name), None)
     collection = directory / name
-    if artifact is None or digest(collection.read_bytes()) != artifact["sha256"]:
+    data = collection.read_bytes()
+    if artifact is None or digest(data) != artifact["sha256"]:
         raise ValueError(f"Ansible collection does not match manifest: {name}")
     files = runfiles.Create()
     env = {
@@ -528,18 +529,22 @@ def publish_galaxy(directory, manifest, channel):
         "ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN": token,
     }
     env.pop("ANSIBLE_GALAXY_TOKEN")
-    subprocess.run(
-        [
-            files.Rlocation("_main/ansible/galaxy"),
-            "collection",
-            "publish",
-            str(collection),
-            "--server",
-            "galaxy",
-        ],
-        check=True,
-        env=env,
-    )
+    # Galaxy derives the namespace and collection name from the upload filename.
+    with tempfile.TemporaryDirectory(prefix="mirum-galaxy-") as tmp:
+        upload = Path(tmp) / f"dimidiumlabs-mirum-{manifest['version']}.tar.gz"
+        upload.write_bytes(data)
+        subprocess.run(
+            [
+                files.Rlocation("_main/ansible/galaxy"),
+                "collection",
+                "publish",
+                str(upload),
+                "--server",
+                "galaxy",
+            ],
+            check=True,
+            env=env,
+        )
 
 
 def main():
@@ -554,6 +559,11 @@ def main():
     manifest = parse_manifest(raw_manifest)
     channel, tag = release_ref(manifest["version"], os.environ.get("GITHUB_REF", ""))
     if args.command == "s3":
+        # Check the GitHub release notes before advancing the stable channel.
+        if channel == "stable" and manifest["product"] == "mirum":
+            version = manifest["version"]
+            if not changelog_notes(Path("docs/changelog.rst").read_text(), version):
+                raise ValueError(f"docs/changelog.rst has no notes under {version}")
         publish_s3(directory, manifest, raw_manifest, channel)
     elif args.command == "github":
         changelog = (

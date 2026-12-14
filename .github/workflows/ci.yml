@@ -237,6 +237,13 @@ jobs:
       - name: Build publisher
         run: bazel build //tools:publish
 
+      - name: Check Galaxy credentials are configured before publishing
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANSIBLE_GALAXY_TOKEN: ${{ secrets.ANSIBLE_GALAXY_TOKEN }}
+        run: |
+          : "${ANSIBLE_GALAXY_TOKEN:?Set ANSIBLE_GALAXY_TOKEN for stable releases}"
+
       # S3 goes first: the publisher keeps an existing signature on retries
       # and writes it back, so GitHub receives the same manifest.json.asc.
       - name: Publish to S3

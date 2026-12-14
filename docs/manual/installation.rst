@@ -31,7 +31,18 @@ Each collection archive pins the filename and SHA-256 hash of one mirum
 release's engine archive. With ``mirum_components`` set, the package role runs
 ``mirum components install``. The CLI verifies the signed Mirum manifest for
 each requested release.
-On the Ansible controller (Linux or macOS), use a fresh working directory
+
+Install the collection on the Ansible controller (Linux or macOS).
+
+.. only:: galaxy
+
+   To install from Ansible Galaxy, run
+
+   .. code-block:: sh
+
+      ansible-galaxy collection install dimidiumlabs.mirum:==@MIRUM_VERSION@
+
+To install from the signed release mirror, use a fresh working directory
 with ``curl``, ``gpg`` and ``jq`` installed.
 
 .. code-block:: sh
@@ -436,7 +447,7 @@ configuration and keeps the archives in ``archives`` under the state directory.
 With no arguments it installs only the monitor. The examples select the latest
 compatible stable release for both components. Use ``monitor@dev`` or
 ``driver-github@dev`` for a development build. Pin a version by adding
-``@0.6.0`` to either name. The daemon
+``@@MIRUM_VERSION@`` to either name. The daemon
 verifies the recorded archives at startup and unpacks what it runs into the
 state directory. Restart the daemon after changing components. See
 `Components <../configuration.rst#components>`__ for mirrors and signing keys.

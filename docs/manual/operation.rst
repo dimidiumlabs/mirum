@@ -124,8 +124,7 @@ on the host independently of this setting.
 
 Graceful daemon shutdown expires all slots, including idle reusable ones:
 remaining slot processes are killed and slot directories are deleted. Job
-diagnostics are stored separately under ``<directories.logs>/jobs/`` and are not removed
-with the workspaces. Log retention is managed by the administrator.
+diagnostics survive workspace cleanup. Administrators manage log retention.
 
 On all three platforms, process cleanup uses the inherited
 ``RUNNER_TRACKING_GROUP`` environment variable and is best effort. Windows also
@@ -170,6 +169,5 @@ Daemon output:
    - ``/var/log/mirum/stdout.log``
    - ``/var/log/mirum/stderr.log``
 
-Job logs are stored under ``<directories.logs>/jobs/`` as configured in ``daemon.json``.
-Retain logs from a failed job before removing them; deleting a workspace does
-not delete its diagnostic logs.
+The GitHub worker writes job diagnostics to ``l/space/jobs/JOB_ID/`` under
+the space account's home directory (``MIRUM_SPACE_DIR_LOG/jobs/JOB_ID/``).

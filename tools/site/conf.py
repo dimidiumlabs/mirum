@@ -158,6 +158,8 @@ def clean_assets(app, exception):
 
 
 def setup(app):
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", release):
+        app.tags.add("galaxy")
     app.connect("builder-inited", prepare_assets)
     app.connect("build-finished", clean_assets)
     app.connect("source-read", prepare_source)

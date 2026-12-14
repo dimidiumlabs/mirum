@@ -70,7 +70,7 @@ Host settings
      - Named driver connections, each assigned to one slot pool.
    * - ``directories.logs``
      - ``./mirum/log``
-     - Parent of per-job diagnostics under ``jobs/``.
+     - Directory for the Windows service log, ``mirum.log``.
 
 Relative paths use the daemon's working directory, not the config file's
 directory, except on Unix where driver credential file paths use the ``mirum``
@@ -117,8 +117,8 @@ configuration directory, or from ``--config``.
 
 The CLI selects the latest stable Mirum release compatible with the engine's
 protocol for both ``monitor`` and ``driver-github``. Append ``@dev`` to select the
-compatible development build, or pin an exact version such as ``monitor@0.6.0``
-or ``driver-github@0.6.0``. Development releases also include ``driver-nope``
+compatible development build, or pin an exact version such as ``monitor@@MIRUM_VERSION@``
+or ``driver-github@@MIRUM_VERSION@``. Development releases also include ``driver-nope``
 for debugging. Channel selection reads ``protocols`` in ``mirum/index.json``.
 An exact version bypasses the index. Both paths require a signed manifest
 for the requested product, version and protocol before downloading an archive.
@@ -189,8 +189,8 @@ and sort in creation order. The last name issued is kept in
 exists; if that file is lost, counting resumes after the highest name in ``s/``
 and ``l/slots/``. At startup the monitor clears
 ``t/`` and old ``s/``; before each job it clears that slot's ``t/``. Space
-cache and logs survive these cleanups. Job diagnostics go to
-``l/jobs/JOB_ID/``; ``l/slots/NAME/`` survives slot destruction.
+cache and logs survive these cleanups. GitHub job diagnostics go to
+``l/space/jobs/JOB_ID/``. The slot log directory ``l/slots/NAME/`` survives slot destruction.
 
 Workers inherit ``MIRUM_VERSION``, ``MIRUM_SPACE_TYPE``, ``MIRUM_SLOT_TYPE``, and
 absolute paths in ``MIRUM_SPACE_DIR_CACHE``, ``MIRUM_SPACE_DIR_LOG``,
