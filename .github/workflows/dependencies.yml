@@ -63,8 +63,8 @@ jobs:
       # Install the lock generator and mise CLI, but not the CI linters.
       - uses: jdx/mise-action@v5.5.0
         with:
-          version: v2026.12.4
-          sha256: afd33f0ecd6682a1760541af388d3b3edb005b7b225193af87221cba0bc45128
+          version: v2026.12.5
+          sha256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
           working_directory: tools
           install_args: --locked github:github/gh-actions-lock
           cache: false
