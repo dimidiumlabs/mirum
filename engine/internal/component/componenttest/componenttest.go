@@ -212,7 +212,7 @@ func (m *Mirror) Add(t testing.TB, identity component.Identity, entries []Entry)
 // Publish creates and signs a release manifest.
 func (m *Mirror) Publish(t testing.TB) {
 	t.Helper()
-	index := fmt.Sprintf(`{"schemaVersion":1,"protocols":{"%d":{"stable":%q,"dev":%q}}}`, component.Protocol, m.Version, m.Version)
+	index := fmt.Sprintf(`{"schemaVersion":1,"channels":{"stable":%[1]q,"dev":%[1]q},"versions":[%[1]q]}`, m.Version)
 	if err := os.WriteFile(filepath.Join(m.Root, m.Product, "index.json"), []byte(index), 0644); err != nil {
 		t.Fatal(err)
 	}

@@ -59,7 +59,7 @@ func (m *Manifest) validate() error {
 	if !namePattern.MatchString(m.Product) {
 		return fmt.Errorf("%w: archive manifest product %q", ErrInvalid, m.Product)
 	}
-	if !versionPattern.MatchString(m.Version) {
+	if !validVersion(m.Version) {
 		return fmt.Errorf("%w: archive manifest version %q", ErrInvalid, m.Version)
 	}
 	if err := m.Identity.Validate(); err != nil {
@@ -109,8 +109,8 @@ type Release struct {
 	Artifacts     []Artifact `json:"artifacts"`
 }
 
-// ParseRelease decodes and validates a build manifest.
-func ParseRelease(data []byte) (*Release, error) {
+// parseRelease validates the entire manifest before FetchRelease checks compatibility.
+func parseRelease(data []byte) (*Release, error) {
 	var r Release
 	if err := json.Unmarshal(data, &r, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("%w: release manifest: %w", ErrInvalid, err)
@@ -118,10 +118,10 @@ func ParseRelease(data []byte) (*Release, error) {
 	if r.SchemaVersion != 2 {
 		return nil, fmt.Errorf("%w: unsupported release manifest schema %d", ErrInvalid, r.SchemaVersion)
 	}
-	if r.Protocol != Protocol {
-		return nil, fmt.Errorf("%w: protocol %d, expected %d", ErrInvalid, r.Protocol, Protocol)
+	if r.Protocol < 1 {
+		return nil, fmt.Errorf("%w: invalid protocol %d", ErrInvalid, r.Protocol)
 	}
-	if !namePattern.MatchString(r.Product) || !versionPattern.MatchString(r.Version) || len(r.Artifacts) == 0 {
+	if !namePattern.MatchString(r.Product) || !validVersion(r.Version) || len(r.Artifacts) == 0 {
 		return nil, fmt.Errorf("%w: release manifest for %s %s", ErrInvalid, r.Product, r.Version)
 	}
 	names := make(map[string]bool, len(r.Artifacts))

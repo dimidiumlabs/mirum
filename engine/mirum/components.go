@@ -139,18 +139,12 @@ func (o *componentsOptions) selectArtifacts(cmd *cobra.Command, source component
 		}
 		release := releases[selector]
 		if release == nil {
-			version, err := component.ResolveVersion(cmd.Context(), source, product, selector)
+			var err error
+			release, err = component.FetchRelease(cmd.Context(), source, product, selector, key, time.Now())
 			if err != nil {
 				return nil, err
 			}
-			release = releases[version]
-			if release == nil {
-				release, err = component.FetchRelease(cmd.Context(), source, product, version, key, time.Now())
-				if err != nil {
-					return nil, err
-				}
-				releases[version] = release
-			}
+			releases[release.Version] = release
 			releases[selector] = release
 		}
 		before := len(selected)

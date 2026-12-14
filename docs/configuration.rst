@@ -119,9 +119,12 @@ The CLI selects the latest stable Mirum release compatible with the engine's
 protocol for both ``monitor`` and ``driver-github``. Append ``@dev`` to select the
 compatible development build, or pin an exact version such as ``monitor@@MIRUM_VERSION@``
 or ``driver-github@@MIRUM_VERSION@``. Development releases also include ``driver-nope``
-for debugging. Channel selection reads ``protocols`` in ``mirum/index.json``.
-An exact version bypasses the index. Both paths require a signed manifest
-for the requested product, version and protocol before downloading an archive.
+for debugging. The CLI starts at the version listed in ``channels`` in
+``mirum/index.json``. If its signed manifest declares a different protocol,
+the CLI checks older entries in ``versions`` from the same channel in descending
+SemVer order, regardless of their order in the index. Download errors,
+invalid manifests and signature failures stop the
+installation. An exact version bypasses the index and never falls back.
 
 - ``mirum components install --os OS --arch ARCH [--abi ABI,...] [COMPONENT...]``
   downloads, verifies and records the named components. With no names it installs

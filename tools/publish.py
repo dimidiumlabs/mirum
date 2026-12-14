@@ -172,17 +172,15 @@ def read_index(storage, product):
         index["schemaVersion"] != 1
         or not isinstance(index["channels"], dict)
         or not isinstance(index["versions"], list)
-        or not isinstance(index.get("protocols", {}), dict)
     ):
         raise ValueError("Unsupported publication index")
     for version in index["versions"]:
         version_key(version)
-    for channels in [index["channels"], *index.get("protocols", {}).values()]:
-        if not isinstance(channels, dict) or any(
-            channel not in {"stable", "dev"} or version not in index["versions"]
-            for channel, version in channels.items()
-        ):
-            raise ValueError("Index channels must reference listed versions")
+    if any(
+        channel not in {"stable", "dev"} or version not in index["versions"]
+        for channel, version in index["channels"].items()
+    ):
+        raise ValueError("Index channels must reference listed versions")
     return index, etag
 
 
@@ -191,27 +189,20 @@ def update_index(storage, manifest, channel=None):
     for _ in range(8):
         index, etag = read_index(storage, product)
         previous = json.dumps(index, sort_keys=True)
+        index.pop("protocols", None)
         index["versions"] = sorted(
             set(index["versions"]) | {version},
             key=lambda version: (version_key(version), version),
             reverse=True,
         )
-        targets = []
         if channel:
-            targets.append(index["channels"])
-            protocols = index.setdefault("protocols", {})
-            targets.append(protocols.setdefault(str(manifest["protocol"]), {}))
-        for channels in targets:
-            current = channels.get(channel)
-            if current is not None:
-                old, new = version_key(current), version_key(version)
-                if old > new:
-                    continue
-                if old == new and current != version:
-                    raise ValueError(
-                        f"Channel {channel} has a different build with equal version precedence"
-                    )
-            channels[channel] = version
+            current = index["channels"].get(channel)
+            if current is None or version_key(current) < version_key(version):
+                index["channels"][channel] = version
+            elif current != version and version_key(current) == version_key(version):
+                raise ValueError(
+                    f"Channel {channel} has a different build with equal version precedence"
+                )
         if etag is not None and json.dumps(index, sort_keys=True) == previous:
             return index
         condition = {"IfMatch": etag} if etag is not None else {"IfNoneMatch": "*"}

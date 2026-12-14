@@ -6,10 +6,12 @@ package component_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,27 +28,96 @@ func newMirror(t *testing.T) (*ct.Mirror, Artifact) {
 	return m, artifact
 }
 
-func TestResolveVersion(t *testing.T) {
-	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "mirum"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	source, err := NewSource(root, "test")
+func TestFetchReleaseChannels(t *testing.T) {
+	m, _ := newMirror(t)
+	source, err := NewSource(m.Root, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := ResolveVersion(t.Context(), source, "mirum", "0.1.0"); err != nil || v != "0.1.0" {
-		t.Fatalf("pinned version without index: %q, %v", v, err)
+	fetch := func(selector string) (*Release, error) {
+		return FetchRelease(t.Context(), source, m.Product, selector, m.Fingerprint, time.Now())
 	}
-	index := `{"schemaVersion":1,"channels":{"stable":"2.0.0"},"protocols":{"1":{"stable":"1.2.0","dev":"1.3.0-dev.1"},"2":{"stable":"2.0.0"}}}`
-	if err := os.WriteFile(filepath.Join(root, "mirum", "index.json"), []byte(index), 0644); err != nil {
+	index := filepath.Join(m.Root, m.Product, "index.json")
+	if err := os.Remove(index); err != nil {
 		t.Fatal(err)
 	}
-	for selector, want := range map[string]string{"stable": "1.2.0", "dev": "1.3.0-dev.1"} {
-		if v, err := ResolveVersion(t.Context(), source, "mirum", selector); err != nil || v != want {
-			t.Errorf("%s: %q, %v", selector, v, err)
+	if _, err := fetch(testVersion); err != nil {
+		t.Fatalf("exact version without index: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(m.Builds(), "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sign := func(version string, protocol int) {
+		t.Helper()
+		m.Version = version
+		manifest := bytes.ReplaceAll(data, []byte(testVersion), []byte(version))
+		manifest = bytes.Replace(manifest, []byte(fmt.Sprintf(`"protocol":%d`, Protocol)), []byte(fmt.Sprintf(`"protocol":%d`, protocol)), 1)
+		m.Sign(t, manifest)
+	}
+	sign("2.0.0", Protocol+1)
+	sign("2.0.0-dev.3+abc", Protocol+1)
+	sign("1.11.0", Protocol+1)
+	sign("1.10.0", Protocol)
+	sign("1.4.0-dev.10+abc", Protocol)
+	// The index is unordered. Newer unpromoted builds, the RC and the other
+	// build at the dev head's precedence have no files and must be skipped.
+	const contents = `{"schemaVersion":1,"channels":{"stable":"2.0.0","dev":"2.0.0-dev.3+abc"},
+		"versions":["1.2.3","1.4.0-dev.9","1.10.0","2.0.0-dev.3+abc","1.11.0","2.0.0",
+		"3.0.0","3.0.0-dev.1","1.5.0-rc.1","2.0.0-dev.3+xyz","1.4.0-dev.10+abc"]}`
+	if err := os.WriteFile(index, []byte(contents), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for selector, want := range map[string]string{"stable": "1.10.0", "dev": "1.4.0-dev.10+abc"} {
+		release, err := fetch(selector)
+		if err != nil || release.Version != want {
+			t.Fatalf("%s: %+v, %v", selector, release, err)
 		}
 	}
+	if _, err := fetch("2.0.0"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("incompatible pin: %v", err)
+	}
+	sign("1.10.0", Protocol+1)
+	sign(testVersion, Protocol+1)
+	if _, err := fetch("stable"); err == nil || !strings.Contains(err.Error(), "no stable release") {
+		t.Fatalf("no compatible stable release: %v", err)
+	}
+}
+
+func TestChannelStopsOnBrokenManifest(t *testing.T) {
+	m, _ := newMirror(t)
+	source, err := NewSource(m.Root, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(m.Builds(), "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Version = "2.0.0"
+	index := `{"schemaVersion":1,"channels":{"stable":"2.0.0"},"versions":["2.0.0","1.2.3"],"protocols":{"1":{"stable":"1.2.3"}}}`
+	if err := os.WriteFile(filepath.Join(m.Root, m.Product, "index.json"), []byte(index), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want error) {
+		t.Helper()
+		_, err := FetchRelease(t.Context(), source, m.Product, "stable", m.Fingerprint, time.Now())
+		if !errors.Is(err, want) {
+			t.Fatalf("expected %v, got %v", want, err)
+		}
+	}
+	check(os.ErrNotExist)
+	wrongVersion := bytes.Replace(data, []byte(`"protocol":1`), []byte(`"protocol":2`), 1)
+	m.Sign(t, wrongVersion)
+	check(ErrInvalid)
+	head := bytes.ReplaceAll(wrongVersion, []byte(testVersion), []byte(m.Version))
+	m.Sign(t, bytes.Replace(head, []byte(`"protocol":2`), []byte(`"protocol":0`), 1))
+	check(ErrInvalid)
+	m.Sign(t, bytes.Replace(head, []byte(`"sha256":"`), []byte(`"sha256":"bad`), 1))
+	check(ErrInvalid)
+	m.Sign(t, head)
+	m.Write(t, "manifest.json.asc", []byte("invalid"))
+	check(ErrInvalid)
 }
 
 func TestFetchRelease(t *testing.T) {

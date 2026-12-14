@@ -17,11 +17,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
+	"golang.org/x/mod/semver"
 )
 
 // maxSigned bounds the key, signature and build manifest.
@@ -124,43 +126,73 @@ func signingKey(data []byte, fingerprint string, now time.Time) (*openpgp.Entity
 	return found, nil
 }
 
-// ResolveVersion selects a version from the mirror. The index only locates
-// candidates. FetchRelease authenticates the product, version and protocol.
-func ResolveVersion(ctx context.Context, source Source, product, selector string) (string, error) {
+// The mirror requires all three version numbers. Go's semver also accepts v1 and v1.2.
+func validVersion(version string) bool {
+	return versionPattern.MatchString(version) && semver.IsValid("v"+version)
+}
+
+// releaseVersions starts at the promoted channel head. The index can also
+// contain newer builds that have not been promoted.
+func releaseVersions(ctx context.Context, source Source, product, selector string) ([]string, error) {
 	if !namePattern.MatchString(product) {
-		return "", fmt.Errorf("invalid product %q", product)
+		return nil, fmt.Errorf("invalid product %q", product)
 	}
-	if versionPattern.MatchString(selector) {
-		return selector, nil
+	if validVersion(selector) {
+		return []string{selector}, nil
 	}
 	if selector != "stable" && selector != "dev" {
-		return "", fmt.Errorf("invalid version %q", selector)
+		return nil, fmt.Errorf("invalid version %q", selector)
 	}
 	data, err := readSmall(ctx, source, product+"/index.json")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var index struct {
-		SchemaVersion int                       `json:"schemaVersion"`
-		Protocols     map[int]map[string]string `json:"protocols"`
+		SchemaVersion int               `json:"schemaVersion"`
+		Channels      map[string]string `json:"channels"`
+		Versions      []string          `json:"versions"`
 	}
 	if err := json.Unmarshal(data, &index); err != nil {
-		return "", fmt.Errorf("%s index: %w", product, err)
+		return nil, fmt.Errorf("%s index: %w", product, err)
 	}
-	version := index.Protocols[Protocol][selector]
-	core, _, _ := strings.Cut(version, "+")
-	if index.SchemaVersion != 1 || !versionPattern.MatchString(version) || (selector == "stable" && strings.Contains(core, "-")) {
-		return "", fmt.Errorf("%s has no %s release for protocol %d", product, selector, Protocol)
+	head := index.Channels[selector]
+	if index.SchemaVersion != 1 || !validVersion(head) || !slices.Contains(index.Versions, head) {
+		return nil, fmt.Errorf("%s index has no valid %s channel", product, selector)
 	}
-	return version, nil
+	if selector == "stable" && semver.Prerelease("v"+head) != "" {
+		return nil, fmt.Errorf("%w: stable channel points to %s", ErrInvalid, head)
+	}
+	versions := []string{head}
+	for _, version := range index.Versions {
+		if !validVersion(version) {
+			return nil, fmt.Errorf("%w: release version %q", ErrInvalid, version)
+		}
+		if semver.Compare("v"+version, "v"+head) >= 0 {
+			continue
+		}
+		pre := semver.Prerelease("v" + version)
+		if (selector == "stable" && pre == "") || (selector == "dev" && strings.HasPrefix(pre, "-dev.")) {
+			versions = append(versions, version)
+		}
+	}
+	slices.SortFunc(versions[1:], func(a, b string) int {
+		if order := semver.Compare("v"+b, "v"+a); order != 0 {
+			return order
+		}
+		// Match the publisher's deterministic tie-break for equal precedence.
+		return strings.Compare(b, a)
+	})
+	return slices.Compact(versions), nil
 }
 
-// FetchRelease verifies the release manifest signature before parsing it.
-func FetchRelease(ctx context.Context, source Source, product, version, fingerprint string, now time.Time) (*Release, error) {
-	if !namePattern.MatchString(product) || !versionPattern.MatchString(version) {
-		return nil, fmt.Errorf("%w: release %q %q", ErrInvalid, product, version)
+// FetchRelease verifies an exact release or finds the first compatible signed
+// manifest in a channel. Only a verified protocol mismatch permits fallback.
+func FetchRelease(ctx context.Context, source Source, product, selector, fingerprint string, now time.Time) (*Release, error) {
+	versions, err := releaseVersions(ctx, source, product, selector)
+	if err != nil {
+		return nil, err
 	}
-	fingerprint, err := NormalizeFingerprint(fingerprint)
+	fingerprint, err = NormalizeFingerprint(fingerprint)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +204,22 @@ func FetchRelease(ctx context.Context, source Source, product, version, fingerpr
 	if err != nil {
 		return nil, err
 	}
+	for _, version := range versions {
+		release, err := fetchManifest(ctx, source, product, version, key, now)
+		if err != nil {
+			return nil, fmt.Errorf("%s %s: %w", product, version, err)
+		}
+		if release.Protocol == Protocol {
+			return release, nil
+		}
+		if selector == version {
+			return nil, fmt.Errorf("%w: protocol %d, expected %d", ErrInvalid, release.Protocol, Protocol)
+		}
+	}
+	return nil, fmt.Errorf("%s has no %s release for protocol %d", product, selector, Protocol)
+}
+
+func fetchManifest(ctx context.Context, source Source, product, version string, key *openpgp.Entity, now time.Time) (*Release, error) {
 	prefix := product + "/builds/" + version + "/"
 	data, err := readSmall(ctx, source, prefix+"manifest.json")
 	if err != nil {
@@ -185,7 +233,7 @@ func FetchRelease(ctx context.Context, source Source, product, version, fingerpr
 	if _, err := openpgp.CheckArmoredDetachedSignature(openpgp.EntityList{key}, bytes.NewReader(data), bytes.NewReader(signature), config); err != nil {
 		return nil, fmt.Errorf("%w: manifest.json signature: %w", ErrInvalid, err)
 	}
-	release, err := ParseRelease(data)
+	release, err := parseRelease(data)
 	if err != nil {
 		return nil, err
 	}
