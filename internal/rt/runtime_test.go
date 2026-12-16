@@ -31,26 +31,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestCPUCapacity(t *testing.T) {
-	capacity, err := CPUCapacity()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if capacity <= 0 || capacity > float64(runtime.NumCPU()) {
-		t.Errorf("CPU capacity = %g", capacity)
-	}
-}
-
-func TestMemoryCapacity(t *testing.T) {
-	capacity, err := MemoryCapacity()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if capacity == 0 {
-		t.Error("memory capacity is zero")
-	}
-}
-
 func TestPipe(t *testing.T) {
 	read, write, err := Pipe()
 	if err != nil {

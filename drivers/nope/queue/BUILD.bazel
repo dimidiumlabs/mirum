@@ -11,7 +11,7 @@ go_binary(
     name = "queue",
     srcs = ["main.go"],
     basename = "main",
-    pure = "on",
+    pure = "off",
     visibility = ["//drivers/nope:__pkg__"],
     deps = [
         "//internal/driver",

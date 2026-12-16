@@ -10,6 +10,8 @@ the public API.
 
 ## Project Management
 
+Any explicit commands from a human take precedence over the instructions in this file.
+
 Use only Bazel from the repository root;
 do not invoke toolchains or Aspect CLI directly.
 

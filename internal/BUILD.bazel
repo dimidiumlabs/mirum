@@ -8,6 +8,7 @@ check(
     deps = [
         "//internal/config",
         "//internal/driver",
+        "//internal/ral",
         "//internal/rt",
         "//internal/slot",
         "//internal/slot-pgroup",
@@ -21,6 +22,7 @@ test_suite(
     tests = [
         "//internal/config:test",
         "//internal/driver:test",
+        "//internal/ral:test",
         "//internal/rt:test",
         "//internal/slot-pgroup:test",
         "//internal/space:test",

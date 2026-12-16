@@ -10,20 +10,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"os"
-	"runtime"
 
 	"golang.org/x/sys/unix"
 )
-
-// CPUCapacity returns the host's logical CPU capacity using runtime.NumCPU().
-func CPUCapacity() (float64, error) {
-	return float64(runtime.NumCPU()), nil
-}
-
-// MemoryCapacity returns physical RAM in bytes, not currently free memory.
-func MemoryCapacity() (uint64, error) {
-	return unix.SysctlUint64("hw.memsize")
-}
 
 // Pipe returns a pipe whose ends close on exec unless explicitly passed to a child.
 func Pipe() (*os.File, *os.File, error) { return os.Pipe() }

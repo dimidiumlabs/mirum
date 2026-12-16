@@ -17,34 +17,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// memoryStatusEx is MEMORYSTATUSEX, which x/sys/windows does not define.
-type memoryStatusEx struct {
-	length               uint32
-	memoryLoad           uint32
-	totalPhys            uint64
-	availPhys            uint64
-	totalPageFile        uint64
-	availPageFile        uint64
-	totalVirtual         uint64
-	availVirtual         uint64
-	availExtendedVirtual uint64
-}
-
-// CPUCapacity returns the host's logical CPU capacity using runtime.NumCPU().
-func CPUCapacity() (float64, error) {
-	return float64(runtime.NumCPU()), nil
-}
-
-// MemoryCapacity returns physical RAM in bytes, not currently free memory.
-func MemoryCapacity() (uint64, error) {
-	globalMemoryStatusEx := windows.NewLazySystemDLL("kernel32.dll").NewProc("GlobalMemoryStatusEx")
-	status := memoryStatusEx{length: uint32(unsafe.Sizeof(memoryStatusEx{}))}
-	if ok, _, err := globalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&status))); ok == 0 {
-		return 0, err
-	}
-	return status.totalPhys, nil
-}
-
 // Pipe returns a pipe whose ends are not inherited unless explicitly passed to
 // a child. os.Pipe uses synchronous Windows pipe handles, as required by .NET's
 // AnonymousPipeClientStream, but makes both ends inheritable.

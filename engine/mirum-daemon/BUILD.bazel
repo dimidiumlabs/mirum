@@ -35,6 +35,7 @@ go_library(
         "//engine/internal/service",
         "//internal/config",
         "//internal/driver",
+        "//internal/ral",
         "//internal/rt",
         "//internal/slot-pgroup",
         "//internal/space",
@@ -50,7 +51,7 @@ go_binary(
         "-s",
         "-w",
     ],  # keep
-    pure = "on",
+    pure = "off",
     visibility = ["//visibility:public"],
 )
 

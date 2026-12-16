@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 Nikolay Govorov
+# SPDX-License-Identifier: BSD-3-Clause
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("//tools/check:defs.bzl", "check")
+
+check(go = ["*.go"])
+
+# Keep this mixed-language package manual: native sources are built via cdeps,
+# not added to go_library.srcs by Gazelle.
+# gazelle:ignore
+cc_library(
+    name = "native",
+    hdrs = glob(["*.h"]),
+    srcs = glob(["*.cc"]),
+    linkstatic = True,
+)
+
+go_library(
+    name = "ral",
+    srcs = glob(
+        ["*.go"],
+        exclude = ["*_test.go"],
+    ),
+    cgo = True,
+    cdeps = [":native"],
+    importpath = "dimidiumlabs.io/mirum/internal/ral",
+    visibility = [
+        "//engine/mirum-daemon:__pkg__",
+        "//internal:__subpackages__",
+    ],
+)
+
+go_test(
+    name = "test",
+    size = "small",
+    srcs = glob(["*_test.go"]),
+    deps = [":ral"],
+)

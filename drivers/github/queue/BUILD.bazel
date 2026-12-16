@@ -38,7 +38,7 @@ go_binary(
     name = "queue",
     basename = "main",
     embed = [":queue_lib"],
-    pure = "on",
+    pure = "off",
     visibility = ["//visibility:public"],
 )
 

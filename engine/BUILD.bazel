@@ -58,6 +58,10 @@ component(
     name = "component",
     prefix = "mirum",
     kind = "engine",
+    abi = select({
+        "@platforms//os:linux": "gnu",
+        "//conditions:default": "any",
+    }),
     parts = {
         "cli": (
             [

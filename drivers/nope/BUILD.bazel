@@ -15,6 +15,10 @@ component(
     prefix = "mirum-nope",
     kind = "driver",
     component = "nope",
+    abi = select({
+        "@platforms//os:linux": "gnu",
+        "//conditions:default": "any",
+    }),
     parts = {
         "queue": (
             ["//drivers/nope/queue:queue_files"],

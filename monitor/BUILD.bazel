@@ -33,7 +33,7 @@ go_binary(
     name = "mirum-monitor",
     basename = "mirum-monitor",
     embed = [":mirum-monitor_lib"],
-    pure = "on",
+    pure = "off",
     visibility = ["//visibility:public"],
 )
 
@@ -67,6 +67,10 @@ component(
     name = "component",
     prefix = "mirum-monitor",
     kind = "monitor",
+    abi = select({
+        "@platforms//os:linux": "gnu",
+        "//conditions:default": "any",
+    }),
     parts = {
         "monitor": (
             [":monitor_files"],
