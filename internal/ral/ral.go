@@ -4,7 +4,7 @@
 // Package ral provides native runtime queries through a C ABI.
 package ral
 
-// #include "internal/ral/ral.h"
+// #include "internal/ral/include/ral.h"
 import "C"
 
 import "fmt"

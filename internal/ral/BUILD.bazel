@@ -12,8 +12,12 @@ check(go = ["*.go"])
 # gazelle:ignore
 cc_library(
     name = "native",
-    hdrs = glob(["*.h"]),
-    srcs = glob(["*.cc"]),
+    hdrs = glob(["include/*.h"]),
+    srcs = glob([
+        "src/*.cc",
+        "src/*.h",
+    ]),
+    includes = ["include"],
     linkstatic = True,
 )
 
