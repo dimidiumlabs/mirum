@@ -20,7 +20,7 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 dotnet = use_extension("@rules_dotnet//dotnet:extensions.bzl", "dotnet")
 
 # renovate: datasource=dotnet-version depName=dotnet-sdk
-DOTNET_VERSION = "10.0.404"
+DOTNET_VERSION = "10.0.405"
 
 dotnet.toolchain(dotnet_version = DOTNET_VERSION)
 use_repo(dotnet, "dotnet_toolchains")
@@ -44,7 +44,7 @@ register_toolchains("@dotnet_toolchains//:all")
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 
 # renovate: datasource=golang-version depName=go
-go_sdk.download(version = "1.27.4")
+go_sdk.download(version = "1.27.5")
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
