@@ -5,16 +5,16 @@ module(name = "mirum")
 
 bazel_dep(name = "aspect_rules_lint", version = "2.9.1")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "buildifier_prebuilt", version = "10.2.0")
-bazel_dep(name = "gazelle", version = "0.54.0")
+bazel_dep(name = "buildifier_prebuilt", version = "10.3.0.2")
+bazel_dep(name = "gazelle", version = "0.55.0")
 bazel_dep(name = "llvm", version = "0.0.0")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "protobuf", version = "37.0", repo_name = "com_google_protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "protobuf", version = "37.1", repo_name = "com_google_protobuf")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "rules_dotnet", version = "0.23.0")
-bazel_dep(name = "rules_go", version = "0.65.0")
+bazel_dep(name = "rules_go", version = "0.66.0")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
-bazel_dep(name = "rules_pkg", version = "1.3.0")
+bazel_dep(name = "rules_pkg", version = "1.4.0")
 bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 
@@ -22,7 +22,7 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 # Use the GNU-driver route, including MinGW on Windows, without local patches.
 git_override(
     module_name = "llvm",
-    commit = "8d19de4fde8c58fb852ea1c3f96989c3a7bcf7da",
+    commit = "2ebfff53b2c5bf78c82d209b79f9ff4e855b665a",
     remote = "https://github.com/hermeticbuild/hermetic-llvm.git",
 )
 
